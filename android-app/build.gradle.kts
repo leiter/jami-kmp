@@ -91,10 +91,16 @@ android {
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0.0"
-        // x86_64 is emulator-only; excluding it keeps the APK 16KB-page-clean
-        // (the x86_64 jami-core libs are 4KB-aligned and can't be recompiled here).
+        // arm64-v8a is the only ABI with a libjami library in the tree, so it is the only one
+        // listed (2026-12-08).
+        //  - armeabi-v7a was listed here until 2026-12-08 with no `jniLibs/armeabi-v7a/` to back
+        //    it, so it never contributed anything; 32-bit ARM is unsupported.
+        //  - x86_64 is emulator-only and excluded on purpose: its jami-core libs are 4KB-aligned
+        //    and can't be recompiled here, so packaging them would break 16KB page alignment.
+        //    They were also stale (659 JNI exports against 712 in the bindings) and were moved
+        //    out to ../so-archive/stale-x86_64-2026-02/ on 2026-12-08.
         ndk {
-            abiFilters += setOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += setOf("arm64-v8a")
         }
     }
 

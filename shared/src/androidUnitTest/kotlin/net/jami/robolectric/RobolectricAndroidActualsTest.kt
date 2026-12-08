@@ -71,11 +71,14 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
  * The base classes stay excluded from the plain task: without the Robolectric runner there is
  * still no Context, so they are only ever run through the subclasses here.
  *
- * Pinned to SDK 34 rather than the project's compileSdk: Robolectric ships a prebuilt Android
- * runtime per API level and supports only the ones it has shipped, which lags the SDK. The
- * point is to run the Android actuals at all, and they do not branch on 34 versus 36.
+ * Runs at the project's compileSdk (36) since 2026-12-08, on Robolectric 4.16.1 — 4.14.1 had no
+ * prebuilt runtime past API 35, which is why this was pinned to 34 before. Robolectric ships one
+ * runtime per API level and supports only the levels it has shipped, so this constant tracks
+ * compileSdk only as far as Robolectric has caught up: on a compileSdk bump, raise it only if the
+ * Robolectric in use has that runtime, and leave it behind if not. The actuals do not branch on
+ * API level, so lagging costs coverage of nothing in particular.
  */
-private const val ROBOLECTRIC_SDK = 34
+private const val ROBOLECTRIC_SDK = 36
 
 /**
  * Puts the Android runtime's two global prerequisites in place around the whole test rather
