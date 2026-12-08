@@ -49,6 +49,10 @@ nm -D --defined-only <libjami-core-jni.so> \
   | grep -c Java_net_jami_daemon_JamiServiceJNI_                                    # must also be 712
 ```
 
+Match `native ` and not `public final static native`: the 712th is the private
+`swig_module_init()`, which is exported like the rest, so this grep equals the export count
+exactly. Counting only the public ones gives 711 and needs a +1 fudge.
+
 Counts on the libraries kept in `../so-archive/` (see its README):
 
 | Library | JNI exports | Verdict |

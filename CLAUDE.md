@@ -169,8 +169,9 @@ When adding a new daemon capability, add the method to `DaemonBridge` and implem
 
 **The Android `.so` and the committed SWIG bindings are one unit.** `jniLibs/*.so` is gitignored, so
 a clone carries bindings with no library; a mismatched pair aborts in `JNI_OnLoad`. Check the pairing
-by count: `JamiServiceJNI.java` declares **712** natives and the installed
-`libjami-core-jni.so` must export exactly **712** `Java_net_jami_daemon_JamiServiceJNI_*` symbols
+by count: `JamiServiceJNI.java` declares **712** natives (`grep -c 'native '` — including the
+private `swig_module_init`, which is exported too) and the installed `libjami-core-jni.so` must
+export exactly **712** `Java_net_jami_daemon_JamiServiceJNI_*` symbols
 (`nm -D --defined-only <so> | grep -c Java_net_jami_daemon_JamiServiceJNI_`). The library in the tree
 as of 2026-12-08 is the one extracted from the **official cx.ring 507 APK** — a locally built daemon
 is *not* currently the known-good option. See `doc/daemon-upgrade.md` → "STATE".
