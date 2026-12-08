@@ -36,7 +36,7 @@ So there are two distinct tracks of work, and both matter:
 
 Since that audit, several of those gaps have closed — certificate pinning and validation,
 conference per-stream moderation, in-call text, history limit and conversation counts, and the
-recording path among them. As of 2026-10-26 the Android bridge calls **149 distinct
+recording path among them. As of 2026-12-08 the Android bridge calls **156 distinct
 `JamiService.*` entry points** (SWIG bindings, which is a different count from the header
 functions the audit measured — the two are not directly comparable). The per-finding status
 lives in the mini-plans; roughly half of their 89 findings are now closed, deferred or
@@ -151,7 +151,7 @@ jami-kmp/
 ├── shared/              # KMP shared module — ALL cross-platform code
 │   └── src/
 │       ├── commonMain/  # di · model · services · repository · domain · ui · utils
-│       ├── commonTest/  # 70 test files (ViewModel, model, service, utility) — 97 across all source sets
+│       ├── commonTest/  # 112 test files (ViewModel, model, service, utility) — 152 across all source sets
 │       ├── androidMain/ # JNI bridge, Android services
 │       ├── iosMain/     # C interop bridge, Foundation/AVFoundation services
 │       ├── macosMain/   # C interop bridge, AppKit services

@@ -1,0 +1,108 @@
+# Verification queue — what is written but never watched run
+
+Assembled 2026-12-08 by collecting every "code written, device verdict still owed" line out of
+`STATUS.md`, `Permissions.md`, `doc/manual-test-plan-2026-09-10.md`,
+`doc/manual-test-plan-2026-11-19.md`, `doc/findings-protocol-2026-11.md` and
+`doc/open-tasks-2026-11-24.md`.
+
+**Nothing here is a coding task.** Every item is implemented and compiles; what is missing is
+somebody watching it happen on hardware. They are collected because they had drifted into eight
+different documents, so the real size of the backlog was invisible — and because they want one
+sitting with two devices, not eight.
+
+**Deliberately deferred to a later stage** (decided 2026-12-08). This file is the entry point
+when that stage starts; it holds no steps of its own, only what to check and where the steps
+already live.
+
+## How to run it when the time comes
+
+Devices, from `doc/manual-test-plan-2026-11-19.md` — always name one by serial, never let `adb`
+pick:
+
+| Serial | Device | Android | Role |
+|---|---|---|---|
+| `FA7AJ1A06417` | Pixel 2 | 11 (API 30) | call host; the only API ≤30 device here |
+| `37281JEHN03065` | Pixel 7a | 17 | second party; also runs the official `cx.ring` |
+
+    ./gradlew :android-app:installStandardDebug      # app id net.jami.android
+
+Before trusting any failure, rule out the SELinux reinstall race: a reinstall immediately before
+a run can race `restorecon` and stall swarm git writes silently. Run `-x installHarnessDebug`
+once before believing a "reproducible" delivery bug.
+
+---
+
+## A. Android settings that were fixed blind (B10–B16)
+
+Seven settings were found stored-but-unapplied by reading the code, fixed, and never seen
+working. Steps and the original symptom for each are in `doc/manual-test-plan-2026-09-10.md` at
+the section named; `STATUS.md` → "Settings stored but not applied" carries what the fix does.
+
+| Item | What to confirm | Steps | Fixed |
+|---|---|---|---|
+| B10 | Notification **sound** toggle actually silences a message notification | §B10 (line 456) | `11ada3b` |
+| B11 | Notification **vibration** toggle likewise | §B11 (line 506) | `11ada3b` |
+| B12 | A call inside quiet hours **still arrives**, silently — banner and full-screen intent intact, no sound | §B12 (line 533) | 2026-11-06 |
+| B13 | Auto-download respects Wi-Fi vs mobile; **the cellular branch is the untested half** | §B13 (line 598) | 2026-10-31 |
+| B14 | A non-contact's call is refused before ringback, and their conversation request is withheld — then reappears when the setting is turned off | §B14 (line 651) | 2026-11-06 |
+| B15 | Alphabetical / unread-first sort, pinned still on top, order stable across a reload | §B15 (line 712) | 2026-10-31 |
+| B16 | Compact mode visibly tightens the conversation rows | §B16 (line 750) | 2026-10-31 |
+
+B10/B11 and B12 share a mechanism — from API 26 the *channel* owns sound and vibration — so they
+are best checked together, and a pass on one is not a pass on the others.
+
+## B. Things that could never have worked before the fix
+
+These are the two where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
+
+- **Screen sharing on Android 14+.** From API 34 the platform refuses to redeem a capture consent
+  token unless a `mediaProjection` foreground service is already running. Neither the permission
+  nor the service existed, so screen share cannot have worked on any Android 14+ device.
+  `ScreenShareService` now enters the foreground first and only then redeems the token. **One
+  screen-share attempt on the Pixel 7a settles both the diagnosis and the fix** — neither has ever
+  been reproduced or confirmed. See `Permissions.md` → "Screen sharing and `mediaProjection`".
+- **The durable outbox, through the UI.** `SendQueueService` + `OutboxStore` hold a message sent
+  into a `Syncing` 1:1 or one whose peer is still `invited`, and release it on `ConversationReady`,
+  on the peer joining, or after the next smartlist load — including across a restart. The e2e
+  scenario `send-before-member-join` **bypasses the outbox**, so the path a user actually takes is
+  unverified. Add a contact, type immediately, and kill the app before the peer joins; the message
+  must arrive once the conversation goes live. See `doc/stabilization-findings-2026-09-04.md`
+  (F1/F4).
+
+## C. Audio routing on API ≤30
+
+`Permissions.md` notes the manifest declares only the modern `BLUETOOTH_CONNECT`, while the
+reference client also declares legacy `BLUETOOTH` with `maxSdkVersion="30"`. The Pixel 2 is
+API 30 — the only device here that can answer this. Pair a Bluetooth headset and place a call: if
+routing works, the legacy permission is genuinely unnecessary and that row can be closed.
+
+## D. iOS — needs the Mac and a device
+
+- **TestFlight build 50 is unverified.** The six video defects from the build-48 session were all
+  fixed in `1cbbc3b` and shipped, and nobody has looked since.
+- **R1, R3, R4, R5, E1 still open** from that session — R1 is answering via CallKit turning our own
+  video off. Symptom/cause table: `doc/findings-protocol-2026-11.md` → "Video call test session
+  (build 48…)".
+- **PiP on iOS** is not implemented at all — that one *is* a coding task, not a verdict.
+  `doc/ios-video-pipeline.md` §0.
+- **The whole 2026-11-11 wrapper batch has never been exercised live**: `connectivityChanged`,
+  call recording, presence status note send/receive, `libjami::sendFile` with `parent` (the old
+  path transferred no file whatsoever), the microphone level ring,
+  `createConfFromParticipantList`, and six configuration signals. It builds, links and launches.
+  `doc/apple-bridge-rebuild.md`.
+
+## E. macOS
+
+Compiles on both architectures and has never run, because there is no macOS host app. Nothing to
+verify until there is one; `VideoRenderer` is a black placeholder by design there.
+
+---
+
+## Not in this queue, on purpose
+
+- **Push delivery.** Blocked on a self-hosted `dhtnode --proxyserver` holding this app's own
+  FCM/APNs credentials, not on client code. No device can move it. `doc/push-notifications.md`.
+- **A clean-NDK contrib rebuild.** Was the critical path while the plan was to build the daemon
+  locally; it is now **optional**, because `arm64-v8a` runs the library extracted from the official
+  cx.ring 507 APK and calls work. Only needed if a daemon API newer than that library is wanted.
+  `doc/daemon-upgrade.md` → "STATE".

@@ -51,13 +51,13 @@ jami-kmp/
 │       │   ├── model/        # Domain data classes (Account, Call, Conversation, …)
 │       │   │   ├── interaction/   # TextMessage, DataTransfer, CallHistory, …
 │       │   │   └── settings/      # @Serializable settings models
-│       │   ├── services/     # 30 services including ConversationFacade, SendQueueService
+│       │   ├── services/     # 34 services including ConversationFacade, SendQueueService
 │       │   ├── repository/   # SettingsRepository, DraftRepository
 │       │   ├── domain/       # Use cases
 │       │   ├── ui/
 │       │   │   ├── JamiApp.kt           # Root Compose entry point (all platforms)
 │       │   │   ├── navigation/          # Screen (32 routes), JamiNavigation
-│       │   │   ├── screens/             # 34 screen files
+│       │   │   ├── screens/             # 32 screen files
 │       │   │   ├── viewmodel/           # 20 ViewModels
 │       │   │   ├── components/          # Reusable components
 │       │   │   │   ├── actions/         # JamiButton, JamiIconButton, JamiFilterChip
@@ -68,7 +68,7 @@ jami-kmp/
 │       │   │   │   └── notification/    # JamiAlertDialog
 │       │   │   └── theme/               # JamiTheme, JamiColors, JamiTypography, ThemeTokens
 │       │   └── utils/        # Log, FileUtils, QRCodeUtils, HashUtils, StringUtils, …
-│       ├── commonTest/       # 75 test files (ViewModel + model + service + utility tests)
+│       ├── commonTest/       # 112 test files (ViewModel + model + service + utility tests)
 │       ├── androidMain/      # JNI bridge, Android services, SharedPreferences, JNI libs
 │       ├── iosMain/          # C interop bridge, Foundation/AVFoundation services
 │       ├── appleMain/        # Darwin code shared by iOS and macOS (DaemonBridge, Settings, utils)
@@ -129,7 +129,7 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 | `strings_preferences.xml` | App preferences / settings labels and summaries |
 
 **Rules:**
-- **No `strings_kmp.xml`.** That file is a legacy scratch pad and must be phased out. When adding a new string, place it in one of the five files above based on category.
+- **No `strings_kmp.xml`.** It was a legacy scratch pad and is **gone from every locale folder** (verified 2026-12-08; `values/` and all 95 `values-*/` folders hold exactly the five files above). Do not reintroduce it — when adding a new string, place it in one of the five files based on category.
 - **Reuse Android key names.** Check `jami-client-android/jami-android/app/src/main/res/values/` first. If the same string exists there, use the identical key. This keeps translations in sync and makes it trivial to import new locales from the Android project.
 - **When there is no Android equivalent** (new KMP-only screens/features), follow the same naming conventions: `screen_title_*`, `action_*`, `pref_*`, `account_*`, etc.
 - **Locale folders** (`values-de/`, `values-fr/`, …) mirror the same 5-file structure. A locale file only needs the keys it overrides; everything else falls back to `values/`.
@@ -144,19 +144,40 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 Current gaps and their status (push delivery, macOS compile, iOS video verification, desktop/web bridges, …) are tracked in **`STATUS.md` → "Known Gaps"**. Read it before starting work on any of those areas.
 The whole open-task list, checked against the code, is **`doc/open-tasks-2026-11-24.md`**.
 
+Features that are written and compile but have **never been watched run on hardware** are collected
+in **`doc/verification-queue.md`** — deferred on purpose, and not a coding backlog. Check it before
+concluding that something is broken, and before writing a fix for something that may simply never
+have been tried.
+
 ## Daemon Bridge
 
-The `DaemonBridge` expect class is the gateway to `libjami`. `DaemonBridgeApi` declares **235 methods**, and the Android actual calls **152 distinct `JamiService.*` entry points** (counted 2026-10-30):
+The `DaemonBridge` expect class is the gateway to `libjami`. `DaemonBridgeApi` declares **168 methods**
+(plus **72** event methods in `DaemonCallbacks`), and the Android actual calls **156 distinct
+`JamiService.*` entry points** (all counted 2026-12-08). The older "235 methods" figure here counted
+every `fun` declaration in `DaemonBridge.kt` — interface, callbacks and helpers together — so it is
+not comparable; count the interface body if you want to reproduce this one.
 
 | Platform | Implementation | Status |
 |----------|---------------|--------|
-| Android | JNI via SWIG-generated bindings + `libjami-core-jni.so` | Working |
+| Android | JNI via SWIG-generated bindings + `libjami-core-jni.so` | Working, `arm64-v8a` only — the `.so` must be paired, see below |
 | iOS | Kotlin/Native C interop via `JamiBridge.def` / `JamiBridgeWrapper.mm` | Working |
 | macOS | Kotlin/Native C interop, shared with iOS via `appleMain` | Compiles (2026-11-26); never run, no host app |
 | Desktop | JVM FFI or socket bridge | No-op stubs (deprioritised) |
 | Web/JS | WebSocket / HTTP | REST stubs (experimental) |
 
 When adding a new daemon capability, add the method to `DaemonBridge` and implement it in at minimum the Android and iOS source sets. Other platforms are best-effort.
+
+**The Android `.so` and the committed SWIG bindings are one unit.** `jniLibs/*.so` is gitignored, so
+a clone carries bindings with no library; a mismatched pair aborts in `JNI_OnLoad`. Check the pairing
+by count: `JamiServiceJNI.java` declares **712** natives and the installed
+`libjami-core-jni.so` must export exactly **712** `Java_net_jami_daemon_JamiServiceJNI_*` symbols
+(`nm -D --defined-only <so> | grep -c Java_net_jami_daemon_JamiServiceJNI_`). The library in the tree
+as of 2026-12-08 is the one extracted from the **official cx.ring 507 APK** — a locally built daemon
+is *not* currently the known-good option. See `doc/daemon-upgrade.md` → "STATE".
+
+`arm64-v8a` is the only ABI with a library, and so the only one in `abiFilters`. 32-bit ARM is
+unsupported; `x86_64` is emulator-only and excluded because its jami-core libs are 4KB-aligned,
+which would break the APK's 16KB page alignment.
 
 ### Building the iOS/macOS targets — read before a fresh checkout
 

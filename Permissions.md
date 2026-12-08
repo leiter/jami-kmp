@@ -1,7 +1,7 @@
 # Permission Handling Audit: jami-kmp vs jami-client-android
 
-Audit date: 2026-06-13 · Manifest re-checked against the code 2026-10-26 (see
-"Current manifest, 2026-10-26" near the end)
+Audit date: 2026-06-13 · Manifest re-checked against the code 2026-10-26, and the declared list
+re-read from the manifest 2026-12-08 (see "Current manifest" near the end)
 
 ---
 
@@ -204,17 +204,22 @@ of it, and the service only uses `specialUse` on API 34+.
 
 ---
 
-## Current manifest, 2026-10-26
+## Current manifest, re-read 2026-12-08
 
-`android-app/src/androidMain/AndroidManifest.xml` now declares, in full:
+`android-app/src/androidMain/AndroidManifest.xml` declares 26 permissions, in full:
 
 `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `ACCESS_NETWORK_STATE`, `BLUETOOTH_CONNECT`,
 `CAMERA`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CAMERA`, `FOREGROUND_SERVICE_DATA_SYNC`,
-`FOREGROUND_SERVICE_LOCATION`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_PHONE_CALL`,
+`FOREGROUND_SERVICE_LOCATION`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`,
+`FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_PHONE_CALL`,
 `FOREGROUND_SERVICE_REMOTE_MESSAGING`, `FOREGROUND_SERVICE_SPECIAL_USE`, `INTERNET`,
 `MANAGE_OWN_CALLS`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `READ_CONTACTS`,
-`RECEIVE_BOOT_COMPLETED`, `RECORD_AUDIO`, `USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`,
-`WRITE_CONTACTS`.
+`RECEIVE_BOOT_COMPLETED`, `RECORD_AUDIO`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`,
+`USE_FULL_SCREEN_INTENT`, `VIBRATE`, `WAKE_LOCK`, `WRITE_CONTACTS`.
+
+Two of those were missing from this list while it was dated 2026-10-26:
+`FOREGROUND_SERVICE_MEDIA_PROJECTION` (added 2026-11-05 with `ScreenShareService`, and already
+described in the table below) and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
 
 So the "jami-kmp (before fixes)" table above is historical: `READ_CONTACTS` / `WRITE_CONTACTS`
 (system-contact sync), `MANAGE_OWN_CALLS` (Telecom), and five further `FOREGROUND_SERVICE_*`

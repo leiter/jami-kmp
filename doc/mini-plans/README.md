@@ -114,7 +114,8 @@ which is the lesson that plan ends on.
 - The audit's "~150 daemon functions, ~100 wired" figure counts **functions declared in the
   interface headers**, which is not the same set as the SWIG bindings the Android bridge actually
   calls. Check the bindings before planning work off that number. For reference, the Android
-  bridge calls 149 distinct `JamiService.*` entry points as of 2026-10-26. Two findings closed on
+  bridge calls 156 distinct `JamiService.*` entry points as of 2026-12-08 (149 at the 2026-10-26
+  recount). Two findings closed on
   2026-10-28 for exactly this reason: `messaging-conversations.md` F8
   (`reloadConversationsAndRequests`) and this plan's F9 (all eight media-player functions) are in
   the headers and in **none** of the bindings, so there is nothing to call from any platform.

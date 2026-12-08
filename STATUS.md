@@ -1,7 +1,10 @@
 # Jami KMP - Implementation Status
 
-**Last Updated:** 2026-11-24 (iOS on daemon `4117f880c` with conversation permissions; docs
-reconciled against the code again — the current open-task list is `doc/open-tasks-2026-11-24.md`)
+**Last Updated:** 2026-12-08 (counts, the Android daemon-library state and the iOS daemon revision
+re-checked against the code and the tree; no code has changed since 2026-11-27 `3f7bb3a`. iOS is on
+daemon `8e1637a66`, *not* `4117f880c`, which broke calls — the header said otherwise until today.
+The current open-task list is `doc/open-tasks-2026-11-24.md`; everything owed a device verdict is
+collected in `doc/verification-queue.md`, deliberately deferred)
 **Version:** In Development
 **Primary Platforms:** Android, iOS
 
@@ -53,8 +56,8 @@ See `doc/apple-bridge-rebuild.md`.
 ## ✅ Fully Implemented & Working
 
 ### UI / Navigation
-- 34 screen files with type-safe navigation (32 routes), 20 ViewModels, 33 services
-  (counted 2026-11-19)
+- 32 screen files with type-safe navigation (32 routes), 20 ViewModels, 34 services
+  (recounted 2026-12-08)
 - Loading, Onboarding, and Main navigation graphs
 - Material 3 design with JamiTheme (semantic + component token layers)
 - Reusable UI components (buttons, inputs, avatars, dialogs, etc.)
@@ -156,8 +159,14 @@ See `doc/apple-bridge-rebuild.md`.
 - Connectivity change handling; sync restart on network recovery
 
 ### Testing
-- 97 test files (70 in commonTest; the rest in desktopTest 9, iosTest 5, macosTest 4, jsTest 4,
-  androidUnitTest 5, androidInstrumentedTest 1)
+- 152 Kotlin files in the test source sets (recounted 2026-12-08): commonTest 112, iosTest 14,
+  desktopTest 12, androidUnitTest 5, macosTest 4, jsTest 4, androidInstrumentedTest 1. Of these
+  **125 carry `@Test`** (commonTest 106, iosTest 10, desktopTest 8, androidInstrumentedTest 1);
+  the rest are infrastructure — the per-platform `TestPlatformServices` / `PlatformTestKoin` /
+  `TestHardwareService` / `TestDatabaseDriver` actuals, which is all macosTest and jsTest hold, plus
+  the one androidUnitTest file carrying the seven Robolectric subclasses that inherit their test
+  methods from commonTest. (The old "97 test files / 70 in commonTest" figure was already stale
+  when it was last copied forward.)
 - `:shared:iosSimulatorArm64Test` — **0 failures** (last run 2026-11-25, 1133 tests). This is
   the suite run on the Mac.
 - `:shared:desktopTest` — **1162 tests, 0 failures** (2026-11-27, on the Android machine).
@@ -168,6 +177,9 @@ See `doc/apple-bridge-rebuild.md`.
   subclasses in `src/androidUnitTest`, which inherit the test methods and add only the runtime
   setup. **Keep both halves in step** — dropping an exclusion puts that class back to failing
   here, not to being covered twice. Details: `doc/open-tasks-2026-11-24.md` → "Closed 2026-11-27".
+  Those subclasses run at **SDK 36**, the project's compileSdk, on Robolectric 4.16.1 since
+  2026-12-08 (they were pinned to SDK 34 because 4.14.1 shipped no runtime past API 35); 106 of the
+  1116 tests above are the Robolectric ones.
 - ViewModel tests, model tests, service integration tests, utility tests
 - `runTest` + `advanceUntilIdle` pattern throughout
 - `TestFixtures.kt` with stub `DaemonBridgeApi` for isolated ViewModel testing
@@ -190,7 +202,8 @@ See `doc/apple-bridge-rebuild.md`.
 ### Settings stored but not applied
 
 Flagged by reading the code on 2026-10-26. These are hypotheses from
-`doc/manual-test-plan-2026-09-10.md` (B10–B16) that have **not been given a device verdict**. The
+`doc/manual-test-plan-2026-09-10.md` (B10–B16) that have **not been given a device verdict** — all
+seven are queued in `doc/verification-queue.md` §A. The
 static evidence still holds for the three below; B13, B15 and B16 were implemented on 2026-10-31
 and have moved to the list after them.
 
@@ -283,12 +296,22 @@ and have moved to the list after them.
 **Status:** 🟢 Production-ready for all implemented features
 
 - JNI bridge to libjami via SWIG — working
+- **Daemon library (2026-12-08):** `arm64-v8a` runs the `libjami-core-jni.so` **extracted from the
+  official cx.ring 507 APK**; its 712 exported `Java_…JamiServiceJNI_*` symbols match the 712
+  natives in the committed `JamiServiceJNI.java` exactly. Locally built daemon revisions are
+  currently *not* usable: `4117f880c` SIGSEGVs in `Sdp::printSession` on every outgoing call, and
+  the local contrib tree that produced it was a mixed NDK-29/NDK-30 build, which fails as memory
+  corruption rather than as a build error. `arm64-v8a` is now the only ABI in the tree and the only
+  one in `abiFilters`: the stale February 2026 `x86_64/` libraries (659 exports, so they could never
+  have loaded) were moved out to `../so-archive/stale-x86_64-2026-02/` on 2026-12-08, and
+  `armeabi-v7a` was dropped from `abiFilters`, which had listed it with no library to back it.
+  Detail and the pairing check: `doc/daemon-upgrade.md` → "STATE"
 - Full call stack: audio, video, conference, screen share, PiP
 - Telecom API / ConnectionService integration (system call log, Bluetooth routing)
 - FCM push client integration
 - Notification system complete with settings enforcement
 - Background sync operational
-- 97 test files (see Testing section above)
+- 152 test-source files (see Testing section above)
 
 ### iOS
 **Status:** 🟡 Good — core features working, platform integrations incomplete.

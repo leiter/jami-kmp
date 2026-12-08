@@ -1,9 +1,11 @@
 # Testing Implementation Plan for jami-kmp
 
 > **Status 2026-10-26: all phases of this plan are in place and the numbers below are historical.**
-> `DaemonBridgeApi` now declares **231 methods** (not 124), there are **20 ViewModels** (not 13),
-> and the suite is **97 test files — 70 in commonTest** — running **769 tests, 0 failures** on
-> `:shared:desktopTest`. Four classes (`HardwareServiceTest`, `AppSettingsViewModelTest`,
+> `DaemonBridgeApi` now declares **168 methods** (not 124) — recounted 2026-12-08 from the interface
+> body; the "231" written here in October counted every `fun` in `DaemonBridge.kt`, callbacks
+> included. There are **20 ViewModels** (not 13), and the suite is **152 Kotlin files in the test
+> source sets, 112 of them in commonTest** — running **1162 tests, 0 failures** on
+> `:shared:desktopTest` (2026-11-27; it was 769 when this banner was written). Four classes (`HardwareServiceTest`, `AppSettingsViewModelTest`,
 > `AppViewModelTest`, `CallViewModelTest`) are excluded from the *Android* unit-test task only,
 > because they need an Android runtime.
 >

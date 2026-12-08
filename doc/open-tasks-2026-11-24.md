@@ -12,6 +12,10 @@ their detail; this one keeps the overview.
 Ground rules carried over: iOS can be tested here (two simulators, `scripts/ios-two-sim`).
 Android is built and tested on another machine, so a shared change is compiled only for iOS here.
 
+**2026-12-08:** the items in here whose only remaining step is a device verdict were collected into
+`doc/verification-queue.md` and deferred to a later stage. They stay listed here; that file is where
+the sitting gets planned from.
+
 ---
 
 ## 1. Decisions owed (nothing can start before the answer)

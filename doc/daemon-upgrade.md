@@ -5,23 +5,61 @@ against every `JamiService.*` call site and every callback override in `jami-cli
 `7e8edd73e` (2026-11-19), whose client code targets a **newer** daemon than either repo has
 checked out. Arity was compared mechanically, not by eye._
 
-## STATE: this repo now needs a locally built `.so` (2026-11-21)
+## STATE: this repo runs the official APK's `.so` (2026-11-26, re-checked 2026-12-08)
 
-**`feat/conversation-permissions` (and every branch it is merged into) carries SWIG bindings
-generated from daemon `4117f880c` — `main` did not as of 2026-11-24 — but `jniLibs/` is gitignored, so the matching `libjami-core-jni.so` is not in git
-and cannot be.** A fresh clone therefore builds and then fails at *runtime*: the committed
-bindings declare `getConversationPermissions`, `addSharedService` and a five-argument
-`swarmLoaded`, none of which exist in an older library. Symptoms are `UnsatisfiedLinkError` on
-peer services and conversation history that never loads.
+**The branch carries SWIG bindings that no library in git matches, because `jniLibs/*.so` is
+gitignored and cannot be committed.** A fresh clone therefore builds and then fails at *runtime*:
+the committed bindings declare `getConversationPermissions` and a five-argument `swarmLoaded`,
+neither of which exists in an older library. Symptoms are `UnsatisfiedLinkError` on peer services
+and conversation history that never loads.
 
-Anyone who needs a runnable Android build must produce the library themselves by following
-"Checklist for the bump" below against daemon `4117f880c` or later. There is no way to make git
-enforce this pairing; it is the structural hazard described under "How the daemon reaches
-jami-kmp", in its sharpest form.
+The bindings in the tree are **not** the `4117f880c` generation this document was written against,
+whatever earlier revisions of this section said. Read off the committed files on 2026-12-08:
+**712 natives, `addExposedService`/`ExposedService` (not `SharedService`), no `BlobMap`, 5-argument
+`swarmLoaded`, `getConversationPermissions` present** — that is the daemon-4995 / cx.ring-507 API
+level. The `4117f880c` generation declared 738 natives (739 JNI exports in its library),
+`SharedService` and `BlobMap`, so a `4117f880c` library will not load against these bindings at all.
 
-Known-good state on the machine this was done on (2026-11-21): daemon `4117f880c`,
-`libjami-core-jni.so` 42 MB stripped, `libc++_shared.so` from NDK 30, verified on a Pixel 7a —
-the daemon starts, the account registers, and `SwarmLoaded` delivers a real permission vector.
+There is no way to make git enforce this pairing; it is the structural hazard described under
+"How the daemon reaches jami-kmp", in its sharpest form.
+
+**Building the library yourself is no longer the answer, and `4117f880c` is not the known-good
+revision.** That advice stood here from 2026-11-21 until 2026-11-26 and was wrong in both halves:
+
+- **`4117f880c` is known bad.** It starts, registers and delivers a real permission vector — which
+  is why it looked good on 2026-11-21 — but it **SIGSEGVs in `Sdp::printSession`**
+  (`sdp.cpp:1296`, `pjmedia_sdp_attr_remove_all`) on every *outgoing* call, so calling is
+  impossible. iOS saw the matching failure at the same revision: the callee's daemon opened the SIP
+  channel and never processed the INVITE, 408 after 32 s (see "iOS back to `8e1637a66`" below).
+- **The local contrib tree that produced it was corrupt**, not merely a bad daemon revision. It
+  held 17 NDK-29 archives next to 10 NDK-30 ones with mismatched LTO. A mixed-NDK contrib does not
+  fail as a build error — it links fine and then presents as memory corruption at runtime, which is
+  exactly the shape of the crash above. Any "this revision is broken" conclusion drawn from a
+  locally built `.so` is unsafe until contrib has been rebuilt clean in one NDK.
+
+**Known-good state, verified on a Pixel 7a and in the tree on 2026-12-08:** `arm64-v8a` runs the
+`libjami-core-jni.so` **extracted from the official cx.ring 507 APK** (33.7 MB, with that APK's own
+`libc++_shared.so`). Calls work. The daemon revision was never the fault.
+
+The pairing is checkable by count, and this is the fastest way to tell a good pair from a bad one:
+
+```bash
+grep -c 'native ' shared/src/androidMain/java/net/jami/daemon/JamiServiceJNI.java   # 712
+nm -D --defined-only <libjami-core-jni.so> \
+  | grep -c Java_net_jami_daemon_JamiServiceJNI_                                    # must also be 712
+```
+
+Counts on the libraries kept in `../so-archive/` (see its README):
+
+| Library | JNI exports | Verdict |
+|---|---|---|
+| `official-cx.ring-507-arm64` | 712 | **in the tree, calls work** |
+| `daemon-4995-e62dfcb61-arm64` (local build) | 712 | pairs, untested for calls |
+| `official-cx.ring-503-arm64` | 677 | too old for these bindings |
+| `daemon-4117f880c-arm64` (local build) | 739 | known bad — SIGSEGV on outgoing call |
+
+`x86_64/` in `android-app/src/androidMain/jniLibs/` still holds the February 2026 libraries and is
+stale; only `arm64-v8a` has been brought forward.
 
 ## Why this document exists
 
@@ -317,26 +355,35 @@ cp app/build/intermediates/merged_jni_libs/noPushDebug/*/out/arm64-v8a/*.so \
    `jami-client-android/jami-android/libjamiclient/src/main/java/net/jami/daemon/` into
    `shared/src/androidMain/java/net/jami/daemon/` and commit them in the same commit as the `.so`
    refresh, so the pair cannot separate.
-4. Fix the `swarmLoaded` override (forced) and wire the pushed permission set.
-5. Rename the four `ExposedService` calls.
+4. Fix the `swarmLoaded` override (forced) and wire the pushed permission set. **Already done** at
+   the API level in the tree — see "Conversation permissions follow-up" below.
+5. Rename the four `ExposedService` calls. **Not yet needed:** the committed bindings are still at
+   the `ExposedService` API level; this only bites on a bump past it.
 6. Rebuild the Apple wrapper on a Mac and relink.
 7. Verify a daemon symbol actually resolves at runtime, not just that it compiles —
    `strings libjami-core-jni.so | grep <apiName>` catches a stale `.so` before a device does.
 
 ---
 
-## Conversation permissions follow-up
+## Conversation permissions follow-up — done, both channels live
 
-The permission model, enforcement and UI gating landed in `8f0f8a5` and are deliberately inert:
-every `DaemonBridge` actual returns null for `getConversationPermissions`, and
-`Conversation.permissionsFlow` reads null as permissive, so nothing is blocked on today's daemon.
-Flipping it on needs exactly three edits:
+**Closed. All three edits below are in the tree** (verified by reading the sources on 2026-12-08;
+live on Android since 2026-11-26). `Conversation.permissionsFlow` still reads an unreported
+permission set as *permissive*, deliberately unlike the reference client, so an older library
+degrades to "everything allowed" rather than locking the UI.
 
-1. `DaemonBridge.android.kt` — `getConversationPermissions` returns
-   `JamiService.getConversationPermissions(accountId, conversationId).toList()`.
-2. `DaemonBridge.ios.kt` — the same against the rebuilt wrapper.
-3. The forced `swarmLoaded` fix — pass the fifth argument to
-   `Conversation.setPermissions`, giving the push channel alongside the pull one.
+1. ~~`DaemonBridge.android.kt`~~ — `getConversationPermissions` returns
+   `JamiService.getConversationPermissions(accountId, conversationId).toList()`
+   (`DaemonBridge.android.kt:499`).
+2. ~~`DaemonBridge.ios.kt`~~ — the same against the rebuilt wrapper
+   (`appleMain/.../DaemonBridge:527`).
+3. ~~The forced `swarmLoaded` fix~~ — the five-argument override passes the permission vector to
+   `callbacks.onSwarmLoaded` (`DaemonBridge.android.kt:1254`), so the push channel runs alongside
+   the pull one.
+
+The permission model, enforcement and UI gating themselves landed in `8f0f8a5`. One consequence
+worth knowing before debugging a "missing button": a denied `Call` permission silently hides the
+call buttons.
 
 `ConversationFacade.refreshConversationPermissions` already covers the pull side at the four
 points the reference uses (swarm indexed, smartlist pass, conversation ready, member event).
