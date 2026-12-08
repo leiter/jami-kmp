@@ -555,16 +555,53 @@ class ConversationsViewModel(
     }
 
     /**
+     * Delete the contact behind a 1:1 conversation, which is the only way to make it go for good.
+     *
+     * [removeConversation] *leaves* a 1:1, and the daemon answers by starting a replacement, so
+     * the row comes back. The reference client offers both actions on a 1:1 for exactly this
+     * reason; see `doc/decision-1to1-deletion.md`. Meaningless for a group, which has no single
+     * contact behind it.
+     *
+     * @param contactId the peer's raw ring id, from [ConversationItem.contactId].
+     */
+    fun removeContact(contactId: String) {
+        scope.launch {
+            val accountId = accountService.currentAccount.value?.accountId ?: return@launch
+            contactService.removeContact(accountId, Uri.fromId(contactId), ban = false)
+            loadConversations()
+        }
+    }
+
+    /**
      * Build conversation item list from the current account.
      */
     private suspend fun buildConversationItems(accountId: String, query: String): List<ConversationItem> {
         val account = accountService.getAccount(accountId) ?: return emptyList()
         val conversations = account.getConversations()
 
+        // Deleting a live 1:1 makes the daemon start a replacement at once, and the peer joins it
+        // while keeping the ended copy -- so one person can own two rows. Collect the contacts that
+        // have a live 1:1 so the superseded, ended copies can be dropped below.
+        //
+        // Deliberately not keyed on Contact.conversationUri: that flow is set by whichever 1:1
+        // swarm was added last (Account.setConversation), so with the ended copy loaded after the
+        // live one it would hide the wrong row. See doc/decision-1to1-deletion.md.
+        val contactsWithLiveOneToOne = conversations
+            .filter { !it.isGroup && !it.isEnded }
+            .mapNotNull { runCatching { it.contact }.getOrNull()?.uri?.uri }
+            .toSet()
+
         return conversations.mapNotNull { conversation ->
             val isGroup = conversation.isGroup
             // contact throws for group conversations with >2 members
             val contact = if (isGroup) null else conversation.contact
+
+            // An ended 1:1 whose contact already has a live one is the abandoned half of a
+            // delete-and-recreate. Hidden, not removed: calling removeConversation on it would
+            // trigger another recreation.
+            if (!isGroup && conversation.isEnded && contact?.uri?.uri in contactsWithLiveOneToOne) {
+                return@mapNotNull null
+            }
 
             // Subscribe to presence for this contact if not already subscribed.
             if (contact != null) {

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -144,6 +145,9 @@ fun HomeScreen(
     // Destructive row actions (swipe or long-press menu) route through a confirm dialog.
     var pendingDelete by remember { mutableStateOf<ConversationItem?>(null) }
     var pendingBlock by remember { mutableStateOf<ConversationItem?>(null) }
+    // "Delete contact" is the only way to make a 1:1 go for good; the Delete above only leaves it
+    // and the daemon starts a replacement. Offered for 1:1s only -- a group has no single contact.
+    var pendingDeleteContact by remember { mutableStateOf<ConversationItem?>(null) }
 
     Scaffold(
         floatingActionButton = {
@@ -499,6 +503,7 @@ fun HomeScreen(
                                     onToggleMute = { viewModel.toggleConversationMute(conversation.id) },
                                     onBlock = { pendingBlock = conversation },
                                     onDelete = { pendingDelete = conversation },
+                                    onDeleteContact = { pendingDeleteContact = conversation },
                                 )
                             }
                         }
@@ -530,16 +535,42 @@ fun HomeScreen(
     }
 
     pendingDelete?.let { target ->
+        // Both branches call removeConversation, which leaves the swarm. For a group that is the
+        // end of it, so "cannot be undone" is true. For a 1:1 the daemon immediately starts a
+        // replacement, so the same wording would be a lie -- it gets the reference's "removes the
+        // conversation without removing the contact" instead. doc/decision-1to1-deletion.md.
         JamiAlertDialog(
-            title = stringResource(Res.string.conversation_action_delete_this_title),
-            body = stringResource(Res.string.conversation_action_delete_this_message),
-            confirmText = stringResource(Res.string.ic_delete_menu),
+            title = stringResource(
+                if (target.isGroup) Res.string.conversation_action_delete_this_title
+                else Res.string.conversation_action_remove_title
+            ),
+            body = stringResource(
+                if (target.isGroup) Res.string.conversation_action_delete_this_message
+                else Res.string.conversation_action_remove_message
+            ),
+            confirmText = stringResource(
+                if (target.isGroup) Res.string.ic_delete_menu else Res.string.remove_conversation
+            ),
             isDestructive = true,
             onConfirm = {
                 viewModel.removeConversation(target.id)
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null },
+        )
+    }
+
+    pendingDeleteContact?.let { target ->
+        JamiAlertDialog(
+            title = stringResource(Res.string.conversation_action_remove_this_title),
+            body = stringResource(Res.string.conversation_action_remove_this_message),
+            confirmText = stringResource(Res.string.delete_contact),
+            isDestructive = true,
+            onConfirm = {
+                target.contactId?.let { viewModel.removeContact(it) }
+                pendingDeleteContact = null
+            },
+            onDismiss = { pendingDeleteContact = null },
         )
     }
 
@@ -705,8 +736,11 @@ internal fun ConversationListItem(
     onToggleMute: () -> Unit = {},
     onBlock: () -> Unit = {},
     onDelete: () -> Unit = {},
+    /** 1:1 only: delete the contact, the one action that does not come back. */
+    onDeleteContact: () -> Unit = {},
 ) {
-    // Long-press opens a per-row action menu (pin / mute / block / delete).
+    // Long-press opens a per-row action menu (pin / mute / block / delete, plus delete-contact
+    // on a 1:1).
     var menuExpanded by remember { mutableStateOf(false) }
 
     // Accessibility (2026-11-07). The row was a clickable whose children were each announced
@@ -740,7 +774,10 @@ internal fun ConversationListItem(
         if (conversation.isMuted) Res.string.content_desc_unmute else Res.string.content_desc_mute
     )
     val actionBlock = stringResource(Res.string.conversation_action_block_this)
-    val actionDelete = stringResource(Res.string.ic_delete_menu)
+    val actionDelete = stringResource(
+        if (conversation.isGroup) Res.string.ic_delete_menu else Res.string.remove_conversation
+    )
+    val actionDeleteContact = stringResource(Res.string.delete_contact)
 
     Box {
     Row(
@@ -755,11 +792,13 @@ internal fun ConversationListItem(
                 role = Role.Button
                 contentDescription = rowDescription
                 rowState?.let { stateDescription = it }
-                customActions = listOf(
+                customActions = listOfNotNull(
                     CustomAccessibilityAction(actionPin) { onTogglePin(); true },
                     CustomAccessibilityAction(actionMute) { onToggleMute(); true },
                     CustomAccessibilityAction(actionBlock) { onBlock(); true },
                     CustomAccessibilityAction(actionDelete) { onDelete(); true },
+                    if (conversation.isGroup) null
+                    else CustomAccessibilityAction(actionDeleteContact) { onDeleteContact(); true },
                 )
             }
             .padding(
@@ -910,8 +949,18 @@ internal fun ConversationListItem(
                 onBlock()
             },
         )
+        // A 1:1 gets the reference's pair of labels: "Remove conversation" leaves it (the daemon
+        // hands back a fresh one), "Delete contact" is the one that does not come back. A group
+        // keeps the plain "Delete", which there really is final.
         DropdownMenuItem(
-            text = { Text(stringResource(Res.string.ic_delete_menu)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (conversation.isGroup) Res.string.ic_delete_menu
+                        else Res.string.remove_conversation
+                    )
+                )
+            },
             leadingIcon = {
                 Icon(
                     Icons.Default.Delete,
@@ -924,6 +973,22 @@ internal fun ConversationListItem(
                 onDelete()
             },
         )
+        if (!conversation.isGroup) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.delete_contact)) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.PersonRemove,
+                        contentDescription = null,
+                        tint = JamiTheme.colors.error,
+                    )
+                },
+                onClick = {
+                    menuExpanded = false
+                    onDeleteContact()
+                },
+            )
+        }
     }
     }
 }

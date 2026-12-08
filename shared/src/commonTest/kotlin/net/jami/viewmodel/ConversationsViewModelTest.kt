@@ -340,4 +340,114 @@ class ConversationsViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.state.value.isCompactMode)
     }
+
+    // ==================== Superseded 1:1 rows (doc/decision-1to1-deletion.md) ====================
+
+    /**
+     * Leaving a live 1:1 makes the daemon start a replacement at once, and the peer joins it while
+     * keeping the ended copy -- so one person owned two rows. The ended copy is hidden when the
+     * same contact also has a live 1:1.
+     */
+    @Test
+    fun endedOneToOneIsHiddenWhenTheContactHasALiveOne() = runTest {
+        val stub = StubDaemonBridge()
+        val services = makeTestServiceStack(stub, this)
+        val account = prepareAccountInService(stub, services.accountService)
+        advanceUntilIdle()
+
+        val ended = oneToOneConversation(account.accountId, "deadSwarm", "bbbb")
+        ended.roles[net.jami.model.Uri.fromString("bbbb").uri] = net.jami.model.MemberRole.LEFT
+        val live = oneToOneConversation(account.accountId, "liveSwarm", "bbbb")
+        account.conversationStarted(ended)
+        account.conversationStarted(live)
+
+        val vm = ConversationsViewModel(services.accountService, services.conversationFacade, StubDeviceRuntimeService(), services.contactService, services.vCardService, services.settingsRepository, viewModelScope())
+        vm.loadConversations()
+        advanceUntilIdle()
+
+        val ids = vm.state.value.conversations.map { it.id }
+        assertEquals(listOf("liveSwarm"), ids, "only the live 1:1 should have a row")
+    }
+
+    /**
+     * The order the two swarms are loaded in must not decide which row survives. This is why the
+     * filter does not key on `Contact.conversationUri`, which is set by whichever 1:1 was added
+     * last.
+     */
+    @Test
+    fun theSurvivingRowDoesNotDependOnLoadOrder() = runTest {
+        val stub = StubDaemonBridge()
+        val services = makeTestServiceStack(stub, this)
+        val account = prepareAccountInService(stub, services.accountService)
+        advanceUntilIdle()
+
+        val live = oneToOneConversation(account.accountId, "liveSwarm", "bbbb")
+        val ended = oneToOneConversation(account.accountId, "deadSwarm", "bbbb")
+        ended.roles[net.jami.model.Uri.fromString("bbbb").uri] = net.jami.model.MemberRole.LEFT
+        // Live first this time, ended after it.
+        account.conversationStarted(live)
+        account.conversationStarted(ended)
+
+        val vm = ConversationsViewModel(services.accountService, services.conversationFacade, StubDeviceRuntimeService(), services.contactService, services.vCardService, services.settingsRepository, viewModelScope())
+        vm.loadConversations()
+        advanceUntilIdle()
+
+        assertEquals(listOf("liveSwarm"), vm.state.value.conversations.map { it.id })
+    }
+
+    /** With no live replacement there is nothing superseding it, so the ended 1:1 keeps its row. */
+    @Test
+    fun aLoneEndedOneToOneKeepsItsRow() = runTest {
+        val stub = StubDaemonBridge()
+        val services = makeTestServiceStack(stub, this)
+        val account = prepareAccountInService(stub, services.accountService)
+        advanceUntilIdle()
+
+        val ended = oneToOneConversation(account.accountId, "deadSwarm", "bbbb")
+        ended.roles[net.jami.model.Uri.fromString("bbbb").uri] = net.jami.model.MemberRole.LEFT
+        account.conversationStarted(ended)
+
+        val vm = ConversationsViewModel(services.accountService, services.conversationFacade, StubDeviceRuntimeService(), services.contactService, services.vCardService, services.settingsRepository, viewModelScope())
+        vm.loadConversations()
+        advanceUntilIdle()
+
+        assertEquals(listOf("deadSwarm"), vm.state.value.conversations.map { it.id })
+    }
+
+    /** A different peer's live 1:1 must not hide this peer's ended one. */
+    @Test
+    fun anotherPeersLiveOneToOneDoesNotHideThisEndedOne() = runTest {
+        val stub = StubDaemonBridge()
+        val services = makeTestServiceStack(stub, this)
+        val account = prepareAccountInService(stub, services.accountService)
+        advanceUntilIdle()
+
+        val ended = oneToOneConversation(account.accountId, "deadSwarm", "bbbb")
+        ended.roles[net.jami.model.Uri.fromString("bbbb").uri] = net.jami.model.MemberRole.LEFT
+        val otherPeer = oneToOneConversation(account.accountId, "otherSwarm", "cccc")
+        account.conversationStarted(ended)
+        account.conversationStarted(otherPeer)
+
+        val vm = ConversationsViewModel(services.accountService, services.conversationFacade, StubDeviceRuntimeService(), services.contactService, services.vCardService, services.settingsRepository, viewModelScope())
+        vm.loadConversations()
+        advanceUntilIdle()
+
+        assertEquals(setOf("deadSwarm", "otherSwarm"), vm.state.value.conversations.map { it.id }.toSet())
+    }
+
+    /** A group in the list must survive the filter, and must not throw on `Conversation.contact`. */
+    @Test
+    fun groupsAreUntouchedByTheSupersededFilter() = runTest {
+        val stub = StubDaemonBridge()
+        val services = makeTestServiceStack(stub, this)
+        val account = prepareAccountInService(stub, services.accountService)
+        advanceUntilIdle()
+        seedMixedConversationList(account)
+
+        val vm = ConversationsViewModel(services.accountService, services.conversationFacade, StubDeviceRuntimeService(), services.contactService, services.vCardService, services.settingsRepository, viewModelScope())
+        vm.loadConversations()
+        advanceUntilIdle()
+
+        assertEquals(setOf("group1", "oneToOne1"), vm.state.value.conversations.map { it.id }.toSet())
+    }
 }

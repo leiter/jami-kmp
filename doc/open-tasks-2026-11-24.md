@@ -23,7 +23,7 @@ the sitting gets planned from.
 | # | Decision | Where it is described |
 |---|---|---|
 | D1 | **Copyright holder name/entity.** Blocks all licensing items below (About screen, §5(a) notice, per-file attribution, `AUTHORS`). | `doc/TODO.md` → "Licensing & Copyright Attribution" |
-| D2 | **Duplicate 1:1 rows after deleting a 1:1** (daemon recreates the 1:1, the peer keeps the ended copy). **Decided 2026-12-08, not yet implemented:** keep the leave semantics, hide superseded ended 1:1 rows, and restore the reference's two-action pair in the conversation list. The New Conversation redesign stays parked and is now independent of this. | `doc/decision-1to1-deletion.md` |
+| D2 | **Duplicate 1:1 rows after deleting a 1:1** (daemon recreates the 1:1, the peer keeps the ended copy). **Decided and implemented 2026-12-08:** keep the leave semantics, hide superseded ended 1:1 rows, and restore the reference's two-action pair in the conversation list. The New Conversation redesign stays parked and is now independent of this. | `doc/decision-1to1-deletion.md` |
 | D3 | **Auto-join invitations from contacts** — a new toggle, not an existing setting. | `doc/TODO.md` → "OPEN DECISION: no auto-join" |
 | D4 | **Plugin system** — wanted on the mobile targets at all? | `doc/plan_plugin_system.md`, mini-plans daemon F3 |
 

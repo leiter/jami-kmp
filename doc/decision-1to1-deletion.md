@@ -89,6 +89,13 @@ a free choice.
 
 The defect is confined to the conversation list.
 
+## Status
+
+**Implemented 2026-12-08.** Both parts are in `commonMain`, with five unit tests covering the
+filter (`ConversationsViewModelTest`: hidden when superseded, independent of load order, a lone
+ended 1:1 keeps its row, another peer's live 1:1 does not hide it, groups untouched). Suite: 1121
+tests, 0 failures. The two-device behaviour is still unverified — `doc/verification-queue.md` §F.
+
 ## Plan
 
 ### 1. Hide superseded 1:1 rows
