@@ -96,6 +96,22 @@ routing works, the legacy permission is genuinely unnecessary and that row can b
 Compiles on both architectures and has never run, because there is no macOS host app. Nothing to
 verify until there is one; `VideoRenderer` is a black placeholder by design there.
 
+## F. 1:1 deletion — two devices, after the decision lands
+
+Queued by `doc/decision-1to1-deletion.md` (2026-12-08). Nothing here can be checked on one device,
+and none of it is checkable until the two changes in that document are implemented.
+
+1. Alice leaves a live 1:1 from the conversation list. **Bob must end up with exactly one row** —
+   the superseded ended copy stays hidden — and Bob should see "Alice left".
+2. Alice's own replacement row appears **empty**, not carrying the old history, and her dialog said
+   "remove this conversation without removing the contact" rather than "cannot be undone".
+3. "Delete contact" from the list menu: the row goes and does not come back on either side.
+4. Both sides leave while one is offline. Each gets a replacement; the filter hides the ended
+   copies. **Open question:** whether the two live replacements converge, or whether one peer is
+   left with two live rows. This is the case that produced three rows in the original report.
+5. A **group** must be unaffected — leaving still says "Delete this conversation?" and the row
+   stays gone.
+
 ---
 
 ## Not in this queue, on purpose

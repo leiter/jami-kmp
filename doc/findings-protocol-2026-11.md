@@ -187,14 +187,10 @@ way to get rid of them.
 - Side finding: Bob's first clone after accepting took ~2–3 min ("Downloading conversation from
   peer"), so the harness's `accept` assertion timed out.
 
-**Options (undecided):**
-1. Split the 1:1 actions like the reference: "Clear history" (leave → daemon recreates; matches
-   what actually happens) vs "Remove contact" (gone for good). No plain "Delete" on a 1:1.
-2. Hide superseded 1:1s: an ended `ONE_TO_ONE` gets no list row when the contact has a newer live
-   1:1 (`contact.conversationUri`); old history reachable from contact details, or dropped.
-3. Revert to the reference (delete = remove contact); simpler, the peer is not told.
-
-Claude's recommendation: 1 + 2.
+**Decided 2026-12-08 — see `doc/decision-1to1-deletion.md`.** Keep `18e6461`; hide superseded
+ended 1:1 rows, and restore the reference's two-action pair in the conversation list so its dialog
+stops promising a deletion we do not perform. The three options weighed here (and why the
+"Clear history" framing does not survive contact with the code) are recorded in that file.
 
 **Related idea, also parked — conversation creation.** Only two of the daemon's modes are real:
 `ONE_TO_ONE` (made by `addContact`) and `INVITES_ONLY` (`libjami::startConversation`, no mode
