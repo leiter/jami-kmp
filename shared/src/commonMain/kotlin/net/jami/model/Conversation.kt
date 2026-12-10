@@ -461,9 +461,23 @@ class Conversation(
     private fun deletionPermission(type: Interaction.InteractionType?): ConversationPermission? =
         when (type) {
             Interaction.InteractionType.DATA_TRANSFER -> ConversationPermission.DeleteFile
-            Interaction.InteractionType.CALL -> null
+            // A document announcement is retired through the collab API, by its author only.
+            Interaction.InteractionType.CALL, Interaction.InteractionType.COLLAB_DOC -> null
             else -> ConversationPermission.Delete
         }
+
+    // ---- Collaborative documents ----
+    // Documents exist only in swarms; elsewhere these say no rather than "no model, allowed".
+
+    fun canCreateDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.CreateDocument)
+
+    /** Retiring a document for everyone; the daemon additionally takes it only from its author. */
+    fun canDeleteDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.DeleteDocument)
+
+    /** Editing a document's content and name. */
+    fun canUpdateDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.UpdateDocument)
+
+    fun canAddDocumentAttachment(): Boolean = isSwarm && hasPermission(ConversationPermission.AddDocumentAttachment)
 
     fun canDeleteMessage(type: Interaction.InteractionType?): Boolean =
         deletionPermission(type)?.let(::hasPermission) ?: true

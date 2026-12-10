@@ -176,6 +176,17 @@ val jamiModule = module {
     }
 
     /**
+     * Collaborative documents (daemon collab API): byte-faithful Y-CRDT transport plus document
+     * metadata, and the seven collab signals.
+     */
+    single {
+        CollaborationService(
+            daemonBridge = get(),
+            accountService = get()
+        )
+    }
+
+    /**
      * Durable outbox for messages sent before a conversation can deliver them (Phase 4 / F4).
      * Started explicitly at app start (JamiApplication / IOSApplicationHelper).
      */
@@ -204,6 +215,7 @@ val jamiModule = module {
             conversationFacade = get(),
             peerServicesService = get(),
             certificateService = get(),
+            collaborationService = get(),
             scope = get()
         )
     }

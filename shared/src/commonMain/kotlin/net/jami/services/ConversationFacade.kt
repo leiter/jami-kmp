@@ -40,6 +40,8 @@ import net.jami.model.Account
 import net.jami.model.Call
 import net.jami.model.Call.CallStatus
 import net.jami.model.CallHistory
+import net.jami.model.CollabDocument
+import net.jami.model.CollaborativeDocument
 import net.jami.model.Conference
 import net.jami.model.Contact
 import net.jami.model.ContactEvent
@@ -2047,6 +2049,25 @@ class ConversationFacade(
                     Log.e(TAG, "Error parsing data-transfer message ${message.id}", e)
                     // Return a base INVALID interaction so this message is silently skipped
                     Interaction(account.accountId).also { it.timestamp = timestamp }
+                }
+            }
+            // The announcement of a collaborative document. No content: the document lives in
+            // its own repository. Without an id there is nothing to open, so it is not shown.
+            effectiveType == CollaborativeDocument.COMMIT_TYPE -> {
+                val documentId = message.body["uri"]
+                if (documentId.isNullOrEmpty()) {
+                    Interaction(account.accountId).also { it.timestamp = timestamp }
+                } else {
+                    CollabDocument(
+                        author = author.ifEmpty { null },
+                        account = account.accountId,
+                        timestamp = timestamp,
+                        conversation = conversation,
+                        documentId = documentId,
+                        name = message.body["displayName"].orEmpty(),
+                        mimeType = message.body["mimeType"]?.ifEmpty { null } ?: CollaborativeDocument.MIME_RICH_TEXT,
+                        isIncoming = !contact.isUser,
+                    )
                 }
             }
             effectiveType == "application/call-history+json" -> CallHistory(

@@ -38,6 +38,7 @@ class DaemonCallbacksImpl(
     private val conversationFacade: ConversationFacade,
     private val peerServicesService: PeerServicesService,
     private val certificateService: CertificateService,
+    private val collaborationService: CollaborationService,
     private val scope: CoroutineScope
 ) : DaemonCallbacks {
 
@@ -472,6 +473,31 @@ class DaemonCallbacksImpl(
     override fun onCertificateStateChanged(accountId: String, certId: String, state: String) {
         certificateService.onCertificateStateChanged(accountId, certId, state)
     }
+
+    // ==================== Collaborative Document Callbacks ====================
+    // Straight through, not via scope.launch: the service's flows take the hand-off off this
+    // thread themselves and keep the daemon's order, which a coroutine per event would not.
+
+    override fun onCollaborativeDocumentUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) =
+        collaborationService.onDocumentUpdate(accountId, conversationId, documentId, update)
+
+    override fun onCollaborativeAwarenessChanged(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: Long, state: String) =
+        collaborationService.onAwarenessChanged(accountId, conversationId, documentId, peerId, clientId, state)
+
+    override fun onCollaborativeParticipantLeft(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: Long) =
+        collaborationService.onParticipantLeft(accountId, conversationId, documentId, peerId, clientId)
+
+    override fun onCollaborativeDocumentRenamed(accountId: String, conversationId: String, documentId: String, name: String) =
+        collaborationService.onDocumentRenamed(accountId, conversationId, documentId, name)
+
+    override fun onCollaborativeDocumentRemoved(accountId: String, conversationId: String, documentId: String, everywhere: Boolean) =
+        collaborationService.onDocumentRemoved(accountId, conversationId, documentId, everywhere)
+
+    override fun onCollaborativeAttachmentAdded(accountId: String, conversationId: String, documentId: String, attachmentId: String) =
+        collaborationService.onAttachmentAdded(accountId, conversationId, documentId, attachmentId)
+
+    override fun onCollaborativeDocumentReplicated(accountId: String, conversationId: String, documentId: String, stored: Boolean) =
+        collaborationService.onDocumentReplicated(accountId, conversationId, documentId, stored)
 
     // ==================== Diagnostics Callbacks ====================
 

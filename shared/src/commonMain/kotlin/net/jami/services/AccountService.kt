@@ -1082,9 +1082,13 @@ class AccountService(
                 else ConversationPermission.TextReply
             )
             1 -> {
+                val targetType = replyTo?.let(conversation::getMessage)?.type
                 if (message.isEmpty())
-                    conversation.requireMessageDeletion(replyTo?.let(conversation::getMessage)?.type)
-                else
+                    conversation.requireMessageDeletion(targetType)
+                // An edition of a document announcement is the document's own business (its
+                // retirement, or its rename), governed by the document keys rather than by the
+                // message-edit grant — as in the reference's AccountService.
+                else if (targetType != net.jami.model.Interaction.InteractionType.COLLAB_DOC)
                     conversation.requirePermission(ConversationPermission.Edit)
             }
             2 -> conversation.requirePermission(ConversationPermission.Reaction)

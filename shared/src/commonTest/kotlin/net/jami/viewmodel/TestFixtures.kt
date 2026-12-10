@@ -32,6 +32,7 @@ import net.jami.services.ConversationFacade
 import net.jami.services.ConversationFileStore
 import net.jami.services.DeviceRuntimeService
 import net.jami.services.CertificateService
+import net.jami.services.CollaborationService
 import net.jami.services.DaemonCallbacks
 import net.jami.services.DaemonCallbacksImpl
 import net.jami.services.PeerServicesService
@@ -282,6 +283,7 @@ fun connectDaemonCallbacks(
         conversationFacade = stack.conversationFacade,
         peerServicesService = PeerServicesService(stack.stub),
         certificateService = CertificateService(stack.stub),
+        collaborationService = CollaborationService(stack.stub, stack.accountService),
         scope = scope,
     )
     stack.stub.init(callbacks)

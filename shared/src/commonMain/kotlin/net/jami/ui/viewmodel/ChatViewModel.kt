@@ -1417,6 +1417,8 @@ class ChatViewModel(
             ?: ""
 
         return when (interaction.type) {
+            // Not rendered yet; the document bubble arrives with the documents UI.
+            Interaction.InteractionType.COLLAB_DOC -> null
             Interaction.InteractionType.TEXT -> MessageItem(
                 id = id, text = interaction.body ?: "", author = author, authorUri = authorUri,
                 timestamp = timestamp, isOutgoing = isOutgoing, type = MessageType.Text,

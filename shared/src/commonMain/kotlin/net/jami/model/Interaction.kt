@@ -283,7 +283,7 @@ open class Interaction {
     }
 
     enum class InteractionType {
-        INVALID, TEXT, CALL, CONTACT, DATA_TRANSFER;
+        INVALID, TEXT, CALL, CONTACT, DATA_TRANSFER, COLLAB_DOC;
 
         companion object {
             fun fromString(str: String): InteractionType =
