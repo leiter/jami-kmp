@@ -139,6 +139,20 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 
 ---
 
+## Collaborative Editor Bundle
+
+The collaborative-document editor is a web page (Quill + Yjs) hosted in a WebView (Android) or
+WKWebView (iOS). Its source is `shared/src/collabeditor/`, copied from jami-client-android's
+`app/src/collabeditor` with two edits marked `jami-kmp` (the attachment base URL, and the CSP
+allowing the iOS `jami-collab:` scheme). The **built** files under
+`shared/src/commonMain/composeResources/files/collab/` are **committed**, so no machine needs
+node to build the app — like the iOS wrapper archives, they are a tracked generated artifact.
+After changing the source: `npm test` in `shared/src/collabeditor`, then
+`./gradlew :shared:buildCollabEditor`, and commit the regenerated files with the source change.
+The task is deliberately not wired into the build.
+
+---
+
 ## Known Gaps
 
 Current gaps and their status (push delivery, macOS compile, iOS video verification, desktop/web bridges, …) are tracked in **`STATUS.md` → "Known Gaps"**. Read it before starting work on any of those areas.

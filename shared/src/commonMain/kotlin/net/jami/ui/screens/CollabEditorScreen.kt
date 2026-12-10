@@ -1,0 +1,449 @@
+/*
+ *  Copyright (C) 2004-2026 Savoir-faire Linux Inc.
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package net.jami.ui.screens
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FontDownload
+import androidx.compose.material.icons.filled.FormatAlignCenter
+import androidx.compose.material.icons.filled.FormatAlignJustify
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatClear
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.FormatStrikethrough
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Title
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import jami_kmp.shared.generated.resources.Res
+import jami_kmp.shared.generated.resources.action_cancel
+import jami_kmp.shared.generated.resources.action_ok
+import jami_kmp.shared.generated.resources.collab_document_name_hint
+import jami_kmp.shared.generated.resources.collab_document_removed
+import jami_kmp.shared.generated.resources.collab_document_removed_locally
+import jami_kmp.shared.generated.resources.collab_document_removed_locally_message
+import jami_kmp.shared.generated.resources.collab_document_removed_message
+import jami_kmp.shared.generated.resources.collab_editing_alone
+import jami_kmp.shared.generated.resources.collab_editing_others
+import jami_kmp.shared.generated.resources.collab_format_align_center
+import jami_kmp.shared.generated.resources.collab_format_align_justify
+import jami_kmp.shared.generated.resources.collab_format_align_left
+import jami_kmp.shared.generated.resources.collab_format_align_right
+import jami_kmp.shared.generated.resources.collab_format_alignment
+import jami_kmp.shared.generated.resources.collab_format_bold
+import jami_kmp.shared.generated.resources.collab_format_bullet_list
+import jami_kmp.shared.generated.resources.collab_format_choice
+import jami_kmp.shared.generated.resources.collab_format_clear
+import jami_kmp.shared.generated.resources.collab_format_default_font
+import jami_kmp.shared.generated.resources.collab_format_default_size
+import jami_kmp.shared.generated.resources.collab_format_font
+import jami_kmp.shared.generated.resources.collab_format_h1
+import jami_kmp.shared.generated.resources.collab_format_h2
+import jami_kmp.shared.generated.resources.collab_format_h3
+import jami_kmp.shared.generated.resources.collab_format_italic
+import jami_kmp.shared.generated.resources.collab_format_link
+import jami_kmp.shared.generated.resources.collab_format_normal_text
+import jami_kmp.shared.generated.resources.collab_format_ordered_list
+import jami_kmp.shared.generated.resources.collab_format_paragraph_style
+import jami_kmp.shared.generated.resources.collab_format_size
+import jami_kmp.shared.generated.resources.collab_format_strike
+import jami_kmp.shared.generated.resources.collab_format_underline
+import jami_kmp.shared.generated.resources.collab_format_unavailable_font
+import jami_kmp.shared.generated.resources.collab_link_add
+import jami_kmp.shared.generated.resources.collab_link_hint
+import jami_kmp.shared.generated.resources.collab_link_remove
+import jami_kmp.shared.generated.resources.collab_link_title
+import jami_kmp.shared.generated.resources.collab_open_error
+import jami_kmp.shared.generated.resources.collab_redo
+import jami_kmp.shared.generated.resources.collab_rename
+import jami_kmp.shared.generated.resources.collab_send_error
+import jami_kmp.shared.generated.resources.collab_undo
+import jami_kmp.shared.generated.resources.collab_untitled
+import jami_kmp.shared.generated.resources.content_desc_back
+import net.jami.di.getViewModel
+import net.jami.ui.platform.CollabEditorAssets
+import net.jami.ui.platform.CollabEditorView
+import net.jami.ui.theme.JamiTheme
+import net.jami.ui.viewmodel.CollabEditorMessage
+import net.jami.ui.viewmodel.CollabEditorViewModel
+import net.jami.ui.viewmodel.EditorFormats
+import net.jami.utils.Log
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+private val HEADINGS = listOf(
+    Res.string.collab_format_normal_text,
+    Res.string.collab_format_h1,
+    Res.string.collab_format_h2,
+    Res.string.collab_format_h3,
+)
+
+private data class AlignmentChoice(val style: String, val label: StringResource, val icon: ImageVector)
+
+private val ALIGNMENTS = listOf(
+    AlignmentChoice("", Res.string.collab_format_align_left, Icons.AutoMirrored.Filled.FormatAlignLeft),
+    AlignmentChoice("center", Res.string.collab_format_align_center, Icons.Default.FormatAlignCenter),
+    AlignmentChoice("right", Res.string.collab_format_align_right, Icons.AutoMirrored.Filled.FormatAlignRight),
+    AlignmentChoice("justify", Res.string.collab_format_align_justify, Icons.Default.FormatAlignJustify),
+)
+
+private val TEXT_SIZES = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72)
+
+/** Read the bundled page once. Null until read; an unreadable bundle is logged and stays null. */
+@OptIn(ExperimentalResourceApi::class)
+@Composable
+private fun rememberEditorAssets(): CollabEditorAssets? {
+    val assets by produceState<CollabEditorAssets?>(null) {
+        value = try {
+            CollabEditorAssets(CollabEditorAssets.MIME_TYPES.keys.associateWith { Res.readBytes("files/collab/$it") })
+        } catch (e: Exception) {
+            Log.e("CollabEditorScreen", "editor bundle", e)
+            null
+        }
+    }
+    return assets
+}
+
+/**
+ * The collaborative editor — the reference's `CollabEditorActivity`: a native top bar and
+ * format bar over the bundled Quill page.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CollabEditorScreen(
+    accountId: String,
+    conversationId: String,
+    documentId: String,
+    initialName: String,
+    onBack: () -> Unit,
+) {
+    val viewModel = getViewModel<CollabEditorViewModel>()
+    val state by viewModel.state.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val uriHandler = LocalUriHandler.current
+    val assets = rememberEditorAssets()
+    var showRename by remember { mutableStateOf(false) }
+    var showLink by remember { mutableStateOf(false) }
+
+    LaunchedEffect(documentId) { viewModel.start(accountId, conversationId, documentId, initialName) }
+
+    val sendError = stringResource(Res.string.collab_send_error)
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { message ->
+            when (message) {
+                CollabEditorMessage.SendFailed -> snackbarHostState.showSnackbar(sendError)
+            }
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.externalLinks.collect { url -> runCatching { uriHandler.openUri(url) } }
+    }
+    DisposableEffect(viewModel) { onDispose { viewModel.attachPage(null) } }
+
+    val title = state.documentName.ifEmpty { stringResource(Res.string.collab_untitled) }
+    val subtitle = if (state.othersEditing == 0) stringResource(Res.string.collab_editing_alone)
+    else pluralStringResource(Res.plurals.collab_editing_others, state.othersEditing, state.othersEditing)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!state.isLoading && !state.openFailed) {
+                            Text(subtitle, style = JamiTheme.typography.bodySmall, color = JamiTheme.colors.onSurfaceVariant)
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.content_desc_back))
+                    }
+                },
+                actions = {
+                    if (state.canRename) {
+                        IconButton(onClick = { showRename = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.collab_rename))
+                        }
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (!state.isLoading && !state.openFailed) {
+                FormatBar(
+                    formats = state.formats,
+                    fonts = state.fonts,
+                    viewModel = viewModel,
+                    onLink = { showLink = true },
+                )
+                HorizontalDivider()
+            }
+            Box(Modifier.fillMaxSize()) {
+                if (assets != null) {
+                    CollabEditorView(
+                        assets = assets,
+                        host = viewModel,
+                        onPage = viewModel::attachPage,
+                        // Kept composed (so the page can start and report ready) but invisible
+                        // until the document is in it.
+                        modifier = Modifier.fillMaxSize().alpha(if (state.isLoading || state.openFailed) 0f else 1f),
+                    )
+                }
+                when {
+                    state.openFailed -> Text(
+                        stringResource(Res.string.collab_open_error),
+                        modifier = Modifier.align(Alignment.Center).padding(JamiTheme.spacing.l),
+                        color = JamiTheme.colors.onSurfaceVariant,
+                    )
+                    state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
+        }
+    }
+
+    // Says what happened, then closes: closing alone would make the screen vanish mid-sentence;
+    // staying would leave the user typing into something no longer backed by anything.
+    state.removedEverywhere?.let { everywhere ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = {
+                Text(stringResource(if (everywhere) Res.string.collab_document_removed else Res.string.collab_document_removed_locally))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (everywhere) Res.string.collab_document_removed_message else Res.string.collab_document_removed_locally_message,
+                        title,
+                    )
+                )
+            },
+            confirmButton = { TextButton(onClick = onBack) { Text(stringResource(Res.string.action_ok)) } },
+        )
+    }
+
+    if (showRename) {
+        TextPromptDialog(
+            title = stringResource(Res.string.collab_rename),
+            hint = stringResource(Res.string.collab_document_name_hint),
+            initial = state.documentName,
+            confirm = stringResource(Res.string.action_ok),
+            onConfirm = { showRename = false; viewModel.rename(it) },
+            onDismiss = { showRename = false },
+        )
+    }
+
+    if (showLink) {
+        TextPromptDialog(
+            title = stringResource(Res.string.collab_link_title),
+            hint = stringResource(Res.string.collab_link_hint),
+            initial = state.formats.link,
+            confirm = stringResource(Res.string.collab_link_add),
+            onConfirm = { showLink = false; viewModel.setLink(it) },
+            onDismiss = { showLink = false },
+            neutral = if (state.formats.link.isNotEmpty()) stringResource(Res.string.collab_link_remove) else null,
+            onNeutral = { showLink = false; viewModel.setLink("") },
+        )
+    }
+}
+
+@Composable
+private fun TextPromptDialog(
+    title: String,
+    hint: String,
+    initial: String,
+    confirm: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    neutral: String? = null,
+    onNeutral: () -> Unit = {},
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(hint) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(confirm) } },
+        dismissButton = {
+            Row {
+                if (neutral != null) TextButton(onClick = onNeutral) { Text(neutral) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+/** The native format bar; it drives the page and lights up what is under the caret. */
+@Composable
+private fun FormatBar(
+    formats: EditorFormats,
+    fonts: List<net.jami.ui.viewmodel.DocumentFont>,
+    viewModel: CollabEditorViewModel,
+    onLink: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Paragraph style
+        val heading = stringResource(HEADINGS[formats.header.coerceIn(HEADINGS.indices)])
+        Chooser(
+            icon = Icons.Default.Title,
+            description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_paragraph_style), heading),
+            items = HEADINGS.map { stringResource(it) },
+            checked = formats.header,
+            onChosen = viewModel::setHeader,
+        )
+        // Font: the editor's own first, then every font a document may name. Nothing is ticked
+        // for a font this client does not know — it is not the editor's own font either.
+        val font = fonts.find { it.id == formats.font }
+        val fontLabel = when {
+            formats.font.isEmpty() -> stringResource(Res.string.collab_format_default_font)
+            font != null -> font.family
+            else -> stringResource(Res.string.collab_format_unavailable_font)
+        }
+        Chooser(
+            icon = Icons.Default.FontDownload,
+            description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_font), fontLabel),
+            items = listOf(stringResource(Res.string.collab_format_default_font)) + fonts.map { it.family },
+            checked = if (formats.font.isEmpty()) 0 else fonts.indexOfFirst { it.id == formats.font }.let { if (it < 0) -1 else it + 1 },
+            onChosen = { viewModel.setFont(if (it == 0) "" else fonts[it - 1].id) },
+        )
+        // Size
+        val size = if (formats.size > 0) formats.size else formats.defaultSize.toDouble()
+        val sizeLabel = if (size > 0) formatPoints(size) else stringResource(Res.string.collab_format_default_size)
+        Chooser(
+            icon = Icons.Default.FormatSize,
+            description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_size), sizeLabel),
+            items = listOf(stringResource(Res.string.collab_format_default_size)) + TEXT_SIZES.map { it.toString() },
+            checked = if (formats.size > 0) TEXT_SIZES.indexOfFirst { it.toDouble() == formats.size }.let { if (it < 0) -1 else it + 1 } else 0,
+            onChosen = { viewModel.setSize(if (it == 0) 0 else TEXT_SIZES[it - 1]) },
+        )
+        Toggle(Icons.Default.FormatBold, Res.string.collab_format_bold, formats.bold) { viewModel.toggle("bold") }
+        Toggle(Icons.Default.FormatItalic, Res.string.collab_format_italic, formats.italic) { viewModel.toggle("italic") }
+        Toggle(Icons.Default.FormatUnderlined, Res.string.collab_format_underline, formats.underline) { viewModel.toggle("underline") }
+        Toggle(Icons.Default.FormatStrikethrough, Res.string.collab_format_strike, formats.strike) { viewModel.toggle("strike") }
+        val alignment = ALIGNMENTS.find { it.style == formats.align } ?: ALIGNMENTS.first()
+        Chooser(
+            icon = alignment.icon,
+            description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_alignment), stringResource(alignment.label)),
+            items = ALIGNMENTS.map { stringResource(it.label) },
+            checked = ALIGNMENTS.indexOf(alignment),
+            onChosen = { viewModel.setAlign(ALIGNMENTS[it].style) },
+        )
+        Toggle(Icons.AutoMirrored.Filled.FormatListBulleted, Res.string.collab_format_bullet_list, formats.list == "bullet") { viewModel.setList("bullet") }
+        Toggle(Icons.Default.FormatListNumbered, Res.string.collab_format_ordered_list, formats.list == "ordered") { viewModel.setList("ordered") }
+        Toggle(Icons.Default.Link, Res.string.collab_format_link, formats.link.isNotEmpty()) { onLink() }
+        Action(Icons.Default.FormatClear, Res.string.collab_format_clear) { viewModel.clearFormat() }
+        Action(Icons.AutoMirrored.Filled.Undo, Res.string.collab_undo) { viewModel.undo() }
+        Action(Icons.AutoMirrored.Filled.Redo, Res.string.collab_redo) { viewModel.redo() }
+    }
+}
+
+@Composable
+private fun Toggle(icon: ImageVector, label: StringResource, active: Boolean, onClick: () -> Unit) {
+    IconToggleButton(checked = active, onCheckedChange = { onClick() }) {
+        Icon(icon, contentDescription = stringResource(label), modifier = Modifier.alpha(if (active) 1f else INACTIVE_ALPHA))
+    }
+}
+
+@Composable
+private fun Action(icon: ImageVector, label: StringResource, onClick: () -> Unit) {
+    IconButton(onClick = onClick) { Icon(icon, contentDescription = stringResource(label)) }
+}
+
+/** A button opening a menu of exclusive choices; [checked] -1 ticks none. */
+@Composable
+private fun Chooser(icon: ImageVector, description: String, items: List<String>, checked: Int, onChosen: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(icon, contentDescription = description) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            items.forEachIndexed { index, item ->
+                DropdownMenuItem(
+                    text = { Text(if (index == checked) "✓ $item" else item) },
+                    onClick = { open = false; onChosen(index) },
+                )
+            }
+        }
+    }
+}
+
+private const val INACTIVE_ALPHA = 0.55f
+
+private fun formatPoints(size: Double): String =
+    if (size % 1.0 == 0.0) size.toInt().toString() else ((size * 10).toInt() / 10.0).toString()

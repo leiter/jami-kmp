@@ -302,3 +302,22 @@ sqldelight {
     }
 }
 
+
+/*
+ * The collaborative editor's page (Quill + Yjs, from jami-client-android's
+ * app/src/collabeditor, copied to src/collabeditor with two marked edits).
+ *
+ * Its built output under composeResources/files/collab/ is COMMITTED, so a machine without
+ * node builds the app. This task is deliberately not wired into the build: run it after
+ * changing src/collabeditor, check `npm test` there, and commit the regenerated files.
+ *
+ *   ./gradlew :shared:buildCollabEditor
+ */
+tasks.register<Exec>("buildCollabEditor") {
+    group = "build"
+    description = "Rebuild the collaborative editor bundle into composeResources/files/collab (needs node + npm)."
+    val editorDir = layout.projectDirectory.dir("src/collabeditor").asFile
+    val outDir = layout.projectDirectory.dir("src/commonMain/composeResources/files").asFile
+    workingDir = editorDir
+    commandLine("sh", "-c", "npm ci --no-audit --no-fund && node esbuild.mjs --outdir \"${outDir.absolutePath}\"")
+}

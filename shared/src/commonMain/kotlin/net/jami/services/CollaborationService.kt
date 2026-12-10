@@ -271,6 +271,14 @@ class CollaborationService(
     suspend fun attachment(accountId: String, conversation: Uri, documentId: String, attachmentId: String): ByteArray =
         onDaemon { daemonBridge.collaborativeAttachment(accountId, conversation.rawRingId, documentId, attachmentId) }
 
+    /**
+     * [attachment], blocking the caller. Only for the editor page's resource requests, which
+     * arrive on a WebView thread that must answer synchronously and has nowhere to put a late
+     * answer; everything else uses the suspending form.
+     */
+    fun attachmentBlocking(accountId: String, conversation: Uri, documentId: String, attachmentId: String): ByteArray =
+        daemonBridge.collaborativeAttachment(accountId, conversation.rawRingId, documentId, attachmentId)
+
     // ---- From the daemon (via DaemonCallbacksImpl), on the daemon's own thread ----
 
     fun onDocumentUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) {

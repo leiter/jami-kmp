@@ -106,6 +106,22 @@ sealed class Screen(val route: String) {
         }
     }
 
+    /**
+     * The collaborative editor. The ids are hex and route-safe; the document's name is free text
+     * and travels in [CollabEditor.pendingName] rather than through the route.
+     */
+    data class CollabEditor(val accountId: String, val conversationId: String, val documentId: String) :
+        Screen("collab_editor/$accountId/$conversationId/$documentId") {
+        companion object {
+            const val ROUTE = "collab_editor/{accountId}/{conversationId}/{documentId}"
+            fun createRoute(accountId: String, conversationId: String, documentId: String) =
+                "collab_editor/$accountId/$conversationId/$documentId"
+
+            /** The name to title the editor with until the daemon's answer; consumed on open. */
+            var pendingName: String = ""
+        }
+    }
+
     data object MediaViewer : Screen("media_viewer")
     data object VideoPlayer : Screen("video_player")
     data object SharePicker : Screen("share_picker")

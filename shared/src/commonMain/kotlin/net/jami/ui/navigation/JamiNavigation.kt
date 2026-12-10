@@ -477,8 +477,36 @@ private fun MainNavigation(needsMigration: Boolean) {
                 onGalleryClick = {
                     navController.navigate(Screen.MediaGallery.createRoute(conversationId))
                 },
+                onOpenDocument = { accountId, convId, documentId, name ->
+                    Screen.CollabEditor.pendingName = name
+                    navController.navigate(Screen.CollabEditor.createRoute(accountId, convId, documentId))
+                },
             )
             }
+        }
+
+        composable(
+            route = Screen.CollabEditor.ROUTE,
+            arguments = listOf(
+                navArgument("accountId") { type = NavType.StringType },
+                navArgument("conversationId") { type = NavType.StringType },
+                navArgument("documentId") { type = NavType.StringType },
+            ),
+        ) { backStackEntry ->
+            val accountId = backStackEntry.extractArg("accountId")
+            val conversationId = backStackEntry.extractArg("conversationId")
+            val documentId = backStackEntry.extractArg("documentId")
+            if (accountId.isEmpty() || conversationId.isEmpty() || documentId.isEmpty()) return@composable
+            val initialName = androidx.compose.runtime.remember(documentId) {
+                Screen.CollabEditor.pendingName.also { Screen.CollabEditor.pendingName = "" }
+            }
+            CollabEditorScreen(
+                accountId = accountId,
+                conversationId = conversationId,
+                documentId = documentId,
+                initialName = initialName,
+                onBack = { navController.popBackStack() },
+            )
         }
 
         composable(
@@ -519,6 +547,10 @@ private fun MainNavigation(needsMigration: Boolean) {
             ConversationDetailsScreen(
                 conversationId = conversationId,
                 onBack = { navController.popBackStack() },
+                onOpenDocument = { accountId, convId, documentId, name ->
+                    Screen.CollabEditor.pendingName = name
+                    navController.navigate(Screen.CollabEditor.createRoute(accountId, convId, documentId))
+                },
             )
         }
 
