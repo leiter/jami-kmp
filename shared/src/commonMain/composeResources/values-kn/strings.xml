@@ -468,4 +468,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">ಇಯರ್‌ಪೀಸ್</string>
     <string name="audio_output_headset">ಹೆಡ್‌ಸೆಟ್</string>
     <string name="audio_output_bluetooth">ಬ್ಲೂಟೂತ್</string>
+    <string name="collab_documents">ದಾಖಲೆಗಳು</string>
+    <string name="collab_create">ರಚಿಸಿ</string>
+    <string name="collab_remove">ತೆಗೆದುಹಾಕಿ</string>
 </resources>

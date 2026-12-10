@@ -469,4 +469,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Ականջակալ</string>
     <string name="audio_output_headset">Գլխադիր ականջակալ</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Փաստաթղթեր</string>
+    <string name="collab_create">Ստեղծել</string>
+    <string name="collab_remove">Հեռացնել</string>
 </resources>

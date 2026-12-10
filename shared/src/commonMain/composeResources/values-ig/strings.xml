@@ -256,4 +256,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Ihe ntị ekwentị</string>
     <string name="audio_output_headset">Ihe ntị</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Ihe odide</string>
+    <string name="collab_create">Mepụta</string>
+    <string name="collab_remove">Wepụ</string>
 </resources>

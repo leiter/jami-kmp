@@ -403,4 +403,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">ਈਅਰਪੀਸ</string>
     <string name="audio_output_headset">ਹੈੱਡਸੈੱਟ</string>
     <string name="audio_output_bluetooth">ਬਲੂਟੁੱਥ</string>
+    <string name="collab_create">ਬਣਾਓ</string>
 </resources>

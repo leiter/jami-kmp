@@ -90,6 +90,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import jami_kmp.shared.generated.resources.Res
+import jami_kmp.shared.generated.resources.collab_documents
 import jami_kmp.shared.generated.resources.leave_conversation
 import jami_kmp.shared.generated.resources.conversation_info_contact_you
 import jami_kmp.shared.generated.resources.*
@@ -142,8 +143,10 @@ fun ConversationDetailsScreen(
     onBack: () -> Unit,
     onCallClick: (isVideo: Boolean) -> Unit = {},
     onQrClick: () -> Unit = {},
+    onOpenDocument: (accountId: String, conversationId: String, documentId: String, name: String) -> Unit = { _, _, _, _ -> },
 ) {
     val viewModel = getViewModel<ContactDetailsViewModel>()
+    val documentsViewModel = getViewModel<net.jami.ui.viewmodel.CollabDocumentsViewModel>()
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showQrSheet by remember { mutableStateOf(false) }
@@ -543,9 +546,10 @@ fun ConversationDetailsScreen(
 
             Spacer(Modifier.height(JamiTheme.spacing.l))
 
+            val showDocumentsTab = state.isSwarm && !state.isBlocked
             // Tab row
             TabRow(
-                selectedTabIndex = selectedTab,
+                selectedTabIndex = if (selectedTab == 2 && !showDocumentsTab) 0 else selectedTab,
                 containerColor = JamiTheme.colors.surface,
                 contentColor = JamiTheme.colors.primary,
             ) {
@@ -559,9 +563,23 @@ fun ConversationDetailsScreen(
                     onClick = { selectedTab = 1 },
                     text = { Text(stringResource(Res.string.tab_files)) },
                 )
+                // Documents exist only in swarms, and the reference drops the tab for a blocked
+                // contact along with everything but the details.
+                if (showDocumentsTab) {
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = { Text(stringResource(Res.string.collab_documents)) },
+                    )
+                }
             }
 
             when (selectedTab) {
+                2 -> if (showDocumentsTab) CollabDocumentsTab(
+                    viewModel = documentsViewModel,
+                    conversationId = conversationId,
+                    onOpenDocument = onOpenDocument,
+                )
                 0 -> DetailsTabContent(
                     state = state,
                     onQrClick = { showQrSheet = true },

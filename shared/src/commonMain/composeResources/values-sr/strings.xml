@@ -581,4 +581,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Слушалица</string>
     <string name="audio_output_headset">Слушалице</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokumenta</string>
+    <string name="collab_create">Napravi</string>
+    <string name="collab_remove">Ukloni</string>
 </resources>

@@ -331,4 +331,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Слыхавы дынамік</string>
     <string name="audio_output_headset">Гарнітура</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Дакументы</string>
+    <string name="collab_create">Стварэнне</string>
+    <string name="collab_remove">Выдаліць</string>
 </resources>

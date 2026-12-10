@@ -391,4 +391,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">گوشی</string>
     <string name="audio_output_headset">هدست</string>
     <string name="audio_output_bluetooth">بلوتوث</string>
+    <string name="collab_documents">اسناد</string>
+    <string name="collab_create">ایجاد</string>
+    <string name="collab_remove">حذف کن</string>
 </resources>

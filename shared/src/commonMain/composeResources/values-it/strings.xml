@@ -652,4 +652,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Auricolare</string>
     <string name="audio_output_headset">Cuffie</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Documenti</string>
+    <string name="collab_create">Crea</string>
+    <string name="collab_remove">Rimuovi</string>
 </resources>

@@ -552,4 +552,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">耳机</string>
     <string name="audio_output_headset">耳机</string>
     <string name="audio_output_bluetooth">蓝牙</string>
+    <string name="collab_documents">文档</string>
+    <string name="collab_new_document">新文件</string>
+    <string name="collab_untitled">未命名文档</string>
+    <string name="collab_document_name_hint">文档名称</string>
+    <string name="collab_create">创建</string>
+    <string name="collab_no_documents">此对话中尚未编写任何文档。</string>
+    <string name="collab_created_by">由%1$s创建</string>
+    <string name="collab_editable_document">可编辑文档</string>
+    <string name="collab_create_error">无法创建此文档。</string>
+    <string name="collab_remove">删除</string>
+    <string name="collab_remove_title">移除文档</string>
+    <string name="collab_remove_message">“%1$s”将从该对话的所有成员处移除。此操作无法撤销。</string>
+    <string name="collab_remove_error">无法移除此文档。</string>
+    <string name="collab_remove_locally_title">从此设备移除</string>
+    <string name="collab_remove_locally_message">“%1$s”将仅从此设备移除。其他成员仍保留它，再次打开将重新下载。</string>
+    <string name="collab_remove_locally_error">无法从此设备移除该文档。</string>
+    <string name="collab_not_on_this_device">不在此设备上</string>
+    <string name="collab_document_removed">文档已移除</string>
 </resources>

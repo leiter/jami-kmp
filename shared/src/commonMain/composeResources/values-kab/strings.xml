@@ -577,4 +577,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Tamesmuɣt</string>
     <string name="audio_output_headset">Kask</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_create">Snulfu</string>
 </resources>

@@ -652,4 +652,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Kõrvakuular</string>
     <string name="audio_output_headset">Kõrvaklapid</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokumendid</string>
+    <string name="collab_new_document">Uus dokument</string>
+    <string name="collab_untitled">Ilma nimeta dokument</string>
+    <string name="collab_document_name_hint">Dokumendi nimi</string>
+    <string name="collab_create">Loo</string>
+    <string name="collab_no_documents">Siia vestlusesse pole veel lisatud ühtegi dokumenti.</string>
+    <string name="collab_created_by">Looja: %1$s</string>
+    <string name="collab_editable_document">Muudetav dokument</string>
+    <string name="collab_create_error">Selle dokumendi loomine ei õnnestunud.</string>
+    <string name="collab_remove">Eemalda</string>
+    <string name="collab_remove_title">Eemalda dokument</string>
+    <string name="collab_remove_message">„%1$s“ eemaldatakse selle vestluse iga osaleja juurest. Seda tegevust ei saa tagasi pöörata.</string>
+    <string name="collab_remove_error">Selle dokumendi eemaldamine ei õnnestunud.</string>
+    <string name="collab_remove_locally_title">Eemalda sellest seadmest</string>
+    <string name="collab_remove_locally_message">„%1$s“ eemaldatakse ainult sellest seadmest. Muudele osalejatele jääb ta alles ja avamisel laaditakse ta uuesti alla.</string>
+    <string name="collab_remove_locally_error">Selle dokumendi eemaldamine antud seadmest ei õnnestunud.</string>
+    <string name="collab_not_on_this_device">pole selles seades</string>
+    <string name="collab_document_removed">Dokument on eemaldatud</string>
 </resources>

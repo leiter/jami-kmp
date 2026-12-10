@@ -652,4 +652,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">耳機</string>
     <string name="audio_output_headset">耳機</string>
     <string name="audio_output_bluetooth">藍牙</string>
+    <string name="collab_documents">文件</string>
+    <string name="collab_new_document">新建文件</string>
+    <string name="collab_untitled">無標題文件</string>
+    <string name="collab_document_name_hint">文件名稱</string>
+    <string name="collab_create">建立</string>
+    <string name="collab_no_documents">於此交談中尚無編寫任何文件。</string>
+    <string name="collab_created_by">由 %1$s 建立</string>
+    <string name="collab_editable_document">可以編輯的文件</string>
+    <string name="collab_create_error">無法建立此文件。</string>
+    <string name="collab_remove">移除</string>
+    <string name="collab_remove_title">移除文件</string>
+    <string name="collab_remove_message">%1$s 將從該交談的全部成員中移除。此操作無法撤銷。</string>
+    <string name="collab_remove_error">無法移除此文件。</string>
+    <string name="collab_remove_locally_title">自此裝置移除</string>
+    <string name="collab_remove_locally_message">%1$s 將僅自此裝置移除。其他成員仍作保留，再次開啟時將重新下載。</string>
+    <string name="collab_remove_locally_error">無法自此裝置移除該文件。</string>
+    <string name="collab_not_on_this_device">不在此裝置上</string>
+    <string name="collab_document_removed">文件已經移除</string>
 </resources>

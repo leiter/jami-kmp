@@ -652,4 +652,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Écouteur</string>
     <string name="audio_output_headset">Casque</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Documents</string>
+    <string name="collab_untitled">Document sans titre</string>
+    <string name="collab_create">Créer</string>
+    <string name="collab_remove">Enlever</string>
+    <string name="collab_remove_title">Supprimer le document</string>
+    <string name="collab_remove_locally_title">Supprimer de cet appareil</string>
 </resources>

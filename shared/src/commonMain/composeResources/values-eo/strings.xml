@@ -456,4 +456,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Aŭdilo</string>
     <string name="audio_output_headset">Kapaŭdilo</string>
     <string name="audio_output_bluetooth">Bludento</string>
+    <string name="collab_documents">Dokumentoj</string>
+    <string name="collab_create">Krei</string>
+    <string name="collab_remove">Forigi</string>
 </resources>

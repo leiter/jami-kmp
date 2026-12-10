@@ -469,4 +469,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">ลำโพงหูฟัง</string>
     <string name="audio_output_headset">ชุดหูฟัง</string>
     <string name="audio_output_bluetooth">บลูทูธ</string>
+    <string name="collab_documents">เอกสาร</string>
+    <string name="collab_create">สร้าง</string>
+    <string name="collab_remove">ยกออก</string>
 </resources>

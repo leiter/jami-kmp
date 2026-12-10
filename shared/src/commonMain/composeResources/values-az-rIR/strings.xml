@@ -326,4 +326,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Qulaqlıq dinamiki</string>
     <string name="audio_output_headset">Qulaqlıq</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">سندلر</string>
+    <string name="collab_create">یاراتماق</string>
+    <string name="collab_remove">گؤتور</string>
 </resources>

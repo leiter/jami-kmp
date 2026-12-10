@@ -467,4 +467,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Spika ya sikio</string>
     <string name="audio_output_headset">Vifaa vya sauti</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Hati</string>
+    <string name="collab_create">Kujenga</string>
+    <string name="collab_remove">Ondoa</string>
 </resources>

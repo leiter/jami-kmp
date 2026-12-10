@@ -585,4 +585,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">ഇയർപീസ്</string>
     <string name="audio_output_headset">ഹെഡ്‌സെറ്റ്</string>
     <string name="audio_output_bluetooth">ബ്ലൂടൂത്ത്</string>
+    <string name="collab_documents">രേഖകൾ</string>
+    <string name="collab_create">സൃഷ്ടിക്കുക</string>
+    <string name="collab_remove">നീക്കം ചെയ്യുക</string>
 </resources>

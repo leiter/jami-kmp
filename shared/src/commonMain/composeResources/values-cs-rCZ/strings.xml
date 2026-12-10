@@ -580,4 +580,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Sluchátko</string>
     <string name="audio_output_headset">Náhlavní souprava</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokumenty</string>
+    <string name="collab_create">Vytvořit</string>
+    <string name="collab_remove">Odstranit</string>
 </resources>

@@ -427,4 +427,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">수화기</string>
     <string name="audio_output_headset">헤드셋</string>
     <string name="audio_output_bluetooth">블루투스</string>
+    <string name="collab_documents">문서</string>
+    <string name="collab_create">생성</string>
+    <string name="collab_remove">제거</string>
 </resources>

@@ -530,4 +530,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Słuchawka</string>
     <string name="audio_output_headset">Zestaw słuchawkowy</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokumenty</string>
+    <string name="collab_create">Stwórz</string>
+    <string name="collab_remove">Usuń</string>
 </resources>

@@ -479,4 +479,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">இயர்பீஸ்</string>
     <string name="audio_output_headset">ஹெட்செட்</string>
     <string name="audio_output_bluetooth">புளூடூத்</string>
+    <string name="collab_documents">ஆவணங்கள்</string>
+    <string name="collab_create">உருவாக்கு</string>
+    <string name="collab_remove">நீக்கவும்</string>
 </resources>

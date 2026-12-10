@@ -182,4 +182,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="date_yesterday">ديري</string>
     <string name="permission_dialog_open_settings">سيٽنگون باز</string>
     <string name="permission_dialog_later">ڤد ماس</string>
+    <string name="collab_documents">ڤرودوک</string>
+    <string name="collab_create">ڤڠڬونا</string>
+    <string name="collab_remove">Sampôh</string>
 </resources>

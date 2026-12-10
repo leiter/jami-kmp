@@ -652,4 +652,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Auricular</string>
     <string name="audio_output_headset">Căști</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Documente</string>
+    <string name="collab_new_document">Document nou</string>
+    <string name="collab_untitled">Document fără titlu</string>
+    <string name="collab_document_name_hint">Numele documentului</string>
+    <string name="collab_create">Creează</string>
+    <string name="collab_no_documents">Încă nu a fost scris niciun document în această conversație.</string>
+    <string name="collab_created_by">Creat de %1$s</string>
+    <string name="collab_editable_document">Document modificabil</string>
+    <string name="collab_create_error">Nu s-a putut crea acest document.</string>
+    <string name="collab_remove">Șterge</string>
+    <string name="collab_remove_title">Elimină documentul</string>
+    <string name="collab_remove_message">„%1$s” va fi eliminat pentru fiecare membru al acestei conversații. Această acțiune nu poate fi anulată.</string>
+    <string name="collab_remove_error">Nu s-a putut elimina acest document.</string>
+    <string name="collab_remove_locally_title">Elimină din acest aparat</string>
+    <string name="collab_remove_locally_message">„%1$s” va fi eliminat doar din acest aparat. Ceilalți membri îl vor păstra, iar redeschiderea acestuia îl va descărca din nou.</string>
+    <string name="collab_remove_locally_error">Nu s-a putut elimina acest document din acest aparat.</string>
+    <string name="collab_not_on_this_device">nu e în acest aparat</string>
+    <string name="collab_document_removed">Document eliminat</string>
 </resources>

@@ -652,4 +652,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Kuuloke</string>
     <string name="audio_output_headset">Kuulokkeet</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Asiakirjat</string>
+    <string name="collab_new_document">Uusi asiakirja</string>
+    <string name="collab_untitled">Nimetön asiakirja</string>
+    <string name="collab_document_name_hint">Asiakirjan nimi</string>
+    <string name="collab_create">Luo</string>
+    <string name="collab_no_documents">Keskustelussa ei vielä ole kirjoitettu yhtään asiakirjaa.</string>
+    <string name="collab_created_by">Luonut %1$s</string>
+    <string name="collab_editable_document">Muokattava asiakirja</string>
+    <string name="collab_create_error">Asiakirjaa ei voitu luoda.</string>
+    <string name="collab_remove">Poista</string>
+    <string name="collab_remove_title">Poista asiakirja</string>
+    <string name="collab_remove_message">"%1$s" poistetaan kaikilta keskustelun jäseniltä. Tätä ei voi perua.</string>
+    <string name="collab_remove_error">Asiakirjaa ei voitu poistaa.</string>
+    <string name="collab_remove_locally_title">Poista tästä laitteesta</string>
+    <string name="collab_remove_locally_message">"%1$s" poistetaan vain tästä laitteesta. Ei koske muita jäseniä ja sen avaaminen lataa sen takaisin.</string>
+    <string name="collab_remove_locally_error">Asiakirjaa ei voitu poistaa tältä laitteelta.</string>
+    <string name="collab_not_on_this_device">ei tällä laitteella</string>
+    <string name="collab_document_removed">Asiakirja poistettu</string>
 </resources>

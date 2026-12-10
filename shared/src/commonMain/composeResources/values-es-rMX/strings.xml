@@ -542,4 +542,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Auricular</string>
     <string name="audio_output_headset">Cascos</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Documentos</string>
+    <string name="collab_new_document">Nuevo documento</string>
+    <string name="collab_untitled">Documento sin título</string>
+    <string name="collab_document_name_hint">Nombre de documento</string>
+    <string name="collab_create">Crear</string>
+    <string name="collab_no_documents">Todavía no se ha escrito ningún documento en esta conversación.</string>
+    <string name="collab_created_by">Creado por %1$s</string>
+    <string name="collab_editable_document">Documento editable</string>
+    <string name="collab_create_error">Este documento no se pudo crear.</string>
+    <string name="collab_remove">Eliminar</string>
+    <string name="collab_remove_title">Eliminar el documento</string>
+    <string name="collab_remove_message">"%1$s" se eliminará a todos los miembros de esta conversación. Esto no se puede deshacer.</string>
+    <string name="collab_remove_error">Este documento no se pudo quitar.</string>
+    <string name="collab_remove_locally_title">Quitar de este dispositivo</string>
+    <string name="collab_remove_locally_message">"%1$s" se eliminará sólo de este dispositivo. Los otros miembros lo mantienen, y al abrirlo otra vez se descarga de nuevo.</string>
+    <string name="collab_remove_locally_error">Este documento no se puede eliminar de este dispositivo.</string>
+    <string name="collab_not_on_this_device">no en este dispositivo</string>
+    <string name="collab_document_removed">Documento eliminado</string>
 </resources>

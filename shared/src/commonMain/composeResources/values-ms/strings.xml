@@ -385,4 +385,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Fon telinga</string>
     <string name="audio_output_headset">Set kepala</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">രേഖകൾ</string>
+    <string name="collab_create">സൃഷ്ടിക്കുക</string>
+    <string name="collab_remove">Hapus</string>
 </resources>

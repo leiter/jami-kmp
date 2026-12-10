@@ -533,4 +533,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Lur</string>
     <string name="audio_output_headset">Headset</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokument</string>
+    <string name="collab_create">Skapa</string>
+    <string name="collab_remove">Ta bort</string>
 </resources>

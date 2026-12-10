@@ -330,4 +330,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Cluasán</string>
     <string name="audio_output_headset">Cluasáin</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dhomhnaill</string>
+    <string name="collab_create">Cruthaigh</string>
+    <string name="collab_remove">Cúlghairm</string>
 </resources>

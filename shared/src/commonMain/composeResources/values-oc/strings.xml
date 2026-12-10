@@ -458,4 +458,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Escotador</string>
     <string name="audio_output_headset">Casc</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Documents</string>
+    <string name="collab_create">Crear</string>
+    <string name="collab_remove">Suprimir</string>
 </resources>

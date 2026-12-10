@@ -233,6 +233,10 @@ import net.jami.ui.components.notification.ConnectivityBannerStrip
 import net.jami.ui.viewmodel.ConnectivityBanner
 import net.jami.ui.navigation.pagedImagePaths
 import net.jami.ui.viewmodel.ChatViewModel
+import net.jami.ui.viewmodel.ChatDocumentEvent
+import jami_kmp.shared.generated.resources.collab_create_error
+import jami_kmp.shared.generated.resources.collab_new_document
+import androidx.compose.material.icons.filled.Description
 import net.jami.ui.viewmodel.MessageItem
 import net.jami.ui.viewmodel.MessageType
 import net.jami.ui.components.content.conversationDisplayName
@@ -336,9 +340,11 @@ fun ChatScreen(
     onImageClick: (filePath: String, imagePaths: List<String>) -> Unit = { _, _ -> },
     onVideoClick: (filePath: String, fileName: String) -> Unit = { _, _ -> },
     onGalleryClick: () -> Unit = {},
+    onOpenDocument: (accountId: String, conversationId: String, documentId: String, name: String) -> Unit = { _, _, _, _ -> },
 ) {
     val viewModel = getViewModel<ChatViewModel>()
     val state by viewModel.state.collectAsState()
+    var showNewDocumentDialog by remember { mutableStateOf(false) }
     val isRecordingAudio by viewModel.isRecordingAudio.collectAsState()
     val listState = rememberLazyListState()
     val searchFocusRequester = remember { FocusRequester() }
@@ -364,6 +370,26 @@ fun ChatScreen(
     }
     val openConversationFile: (String) -> Unit = { path ->
         if (!openFile(path)) coroutineScope.launch { snackbarHostState.showSnackbar(openFileErrorMsg) }
+    }
+
+    // Collaborative documents: open one (tapped, or just created), or say creation failed.
+    val createDocumentErrorMsg = stringResource(Res.string.collab_create_error)
+    LaunchedEffect(viewModel) {
+        viewModel.documentEvents.collect { event ->
+            when (event) {
+                is ChatDocumentEvent.Open -> onOpenDocument(event.accountId, event.conversationId, event.documentId, event.name)
+                ChatDocumentEvent.CreateFailed -> snackbarHostState.showSnackbar(createDocumentErrorMsg)
+            }
+        }
+    }
+    if (showNewDocumentDialog) {
+        NewCollabDocumentDialog(
+            onCreate = { name ->
+                showNewDocumentDialog = false
+                viewModel.createDocument(name)
+            },
+            onDismiss = { showNewDocumentDialog = false },
+        )
     }
 
     // Daemon-reported conversation errors (swarm sync/merge failure, denied member change):
@@ -814,6 +840,13 @@ fun ChatScreen(
                             MessageType.DateSeparator -> DateSeparatorItem(dateSeparatorLabel(message.timestamp))
                             MessageType.System        -> SystemMessage(message)
                             MessageType.Call          -> CallMessage(message)
+                            MessageType.CollabDoc     -> CollabDocumentMessage(
+                                message = message,
+                                currentName = { viewModel.documentName(it) },
+                                renames = viewModel::documentRenames,
+                                retirements = viewModel::documentRetirements,
+                                onOpen = { name -> viewModel.openDocument(message.documentId ?: return@CollabDocumentMessage, name) },
+                            )
                             MessageType.Transfer      -> FileTransferMessage(
                                 message = message,
                                 onAccept = { viewModel.acceptTransfer(message.id, message.fileId ?: "") },
@@ -1145,6 +1178,8 @@ fun ChatScreen(
                     // separate permission from starting a new message.
                     canSendText = state.permissions.canSendText(state.replyingTo?.messageId),
                     canSendFile = state.permissions.canSendFile(state.replyingTo?.messageId),
+                    canCreateDocument = state.permissions.createDocument,
+                    onNewDocument = { showNewDocumentDialog = true },
                     onStartAudioRecording = { viewModel.startAudioRecording() },
                     onRecordVideo = {
                         if (viewModel.hasCameraPermission()) showVideoCapture = true
@@ -2289,6 +2324,9 @@ private fun MessageInputBar(
     canSendText: Boolean = true,
     /** The daemon's file grant: false removes the attachment entries from the overflow menu. */
     canSendFile: Boolean = true,
+    /** The createDocument grant (swarms only): shows "New document" in the menu. */
+    canCreateDocument: Boolean = false,
+    onNewDocument: () -> Unit = {},
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -2350,6 +2388,22 @@ private fun MessageInputBar(
                                 onClick = {
                                     showMenu = false
                                     onShareLocation()
+                                },
+                            )
+                        }
+
+                        if (canCreateDocument) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.collab_new_document)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Description,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onNewDocument()
                                 },
                             )
                         }

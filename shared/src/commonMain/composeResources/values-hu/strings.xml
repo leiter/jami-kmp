@@ -652,4 +652,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Fülhallgató</string>
     <string name="audio_output_headset">Headset</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokumentumok</string>
+    <string name="collab_create">Létrehozás</string>
+    <string name="collab_remove">Eltávolítás</string>
 </resources>

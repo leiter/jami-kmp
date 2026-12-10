@@ -240,4 +240,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Колак динамигы</string>
     <string name="audio_output_headset">Гарнитура</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Документлар</string>
+    <string name="collab_create">Ясау</string>
+    <string name="collab_remove">Ачтыр</string>
 </resources>

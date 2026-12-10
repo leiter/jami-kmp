@@ -531,4 +531,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Øresnegl</string>
     <string name="audio_output_headset">Headset</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="collab_documents">Dokumenter</string>
+    <string name="collab_create">Opret</string>
+    <string name="collab_remove">Fjern</string>
 </resources>

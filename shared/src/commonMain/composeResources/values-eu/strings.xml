@@ -469,4 +469,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Entzungailua</string>
     <string name="audio_output_headset">Aurikularrak</string>
     <string name="audio_output_bluetooth">Bluetootha</string>
+    <string name="collab_documents">Dokumentuak</string>
+    <string name="collab_create">Sortu</string>
+    <string name="collab_remove">Kendu</string>
 </resources>

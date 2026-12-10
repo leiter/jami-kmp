@@ -22,7 +22,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -74,6 +79,8 @@ enum class MessageType {
     System,
     Call,
     Transfer,
+    /** A collaborative document announcement. */
+    CollabDoc,
     DateSeparator
 }
 
@@ -102,6 +109,9 @@ data class MessageItem(
     val callDuration: Long = 0L,        // milliseconds; 0 = missed/unknown
     // Contact event: filled when type == System; resolved to localised string in composable
     val contactEventType: ContactEvent.Event? = null,
+    // Collaborative document: filled when type == CollabDoc. [text] is the name it was created
+    // with; the bubble asks for the current one. An edited announcement is a retired document.
+    val documentId: String? = null,
     // Transfer-specific: filled when type == Transfer
     val transferStatus: Interaction.TransferStatus = Interaction.TransferStatus.INVALID,
     val totalSize: Long = 0L,
@@ -247,6 +257,8 @@ data class ChatPermissions(
     val deleteMessage: Boolean = true,
     val deleteFile: Boolean = true,
     val call: Boolean = true,
+    /** Swarm-only, so false by default rather than permissive. */
+    val createDocument: Boolean = false,
 ) {
     fun canSendText(replyTo: String?): Boolean =
         if (replyTo.isNullOrEmpty()) sendText else sendTextReply
@@ -258,6 +270,8 @@ data class ChatPermissions(
     fun canDelete(type: MessageType): Boolean = when (type) {
         MessageType.Transfer -> deleteFile
         MessageType.Call -> true
+        // Retired through the documents list by its author, never deleted as a message.
+        MessageType.CollabDoc -> false
         else -> deleteMessage
     }
 }
@@ -273,7 +287,15 @@ private fun Conversation.chatPermissions(): ChatPermissions = ChatPermissions(
     deleteMessage = hasPermission(ConversationPermission.Delete),
     deleteFile = hasPermission(ConversationPermission.DeleteFile),
     call = canPlaceCall(),
+    createDocument = canCreateDocument(),
 )
+
+/** What the chat asks the screen to do about collaborative documents. */
+sealed class ChatDocumentEvent {
+    data class Open(val accountId: String, val conversationId: String, val documentId: String, val name: String) :
+        ChatDocumentEvent()
+    data object CreateFailed : ChatDocumentEvent()
+}
 
 data class ChatState(
     val messages: List<MessageItem> = emptyList(),
@@ -421,7 +443,9 @@ class ChatViewModel(
      * Defaulted so the many existing construction sites keep working; Koin passes the shared
      * singleton, which is what makes the in-memory cache common to every screen.
      */
-    private val vCardService: VCardService = VCardService(deviceRuntimeService)
+    private val vCardService: VCardService = VCardService(deviceRuntimeService),
+    /** Document announcements: their current name, renames, retirement, and creation. */
+    private val collaborationService: net.jami.services.CollaborationService? = null,
 ) : ViewModel() {
     private val scope = scope
 
@@ -1187,6 +1211,69 @@ class ChatViewModel(
         }
     }
 
+    // ==================== Collaborative documents ====================
+
+    private val _documentEvents = MutableSharedFlow<ChatDocumentEvent>(extraBufferCapacity = 4)
+    val documentEvents: SharedFlow<ChatDocumentEvent> = _documentEvents.asSharedFlow()
+
+    private fun documentConversation(): Uri? = currentConversationId?.let { Uri(Uri.SWARM_SCHEME, it) }
+
+    /** A document's current name — it may have been renamed since it was announced. */
+    suspend fun documentName(documentId: String): String? {
+        val service = collaborationService ?: return null
+        val accountId = currentAccountId ?: return null
+        val conversation = documentConversation() ?: return null
+        return try {
+            service.name(accountId, conversation, documentId).ifEmpty { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Renames of one document while its announcement is on screen. */
+    fun documentRenames(documentId: String): Flow<String> {
+        val service = collaborationService ?: return emptyFlow()
+        val accountId = currentAccountId ?: return emptyFlow()
+        val conversation = documentConversation() ?: return emptyFlow()
+        return service.renamesFor(accountId, conversation, documentId)
+    }
+
+    /**
+     * Fires when a document is retired for every member. A removal from this device alone
+     * leaves it announced and openable: opening is what fetches it back.
+     */
+    fun documentRetirements(documentId: String): Flow<Unit> {
+        val service = collaborationService ?: return emptyFlow()
+        val accountId = currentAccountId ?: return emptyFlow()
+        val conversation = documentConversation() ?: return emptyFlow()
+        return service.removalsFor(accountId, conversation, documentId).filter { it }.map { }
+    }
+
+    fun openDocument(documentId: String, name: String) {
+        val accountId = currentAccountId ?: return
+        val conversationId = currentConversationId ?: return
+        _documentEvents.tryEmit(ChatDocumentEvent.Open(accountId, conversationId, documentId, name))
+    }
+
+    /** Create a document from the chat's menu and open it — the reference's promptNew. */
+    fun createDocument(name: String) {
+        val service = collaborationService ?: return
+        val accountId = currentAccountId ?: return
+        val conversationId = currentConversationId ?: return
+        scope.launch {
+            val documentId = try {
+                service.createDocument(accountId, Uri(Uri.SWARM_SCHEME, conversationId), name)
+            } catch (e: Exception) {
+                Log.e(TAG, "createDocument", e)
+                ""
+            }
+            _documentEvents.emit(
+                if (documentId.isEmpty()) ChatDocumentEvent.CreateFailed
+                else ChatDocumentEvent.Open(accountId, conversationId, documentId, name)
+            )
+        }
+    }
+
     /**
      * Delete a message by its ID.
      */
@@ -1417,8 +1504,17 @@ class ChatViewModel(
             ?: ""
 
         return when (interaction.type) {
-            // Not rendered yet; the document bubble arrives with the documents UI.
-            Interaction.InteractionType.COLLAB_DOC -> null
+            Interaction.InteractionType.COLLAB_DOC -> {
+                val document = interaction as? net.jami.model.CollabDocument ?: return null
+                MessageItem(
+                    id = id, text = document.name, author = author, authorUri = authorUri,
+                    timestamp = timestamp, isOutgoing = isOutgoing, type = MessageType.CollabDoc,
+                    documentId = document.documentId,
+                    // An announcement can only ever be edited to retire the document. Read from
+                    // the message, not asked of the daemon for every row that scrolls by.
+                    isEdited = interaction.edit != null,
+                )
+            }
             Interaction.InteractionType.TEXT -> MessageItem(
                 id = id, text = interaction.body ?: "", author = author, authorUri = authorUri,
                 timestamp = timestamp, isOutgoing = isOutgoing, type = MessageType.Text,

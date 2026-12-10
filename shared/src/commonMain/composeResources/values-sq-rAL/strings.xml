@@ -651,4 +651,22 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Kufje</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
     <string name="audio_output_headset">Kufje</string>
+    <string name="collab_documents">Dokumente</string>
+    <string name="collab_new_document">Dokument i ri</string>
+    <string name="collab_untitled">Dokument pa titull</string>
+    <string name="collab_document_name_hint">Emër dokumenti</string>
+    <string name="collab_create">Krijoje</string>
+    <string name="collab_no_documents">Në këtë bisedë s’është shkruar ende ndonjë dokument.</string>
+    <string name="collab_created_by">Krijuar nga %1$s</string>
+    <string name="collab_editable_document">Dokument i përpunueshëm</string>
+    <string name="collab_create_error">Ky dokument s’u krijua dot.</string>
+    <string name="collab_remove">Hiqe</string>
+    <string name="collab_remove_title">Hiqe dokumentin</string>
+    <string name="collab_remove_message">“%1$s” do të hiqet për çdo anëtar të kësaj bisede. Kjo s’mund të zhbëhet.</string>
+    <string name="collab_remove_error">Ky dokument s’mund të hiqet.</string>
+    <string name="collab_remove_locally_title">Hiqe prej kësaj pajisjeje</string>
+    <string name="collab_remove_locally_message">“%1$s” do të hiqet vetëm nga kjo pajisje. Anëtarët e tjerë e mbajnë dhe hapja e tij sërish sjell rishkarkimin e tij.</string>
+    <string name="collab_remove_locally_error">Ky dokument s’mund të hiqet nga kjo pajisje.</string>
+    <string name="collab_not_on_this_device">jo në këtë pajisje</string>
+    <string name="collab_document_removed">Dokumenti u hoq</string>
 </resources>

@@ -457,4 +457,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">ઇયરપીસ</string>
     <string name="audio_output_headset">હેડસેટ</string>
     <string name="audio_output_bluetooth">બ્લૂટૂથ</string>
+    <string name="collab_documents">દસ્તાવેજો</string>
+    <string name="collab_create">બનાવો</string>
+    <string name="collab_remove">દૂર કરો</string>
 </resources>

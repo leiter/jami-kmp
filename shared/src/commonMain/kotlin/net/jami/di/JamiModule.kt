@@ -289,7 +289,7 @@ val jamiModule = module {
     // ==================== ViewModels ====================
 
     viewModelFactory { ConversationsViewModel(get(), get(), get(), get(), get(), get(), hardwareService = get()) }
-    viewModelFactory { ChatViewModel(get(), get(), get(), get(), get(), get(), vCardService = get(), hardwareService = get()) }
+    viewModelFactory { ChatViewModel(get(), get(), get(), get(), get(), get(), vCardService = get(), hardwareService = get(), collaborationService = get()) }
     viewModelFactory { AccountCreationViewModel(get()) }
     viewModelFactory { ImportAccountViewModel(get()) }
     viewModelFactory { LinkDeviceImportViewModel(get()) }
@@ -308,6 +308,7 @@ val jamiModule = module {
     viewModelFactory { AppViewModel(get(), get()) }
     viewModelFactory { ProfileSetupViewModel(get()) }
     viewModelFactory { LocationSharingViewModel(get(), get()) }
+    viewModelFactory { CollabDocumentsViewModel(get(), get(), get()) }
 }
 
 /**
