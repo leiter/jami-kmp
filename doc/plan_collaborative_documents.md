@@ -57,6 +57,21 @@ cannot diverge. We host it, we do not rewrite it.
 
 ## Phase 0 — two answers before any code
 
+**Answered 2026-12-10, on the Mac:**
+
+1. **Yes.** `nm -gU jami-client-ios/DEPS/arm64-iPhoneOS/lib/libjami-core.a` exports all 15
+   `libjami::*Collaborative*` functions, and the collab section of that DEPS tree's
+   `conversation_interface.h` is byte-identical to our cinterop copy. Phase 6 is a wrapper task,
+   not a daemon-revision task.
+2. **Commit the built bundle**, as recommended below.
+
+Also found while starting: the reference checkout was not on this Mac; it is now a shallow clone at
+`~/Projects/jami-client-android` (5e69006, 2026-12-09). The Android `.so` pair was extracted from
+F-Droid's `cx.ring_507.apk` into the gitignored `android-app/src/androidMain/jniLibs/arm64-v8a/` —
+712 exported natives against 712 declared, so it pairs. The 7th callback the plan counts is
+`collaborativeDocumentReplicated`, which the reference does not consume; we do (it says when a
+fetch-back of a locally removed document finished).
+
 1. **Does the iOS daemon carry the collab API?** Our cinterop headers do
    (`shared/src/nativeInterop/cinterop/headers/conversation_interface.h:127-360`, all 15 functions
    and the signal structs), but `JamiBridgeWrapper.h` returns **0** hits for `ollaborative`, and iOS

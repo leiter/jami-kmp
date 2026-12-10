@@ -183,6 +183,51 @@ interface DaemonBridgeApi {
     /** libjami getConferenceInfos: one map per participant stream of [confId]. */
     fun getConferenceInfos(accountId: String, confId: String): List<Map<String, String>> = emptyList()
 
+    // ==================== Collaborative Documents ====================
+    // libjami's collaborative editing API (conversation_interface.h). The daemon never hands out
+    // text: content crosses only as opaque Y-CRDT updates (lib0 v1) that the editor merges into
+    // its own replica. Every conversationId here is the bare hex id — the daemon rejects the
+    // "swarm:" form *silently*. Defaults answer "nothing", so the secondary platforms need no
+    // code and simply have no documents.
+
+    /** Announce a new document. Returns its id, empty when the daemon refused. */
+    fun createCollaborativeDocument(accountId: String, conversationId: String, name: String, mimeType: String): String = ""
+
+    /**
+     * Start an editing session; the whole document as one update, to seed a fresh replica.
+     * Must be paired with [closeCollaborativeDocument], or the daemon keeps the session.
+     */
+    fun openCollaborativeDocument(accountId: String, conversationId: String, documentId: String): ByteArray = ByteArray(0)
+    fun closeCollaborativeDocument(accountId: String, conversationId: String, documentId: String) {}
+
+    /** Retire a document for every member. Author-only: the removal is an edition. */
+    fun removeCollaborativeDocument(accountId: String, conversationId: String, documentId: String): Boolean = false
+
+    /** Drop a document from this device alone; any member may. */
+    fun removeCollaborativeDocumentLocally(accountId: String, conversationId: String, documentId: String): Boolean = false
+    fun applyCollaborativeUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) {}
+
+    /** The in-memory state as one update; empty until an editor opens the document. */
+    fun collaborativeDocumentState(accountId: String, conversationId: String, documentId: String): ByteArray = ByteArray(0)
+
+    /** This device's ephemeral editor state, relayed untouched; empty withdraws it. */
+    fun setCollaborativeAwareness(accountId: String, conversationId: String, documentId: String, state: String) {}
+    fun setCollaborativeDocumentName(accountId: String, conversationId: String, documentId: String, name: String) {}
+    fun collaborativeDocumentName(accountId: String, conversationId: String, documentId: String): String = ""
+
+    /** One map per announced document: id, displayName, mimeType, author, timestamp, storedLocally. */
+    fun getCollaborativeDocuments(accountId: String, conversationId: String): List<Map<String, String>> = emptyList()
+
+    /** Checkpoints, newest first; [max] 0 for all. Each map: id, author, device, timestamp, deltas. */
+    fun getCollaborativeDocumentHistory(accountId: String, conversationId: String, documentId: String, max: Int): List<Map<String, String>> = emptyList()
+    fun collaborativeDocumentStateAt(accountId: String, conversationId: String, documentId: String, commitId: String): ByteArray = ByteArray(0)
+
+    /** Store bytes in the document's repository; the attachment id, empty on refusal. */
+    fun addCollaborativeAttachment(accountId: String, conversationId: String, documentId: String, data: ByteArray): String = ""
+
+    /** An attachment's bytes, empty until they have reached this device. */
+    fun collaborativeAttachment(accountId: String, conversationId: String, documentId: String, attachmentId: String): ByteArray = ByteArray(0)
+
     // ==================== Conversation Requests ====================
     fun getConversationRequests(accountId: String): List<Map<String, String>>
     fun acceptConversationRequest(accountId: String, conversationId: String)
@@ -906,6 +951,23 @@ interface DaemonCallbacks {
     fun onHardwareEncodingChanged(enabled: Boolean)
     /** A log line emitted by the daemon itself. */
     fun onDaemonLogMessage(message: String)
+
+    // ==================== Collaborative Document Callbacks ====================
+    // Defaulted so test doubles need not care. They fire on the daemon's own thread; the
+    // implementation must copy what it needs and hand off at once.
+
+    /** A Y-CRDT update to merge. Empty means "a closed replica changed", not an edit. */
+    fun onCollaborativeDocumentUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) {}
+    fun onCollaborativeAwarenessChanged(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: Long, state: String) {}
+    fun onCollaborativeParticipantLeft(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: Long) {}
+    fun onCollaborativeDocumentRenamed(accountId: String, conversationId: String, documentId: String, name: String) {}
+
+    /** [everywhere]: the author retired it for all; false: this device alone dropped it. */
+    fun onCollaborativeDocumentRemoved(accountId: String, conversationId: String, documentId: String, everywhere: Boolean) {}
+    fun onCollaborativeAttachmentAdded(accountId: String, conversationId: String, documentId: String, attachmentId: String) {}
+
+    /** No download of the document is in progress any more; [stored] whether it is held here. */
+    fun onCollaborativeDocumentReplicated(accountId: String, conversationId: String, documentId: String, stored: Boolean) {}
 }
 
 /**
@@ -1226,6 +1288,103 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun updateConversationInfo(accountId: String, conversationId: String, info: Map<String, String>) {}
     override fun getConversationPermissions(accountId: String, conversationId: String): List<String>? =
         conversationPermissions["$accountId:$conversationId"]
+
+    // ---- Collaborative documents: a tiny in-memory daemon ----
+
+    /** Documents per `"accountId:conversationId"`, as the daemon's maps. */
+    val collabDocuments: MutableMap<String, MutableList<Map<String, String>>> = mutableMapOf()
+    /** Document state per `"accountId:conversationId:documentId"`; what open/state return. */
+    val collabState: MutableMap<String, ByteArray> = mutableMapOf()
+    val collabHistory: MutableMap<String, List<Map<String, String>>> = mutableMapOf()
+    val collabStateAt: MutableMap<String, ByteArray> = mutableMapOf()
+    val collabAttachments: MutableMap<String, ByteArray> = mutableMapOf()
+    /** Every update applied, in order, as `(documentKey, bytes)`. */
+    val collabAppliedUpdates: MutableList<Pair<String, ByteArray>> = mutableListOf()
+    val collabAwareness: MutableList<Pair<String, String>> = mutableListOf()
+    /** Documents opened and not yet closed — a leak shows up here. */
+    val collabOpen: MutableSet<String> = mutableSetOf()
+    /** Every conversation id the collab calls received, to catch a "swarm:" prefix. */
+    val collabConversationIds: MutableList<String> = mutableListOf()
+    var collabCreateResult: String? = null
+    var collabRemoveResult: Boolean = true
+    private var collabNextId = 0
+
+    private fun collabKey(accountId: String, conversationId: String): String {
+        collabConversationIds += conversationId
+        return "$accountId:$conversationId"
+    }
+
+    override fun createCollaborativeDocument(accountId: String, conversationId: String, name: String, mimeType: String): String {
+        val id = collabCreateResult ?: "doc${collabNextId++}"
+        if (id.isNotEmpty()) {
+            collabDocuments.getOrPut(collabKey(accountId, conversationId)) { mutableListOf() }.add(
+                0, mapOf("id" to id, "displayName" to name, "mimeType" to mimeType, "author" to accountId, "timestamp" to "0")
+            )
+        }
+        return id
+    }
+
+    override fun openCollaborativeDocument(accountId: String, conversationId: String, documentId: String): ByteArray {
+        val key = "${collabKey(accountId, conversationId)}:$documentId"
+        collabOpen += key
+        return collabState[key] ?: ByteArray(0)
+    }
+
+    override fun closeCollaborativeDocument(accountId: String, conversationId: String, documentId: String) {
+        collabOpen -= "${collabKey(accountId, conversationId)}:$documentId"
+    }
+
+    override fun removeCollaborativeDocument(accountId: String, conversationId: String, documentId: String): Boolean {
+        if (collabRemoveResult) collabDocuments[collabKey(accountId, conversationId)]?.removeAll { it["id"] == documentId }
+        return collabRemoveResult
+    }
+
+    override fun removeCollaborativeDocumentLocally(accountId: String, conversationId: String, documentId: String): Boolean {
+        val docs = collabDocuments[collabKey(accountId, conversationId)] ?: return false
+        val i = docs.indexOfFirst { it["id"] == documentId }.takeIf { it >= 0 } ?: return false
+        docs[i] = docs[i] + ("storedLocally" to "false")
+        return true
+    }
+
+    override fun applyCollaborativeUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) {
+        collabAppliedUpdates += "${collabKey(accountId, conversationId)}:$documentId" to update.copyOf()
+    }
+
+    override fun collaborativeDocumentState(accountId: String, conversationId: String, documentId: String): ByteArray =
+        collabState["${collabKey(accountId, conversationId)}:$documentId"] ?: ByteArray(0)
+
+    override fun setCollaborativeAwareness(accountId: String, conversationId: String, documentId: String, state: String) {
+        collabAwareness += "${collabKey(accountId, conversationId)}:$documentId" to state
+    }
+
+    override fun setCollaborativeDocumentName(accountId: String, conversationId: String, documentId: String, name: String) {
+        val docs = collabDocuments[collabKey(accountId, conversationId)] ?: return
+        val i = docs.indexOfFirst { it["id"] == documentId }.takeIf { it >= 0 } ?: return
+        docs[i] = docs[i] + ("displayName" to name)
+    }
+
+    override fun collaborativeDocumentName(accountId: String, conversationId: String, documentId: String): String =
+        collabDocuments[collabKey(accountId, conversationId)]?.firstOrNull { it["id"] == documentId }?.get("displayName").orEmpty()
+
+    override fun getCollaborativeDocuments(accountId: String, conversationId: String): List<Map<String, String>> =
+        collabDocuments[collabKey(accountId, conversationId)]?.toList().orEmpty()
+
+    override fun getCollaborativeDocumentHistory(accountId: String, conversationId: String, documentId: String, max: Int): List<Map<String, String>> {
+        val all = collabHistory["${collabKey(accountId, conversationId)}:$documentId"].orEmpty()
+        return if (max > 0) all.take(max) else all
+    }
+
+    override fun collaborativeDocumentStateAt(accountId: String, conversationId: String, documentId: String, commitId: String): ByteArray =
+        collabStateAt["${collabKey(accountId, conversationId)}:$documentId:$commitId"] ?: ByteArray(0)
+
+    override fun addCollaborativeAttachment(accountId: String, conversationId: String, documentId: String, data: ByteArray): String {
+        val id = "att${collabNextId++}"
+        collabAttachments["${collabKey(accountId, conversationId)}:$documentId:$id"] = data.copyOf()
+        return id
+    }
+
+    override fun collaborativeAttachment(accountId: String, conversationId: String, documentId: String, attachmentId: String): ByteArray =
+        collabAttachments["${collabKey(accountId, conversationId)}:$documentId:$attachmentId"] ?: ByteArray(0)
 
     override fun getConversationPreferences(accountId: String, conversationId: String): Map<String, String> =
         conversationPreferences["$accountId:$conversationId"] ?: emptyMap()

@@ -499,6 +499,82 @@ actual class DaemonBridge(private val context: Context) : DaemonBridgeApi, KoinC
     override fun getConversationPermissions(accountId: String, conversationId: String): List<String>? =
         JamiService.getConversationPermissions(accountId, conversationId).toList()
 
+    // ---- Collaborative documents ----
+
+    override fun createCollaborativeDocument(accountId: String, conversationId: String, name: String, mimeType: String): String =
+        JamiService.createCollaborativeDocument(accountId, conversationId, name, mimeType)
+
+    override fun openCollaborativeDocument(accountId: String, conversationId: String, documentId: String): ByteArray =
+        JamiService.openCollaborativeDocument(accountId, conversationId, documentId).takeBytes()
+
+    override fun closeCollaborativeDocument(accountId: String, conversationId: String, documentId: String) {
+        JamiService.closeCollaborativeDocument(accountId, conversationId, documentId)
+    }
+
+    override fun removeCollaborativeDocument(accountId: String, conversationId: String, documentId: String): Boolean =
+        JamiService.removeCollaborativeDocument(accountId, conversationId, documentId)
+
+    override fun removeCollaborativeDocumentLocally(accountId: String, conversationId: String, documentId: String): Boolean =
+        JamiService.removeCollaborativeDocumentLocally(accountId, conversationId, documentId)
+
+    override fun applyCollaborativeUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) {
+        withBlob(update) { JamiService.applyCollaborativeUpdate(accountId, conversationId, documentId, it) }
+    }
+
+    override fun collaborativeDocumentState(accountId: String, conversationId: String, documentId: String): ByteArray =
+        JamiService.collaborativeDocumentState(accountId, conversationId, documentId).takeBytes()
+
+    override fun setCollaborativeAwareness(accountId: String, conversationId: String, documentId: String, state: String) {
+        JamiService.setCollaborativeAwareness(accountId, conversationId, documentId, state)
+    }
+
+    override fun setCollaborativeDocumentName(accountId: String, conversationId: String, documentId: String, name: String) {
+        JamiService.setCollaborativeDocumentName(accountId, conversationId, documentId, name)
+    }
+
+    override fun collaborativeDocumentName(accountId: String, conversationId: String, documentId: String): String =
+        JamiService.collaborativeDocumentName(accountId, conversationId, documentId)
+
+    // Names are user text: read the raw UTF-8, as conversationInfos does — JNI's modified UTF-8
+    // mangles characters outside the BMP.
+    override fun getCollaborativeDocuments(accountId: String, conversationId: String): List<Map<String, String>> {
+        val vect = JamiService.getCollaborativeDocuments(accountId, conversationId)
+        return try { vect.map { it.toNativeFromUtf8() } } finally { vect.delete() }
+    }
+
+    override fun getCollaborativeDocumentHistory(accountId: String, conversationId: String, documentId: String, max: Int): List<Map<String, String>> {
+        val vect = JamiService.getCollaborativeDocumentHistory(accountId, conversationId, documentId, max.toLong())
+        return try { vect.toNative() } finally { vect.delete() }
+    }
+
+    override fun collaborativeDocumentStateAt(accountId: String, conversationId: String, documentId: String, commitId: String): ByteArray =
+        JamiService.collaborativeDocumentStateAt(accountId, conversationId, documentId, commitId).takeBytes()
+
+    override fun addCollaborativeAttachment(accountId: String, conversationId: String, documentId: String, data: ByteArray): String =
+        withBlob(data) { JamiService.addCollaborativeAttachment(accountId, conversationId, documentId, it) }
+
+    override fun collaborativeAttachment(accountId: String, conversationId: String, documentId: String, attachmentId: String): ByteArray =
+        JamiService.collaborativeAttachment(accountId, conversationId, documentId, attachmentId).takeBytes()
+
+    /**
+     * Take a returned Blob's bytes and free it at once: SWIG owns the C++ vector until then, and
+     * a document is large enough that waiting for a finalizer keeps whole copies alive.
+     */
+    private fun Blob.takeBytes(): ByteArray = try { bytes ?: ByteArray(0) } finally { delete() }
+
+    /** Hand bytes to the daemon through a Blob that does not outlive the call. */
+    private inline fun <T> withBlob(data: ByteArray, block: (Blob) -> T): T {
+        // Blob(byte[]) appends one element per JNI call; setBytes() is a single one, which for a
+        // megabyte update is the whole difference.
+        val blob = Blob()
+        return try {
+            blob.setBytes(data)
+            block(blob)
+        } finally {
+            blob.delete()
+        }
+    }
+
     override fun getConversationPreferences(accountId: String, conversationId: String): Map<String, String> {
         return JamiService.getConversationPreferences(accountId, conversationId).toNative()
     }
@@ -1223,6 +1299,35 @@ actual class DaemonBridge(private val context: Context) : DaemonBridgeApi, KoinC
     }
 
     private fun createConversationCallback(callbacks: DaemonCallbacks) = object : ConversationCallback() {
+        // The Blob belongs to the daemon and dies when this returns: copy its bytes out here.
+        override fun collaborativeDocumentUpdate(accountId: String, conversationId: String, documentId: String, update: Blob) {
+            callbacks.onCollaborativeDocumentUpdate(accountId, conversationId, documentId, update.bytes ?: ByteArray(0))
+        }
+
+        override fun collaborativeAwarenessChanged(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: Long, state: String) {
+            callbacks.onCollaborativeAwarenessChanged(accountId, conversationId, documentId, peerId, clientId, state)
+        }
+
+        override fun collaborativeParticipantLeft(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: Long) {
+            callbacks.onCollaborativeParticipantLeft(accountId, conversationId, documentId, peerId, clientId)
+        }
+
+        override fun collaborativeDocumentRenamed(accountId: String, conversationId: String, documentId: String, name: String) {
+            callbacks.onCollaborativeDocumentRenamed(accountId, conversationId, documentId, name)
+        }
+
+        override fun collaborativeDocumentRemoved(accountId: String, conversationId: String, documentId: String, everywhere: Boolean) {
+            callbacks.onCollaborativeDocumentRemoved(accountId, conversationId, documentId, everywhere)
+        }
+
+        override fun collaborativeAttachmentAdded(accountId: String, conversationId: String, documentId: String, attachmentId: String) {
+            callbacks.onCollaborativeAttachmentAdded(accountId, conversationId, documentId, attachmentId)
+        }
+
+        override fun collaborativeDocumentReplicated(accountId: String, conversationId: String, documentId: String, stored: Boolean) {
+            callbacks.onCollaborativeDocumentReplicated(accountId, conversationId, documentId, stored)
+        }
+
         override fun conversationReady(accountId: String, conversationId: String) {
             callbacks.onConversationReady(accountId, conversationId)
         }

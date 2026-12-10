@@ -527,6 +527,58 @@ actual class DaemonBridge() : DaemonBridgeApi, IOSVideoFrameBridge {
     override fun getConversationPermissions(accountId: String, conversationId: String): List<String>? =
         bridge.getConversationPermissions(accountId, conversationId = conversationId).filterIsInstance<String>()
 
+    // ---- Collaborative documents ----
+
+    override fun createCollaborativeDocument(accountId: String, conversationId: String, name: String, mimeType: String): String =
+        bridge.createCollaborativeDocument(accountId, conversationId = conversationId, name = name, mimeType = mimeType)
+
+    override fun openCollaborativeDocument(accountId: String, conversationId: String, documentId: String): ByteArray =
+        bridge.openCollaborativeDocument(accountId, conversationId = conversationId, documentId = documentId).toByteArray()
+
+    override fun closeCollaborativeDocument(accountId: String, conversationId: String, documentId: String) {
+        bridge.closeCollaborativeDocument(accountId, conversationId = conversationId, documentId = documentId)
+    }
+
+    override fun removeCollaborativeDocument(accountId: String, conversationId: String, documentId: String): Boolean =
+        bridge.removeCollaborativeDocument(accountId, conversationId = conversationId, documentId = documentId)
+
+    override fun removeCollaborativeDocumentLocally(accountId: String, conversationId: String, documentId: String): Boolean =
+        bridge.removeCollaborativeDocumentLocally(accountId, conversationId = conversationId, documentId = documentId)
+
+    override fun applyCollaborativeUpdate(accountId: String, conversationId: String, documentId: String, update: ByteArray) {
+        bridge.applyCollaborativeUpdate(accountId, conversationId = conversationId, documentId = documentId, update = update.toNSData())
+    }
+
+    override fun collaborativeDocumentState(accountId: String, conversationId: String, documentId: String): ByteArray =
+        bridge.collaborativeDocumentState(accountId, conversationId = conversationId, documentId = documentId).toByteArray()
+
+    override fun setCollaborativeAwareness(accountId: String, conversationId: String, documentId: String, state: String) {
+        bridge.setCollaborativeAwareness(accountId, conversationId = conversationId, documentId = documentId, state = state)
+    }
+
+    override fun setCollaborativeDocumentName(accountId: String, conversationId: String, documentId: String, name: String) {
+        bridge.setCollaborativeDocumentName(accountId, conversationId = conversationId, documentId = documentId, name = name)
+    }
+
+    override fun collaborativeDocumentName(accountId: String, conversationId: String, documentId: String): String =
+        bridge.collaborativeDocumentName(accountId, conversationId = conversationId, documentId = documentId)
+
+    override fun getCollaborativeDocuments(accountId: String, conversationId: String): List<Map<String, String>> =
+        bridge.getCollaborativeDocuments(accountId, conversationId = conversationId).toKotlinMapList()
+
+    override fun getCollaborativeDocumentHistory(accountId: String, conversationId: String, documentId: String, max: Int): List<Map<String, String>> =
+        bridge.getCollaborativeDocumentHistory(accountId, conversationId = conversationId, documentId = documentId, max = max.coerceAtLeast(0).toUInt())
+            .toKotlinMapList()
+
+    override fun collaborativeDocumentStateAt(accountId: String, conversationId: String, documentId: String, commitId: String): ByteArray =
+        bridge.collaborativeDocumentStateAt(accountId, conversationId = conversationId, documentId = documentId, commitId = commitId).toByteArray()
+
+    override fun addCollaborativeAttachment(accountId: String, conversationId: String, documentId: String, data: ByteArray): String =
+        bridge.addCollaborativeAttachment(accountId, conversationId = conversationId, documentId = documentId, data = data.toNSData())
+
+    override fun collaborativeAttachment(accountId: String, conversationId: String, documentId: String, attachmentId: String): ByteArray =
+        bridge.collaborativeAttachment(accountId, conversationId = conversationId, documentId = documentId, attachmentId = attachmentId).toByteArray()
+
     override fun getConversationPreferences(accountId: String, conversationId: String): Map<String, String> =
         bridge.getConversationPreferences(accountId, conversationId = conversationId)?.toKotlinMap() ?: emptyMap()
 
@@ -940,6 +992,21 @@ private fun Any?.toKotlinMap(): Map<String, String> {
     return result
 }
 
+/** Copy an NSData's bytes out; null and empty both give an empty array. */
+private fun NSData?.toByteArray(): ByteArray {
+    val data = this ?: return ByteArray(0)
+    val length = data.length.toInt()
+    if (length == 0) return ByteArray(0)
+    return ByteArray(length).also { arr ->
+        arr.usePinned { pinned -> platform.posix.memcpy(pinned.addressOf(0), data.bytes, length.toULong()) }
+    }
+}
+
+private fun ByteArray.toNSData(): NSData =
+    if (isEmpty()) NSData() else usePinned { pinned ->
+        NSData.create(bytes = pinned.addressOf(0), length = size.toULong())
+    }
+
 @Suppress("UNCHECKED_CAST")
 private fun Any?.toKotlinMapList(): List<Map<String, String>> {
     val array = this as? List<*> ?: return emptyList()
@@ -1165,6 +1232,36 @@ private class JamiBridgeDelegateImpl(
         preferences: Map<Any?, *>,
     ) {
         callbacks.onConversationPreferencesUpdated(accountId, conversationId, preferences.toKotlinMap())
+    }
+
+    // ---- Collaborative documents ----
+
+    override fun onCollaborativeDocumentUpdate(accountId: String, conversationId: String, documentId: String, update: NSData) {
+        callbacks.onCollaborativeDocumentUpdate(accountId, conversationId, documentId, update.toByteArray())
+    }
+
+    override fun onCollaborativeAwarenessChanged(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: ULong, state: String) {
+        callbacks.onCollaborativeAwarenessChanged(accountId, conversationId, documentId, peerId, clientId.toLong(), state)
+    }
+
+    override fun onCollaborativeParticipantLeft(accountId: String, conversationId: String, documentId: String, peerId: String, clientId: ULong) {
+        callbacks.onCollaborativeParticipantLeft(accountId, conversationId, documentId, peerId, clientId.toLong())
+    }
+
+    override fun onCollaborativeDocumentRenamed(accountId: String, conversationId: String, documentId: String, name: String) {
+        callbacks.onCollaborativeDocumentRenamed(accountId, conversationId, documentId, name)
+    }
+
+    override fun onCollaborativeDocumentRemoved(accountId: String, conversationId: String, documentId: String, everywhere: Boolean) {
+        callbacks.onCollaborativeDocumentRemoved(accountId, conversationId, documentId, everywhere)
+    }
+
+    override fun onCollaborativeAttachmentAdded(accountId: String, conversationId: String, documentId: String, attachmentId: String) {
+        callbacks.onCollaborativeAttachmentAdded(accountId, conversationId, documentId, attachmentId)
+    }
+
+    override fun onCollaborativeDocumentReplicated(accountId: String, conversationId: String, documentId: String, stored: Boolean) {
+        callbacks.onCollaborativeDocumentReplicated(accountId, conversationId, documentId, stored)
     }
 
     override fun onConversationRequestDeclined(accountId: String, conversationId: String) {

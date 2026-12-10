@@ -1679,6 +1679,114 @@ static std::shared_ptr<Renderer> findRenderer(const std::string& sinkId) {
             });
         }));
 
+    // ---- Collaborative documents ----
+    // Everything is copied before the hop to the main queue: the daemon's vectors and strings
+    // die when the handler returns. The main queue is FIFO, so updates keep their order.
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeDocumentUpdate>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, const std::vector<uint8_t>& update) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            NSData *updateNS = update.empty() ? [NSData data] : [NSData dataWithBytes:update.data() length:update.size()];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeDocumentUpdate:conversationId:documentId:update:)]) {
+                    [strongSelf.delegate onCollaborativeDocumentUpdate:accountIdNS conversationId:conversationIdNS documentId:documentIdNS update:updateNS];
+                }
+            });
+        }));
+
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeAwarenessChanged>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, const std::string& peerId, uint64_t clientId,
+                   const std::string& state) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            NSString *peerIdNS = toNSString(peerId);
+            NSString *stateNS = toNSString(state);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeAwarenessChanged:conversationId:documentId:peerId:clientId:state:)]) {
+                    [strongSelf.delegate onCollaborativeAwarenessChanged:accountIdNS conversationId:conversationIdNS documentId:documentIdNS peerId:peerIdNS clientId:clientId state:stateNS];
+                }
+            });
+        }));
+
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeParticipantLeft>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, const std::string& peerId, uint64_t clientId) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            NSString *peerIdNS = toNSString(peerId);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeParticipantLeft:conversationId:documentId:peerId:clientId:)]) {
+                    [strongSelf.delegate onCollaborativeParticipantLeft:accountIdNS conversationId:conversationIdNS documentId:documentIdNS peerId:peerIdNS clientId:clientId];
+                }
+            });
+        }));
+
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeDocumentRenamed>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, const std::string& name) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            NSString *nameNS = toNSString(name);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeDocumentRenamed:conversationId:documentId:name:)]) {
+                    [strongSelf.delegate onCollaborativeDocumentRenamed:accountIdNS conversationId:conversationIdNS documentId:documentIdNS name:nameNS];
+                }
+            });
+        }));
+
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeDocumentRemoved>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, bool everywhere) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeDocumentRemoved:conversationId:documentId:everywhere:)]) {
+                    [strongSelf.delegate onCollaborativeDocumentRemoved:accountIdNS conversationId:conversationIdNS documentId:documentIdNS everywhere:everywhere];
+                }
+            });
+        }));
+
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeAttachmentAdded>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, const std::string& attachmentId) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            NSString *attachmentIdNS = toNSString(attachmentId);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeAttachmentAdded:conversationId:documentId:attachmentId:)]) {
+                    [strongSelf.delegate onCollaborativeAttachmentAdded:accountIdNS conversationId:conversationIdNS documentId:documentIdNS attachmentId:attachmentIdNS];
+                }
+            });
+        }));
+
+    handlers.insert(exportable_callback<ConversationSignal::CollaborativeDocumentReplicated>(
+        [weakSelf](const std::string& accountId, const std::string& conversationId,
+                   const std::string& documentId, bool stored) {
+            NSString *accountIdNS = toNSString(accountId);
+            NSString *conversationIdNS = toNSString(conversationId);
+            NSString *documentIdNS = toNSString(documentId);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                JamiBridgeWrapper *strongSelf = weakSelf;
+                if (strongSelf && [strongSelf.delegate respondsToSelector:@selector(onCollaborativeDocumentReplicated:conversationId:documentId:stored:)]) {
+                    [strongSelf.delegate onCollaborativeDocumentReplicated:accountIdNS conversationId:conversationIdNS documentId:documentIdNS stored:stored];
+                }
+            });
+        }));
+
     handlers.insert(exportable_callback<ConversationSignal::ConversationRequestDeclined>(
         [weakSelf](const std::string& accountId, const std::string& conversationId) {
             NSString *accountIdNS = toNSString(accountId);
@@ -2547,6 +2655,131 @@ static std::shared_ptr<Renderer> findRenderer(const std::string& sinkId) {
                     conversationId:(NSString *)conversationId
                              prefs:(NSDictionary<NSString *, NSString *> *)prefs {
     libjami::setConversationPreferences(toCppString(accountId), toCppString(conversationId), toCppMap(prefs));
+}
+
+// =============================================================================
+// Collaborative documents
+// =============================================================================
+
+static inline NSData* toNSData(const std::vector<uint8_t>& bytes) {
+    return bytes.empty() ? [NSData data] : [NSData dataWithBytes:bytes.data() length:bytes.size()];
+}
+
+static inline std::vector<uint8_t> toCppBytes(NSData* data) {
+    if (!data || data.length == 0) return {};
+    const uint8_t *p = static_cast<const uint8_t *>(data.bytes);
+    return std::vector<uint8_t>(p, p + data.length);
+}
+
+- (NSString *)createCollaborativeDocument:(NSString *)accountId
+                           conversationId:(NSString *)conversationId
+                                     name:(NSString *)name
+                                 mimeType:(NSString *)mimeType {
+    return toNSString(libjami::createCollaborativeDocument(toCppString(accountId), toCppString(conversationId),
+                                                           toCppString(name), toCppString(mimeType)));
+}
+
+- (NSData *)openCollaborativeDocument:(NSString *)accountId
+                       conversationId:(NSString *)conversationId
+                           documentId:(NSString *)documentId {
+    return toNSData(libjami::openCollaborativeDocument(toCppString(accountId), toCppString(conversationId),
+                                                       toCppString(documentId)));
+}
+
+- (void)closeCollaborativeDocument:(NSString *)accountId
+                    conversationId:(NSString *)conversationId
+                        documentId:(NSString *)documentId {
+    libjami::closeCollaborativeDocument(toCppString(accountId), toCppString(conversationId), toCppString(documentId));
+}
+
+- (BOOL)removeCollaborativeDocument:(NSString *)accountId
+                     conversationId:(NSString *)conversationId
+                         documentId:(NSString *)documentId {
+    return libjami::removeCollaborativeDocument(toCppString(accountId), toCppString(conversationId),
+                                                toCppString(documentId));
+}
+
+- (BOOL)removeCollaborativeDocumentLocally:(NSString *)accountId
+                            conversationId:(NSString *)conversationId
+                                documentId:(NSString *)documentId {
+    return libjami::removeCollaborativeDocumentLocally(toCppString(accountId), toCppString(conversationId),
+                                                       toCppString(documentId));
+}
+
+- (void)applyCollaborativeUpdate:(NSString *)accountId
+                  conversationId:(NSString *)conversationId
+                      documentId:(NSString *)documentId
+                          update:(NSData *)update {
+    libjami::applyCollaborativeUpdate(toCppString(accountId), toCppString(conversationId),
+                                      toCppString(documentId), toCppBytes(update));
+}
+
+- (NSData *)collaborativeDocumentState:(NSString *)accountId
+                        conversationId:(NSString *)conversationId
+                            documentId:(NSString *)documentId {
+    return toNSData(libjami::collaborativeDocumentState(toCppString(accountId), toCppString(conversationId),
+                                                        toCppString(documentId)));
+}
+
+- (void)setCollaborativeAwareness:(NSString *)accountId
+                   conversationId:(NSString *)conversationId
+                       documentId:(NSString *)documentId
+                            state:(NSString *)state {
+    libjami::setCollaborativeAwareness(toCppString(accountId), toCppString(conversationId),
+                                       toCppString(documentId), toCppString(state));
+}
+
+- (void)setCollaborativeDocumentName:(NSString *)accountId
+                      conversationId:(NSString *)conversationId
+                          documentId:(NSString *)documentId
+                                name:(NSString *)name {
+    libjami::setCollaborativeDocumentName(toCppString(accountId), toCppString(conversationId),
+                                          toCppString(documentId), toCppString(name));
+}
+
+- (NSString *)collaborativeDocumentName:(NSString *)accountId
+                         conversationId:(NSString *)conversationId
+                             documentId:(NSString *)documentId {
+    return toNSString(libjami::collaborativeDocumentName(toCppString(accountId), toCppString(conversationId),
+                                                         toCppString(documentId)));
+}
+
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)getCollaborativeDocuments:(NSString *)accountId
+                                                                 conversationId:(NSString *)conversationId {
+    return toNSArrayOfDictionaries(libjami::getCollaborativeDocuments(toCppString(accountId),
+                                                                      toCppString(conversationId)));
+}
+
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)getCollaborativeDocumentHistory:(NSString *)accountId
+                                                                       conversationId:(NSString *)conversationId
+                                                                           documentId:(NSString *)documentId
+                                                                                  max:(uint32_t)max {
+    return toNSArrayOfDictionaries(libjami::getCollaborativeDocumentHistory(
+        toCppString(accountId), toCppString(conversationId), toCppString(documentId), max));
+}
+
+- (NSData *)collaborativeDocumentStateAt:(NSString *)accountId
+                          conversationId:(NSString *)conversationId
+                              documentId:(NSString *)documentId
+                                commitId:(NSString *)commitId {
+    return toNSData(libjami::collaborativeDocumentStateAt(toCppString(accountId), toCppString(conversationId),
+                                                          toCppString(documentId), toCppString(commitId)));
+}
+
+- (NSString *)addCollaborativeAttachment:(NSString *)accountId
+                          conversationId:(NSString *)conversationId
+                              documentId:(NSString *)documentId
+                                    data:(NSData *)data {
+    return toNSString(libjami::addCollaborativeAttachment(toCppString(accountId), toCppString(conversationId),
+                                                          toCppString(documentId), toCppBytes(data)));
+}
+
+- (NSData *)collaborativeAttachment:(NSString *)accountId
+                     conversationId:(NSString *)conversationId
+                         documentId:(NSString *)documentId
+                       attachmentId:(NSString *)attachmentId {
+    return toNSData(libjami::collaborativeAttachment(toCppString(accountId), toCppString(conversationId),
+                                                     toCppString(documentId), toCppString(attachmentId)));
 }
 
 // =============================================================================

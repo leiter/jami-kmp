@@ -445,6 +445,39 @@ typedef NS_ENUM(NSInteger, JBMemberEventType) {
                            certId:(NSString *)certId
                             state:(NSString *)state;
 
+// Collaborative documents. An empty update means "a closed replica changed", not an edit.
+- (void)onCollaborativeDocumentUpdate:(NSString *)accountId
+                       conversationId:(NSString *)conversationId
+                           documentId:(NSString *)documentId
+                               update:(NSData *)update;
+- (void)onCollaborativeAwarenessChanged:(NSString *)accountId
+                         conversationId:(NSString *)conversationId
+                             documentId:(NSString *)documentId
+                                 peerId:(NSString *)peerId
+                               clientId:(uint64_t)clientId
+                                  state:(NSString *)state;
+- (void)onCollaborativeParticipantLeft:(NSString *)accountId
+                        conversationId:(NSString *)conversationId
+                            documentId:(NSString *)documentId
+                                peerId:(NSString *)peerId
+                              clientId:(uint64_t)clientId;
+- (void)onCollaborativeDocumentRenamed:(NSString *)accountId
+                        conversationId:(NSString *)conversationId
+                            documentId:(NSString *)documentId
+                                  name:(NSString *)name;
+- (void)onCollaborativeDocumentRemoved:(NSString *)accountId
+                        conversationId:(NSString *)conversationId
+                            documentId:(NSString *)documentId
+                            everywhere:(BOOL)everywhere;
+- (void)onCollaborativeAttachmentAdded:(NSString *)accountId
+                        conversationId:(NSString *)conversationId
+                            documentId:(NSString *)documentId
+                          attachmentId:(NSString *)attachmentId;
+- (void)onCollaborativeDocumentReplicated:(NSString *)accountId
+                           conversationId:(NSString *)conversationId
+                               documentId:(NSString *)documentId
+                                   stored:(BOOL)stored;
+
 @end
 
 // =============================================================================
@@ -692,6 +725,60 @@ typedef NS_ENUM(NSInteger, JBMemberEventType) {
 - (void)setConversationPreferences:(NSString *)accountId
                     conversationId:(NSString *)conversationId
                              prefs:(NSDictionary<NSString *, NSString *> *)prefs;
+
+// Collaborative documents. conversationId is the bare hex id; "swarm:" is rejected silently.
+- (NSString *)createCollaborativeDocument:(NSString *)accountId
+                           conversationId:(NSString *)conversationId
+                                     name:(NSString *)name
+                                 mimeType:(NSString *)mimeType;
+- (NSData *)openCollaborativeDocument:(NSString *)accountId
+                       conversationId:(NSString *)conversationId
+                           documentId:(NSString *)documentId;
+- (void)closeCollaborativeDocument:(NSString *)accountId
+                    conversationId:(NSString *)conversationId
+                        documentId:(NSString *)documentId;
+- (BOOL)removeCollaborativeDocument:(NSString *)accountId
+                     conversationId:(NSString *)conversationId
+                         documentId:(NSString *)documentId;
+- (BOOL)removeCollaborativeDocumentLocally:(NSString *)accountId
+                            conversationId:(NSString *)conversationId
+                                documentId:(NSString *)documentId;
+- (void)applyCollaborativeUpdate:(NSString *)accountId
+                  conversationId:(NSString *)conversationId
+                      documentId:(NSString *)documentId
+                          update:(NSData *)update;
+- (NSData *)collaborativeDocumentState:(NSString *)accountId
+                        conversationId:(NSString *)conversationId
+                            documentId:(NSString *)documentId;
+- (void)setCollaborativeAwareness:(NSString *)accountId
+                   conversationId:(NSString *)conversationId
+                       documentId:(NSString *)documentId
+                            state:(NSString *)state;
+- (void)setCollaborativeDocumentName:(NSString *)accountId
+                      conversationId:(NSString *)conversationId
+                          documentId:(NSString *)documentId
+                                name:(NSString *)name;
+- (NSString *)collaborativeDocumentName:(NSString *)accountId
+                         conversationId:(NSString *)conversationId
+                             documentId:(NSString *)documentId;
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)getCollaborativeDocuments:(NSString *)accountId
+                                                                 conversationId:(NSString *)conversationId;
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)getCollaborativeDocumentHistory:(NSString *)accountId
+                                                                       conversationId:(NSString *)conversationId
+                                                                           documentId:(NSString *)documentId
+                                                                                  max:(uint32_t)max;
+- (NSData *)collaborativeDocumentStateAt:(NSString *)accountId
+                          conversationId:(NSString *)conversationId
+                              documentId:(NSString *)documentId
+                                commitId:(NSString *)commitId;
+- (NSString *)addCollaborativeAttachment:(NSString *)accountId
+                          conversationId:(NSString *)conversationId
+                              documentId:(NSString *)documentId
+                                    data:(NSData *)data;
+- (NSData *)collaborativeAttachment:(NSString *)accountId
+                     conversationId:(NSString *)conversationId
+                         documentId:(NSString *)documentId
+                       attachmentId:(NSString *)attachmentId;
 
 // =========================================================================
 // Calls (12 methods)
