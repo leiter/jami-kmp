@@ -13,6 +13,12 @@
 
 set -e
 
+# --macos-only builds just libJamiBridge_macos.a and leaves the tracked iOS archives alone.
+MACOS_ONLY=0
+if [ "$1" = "--macos-only" ]; then
+    MACOS_ONLY=1
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CINTEROP_DIR="$(dirname "$SCRIPT_DIR")"
 
@@ -33,7 +39,7 @@ JAMI_CLIENT_IOS="${JAMI_CLIENT_IOS:-$(cd "$SCRIPT_DIR/../../../../../.." && pwd)
 IOS_DEPS_INCLUDE="$JAMI_CLIENT_IOS/DEPS/arm64-iPhoneOS/include"
 IOS_SIM_DEPS_INCLUDE="$JAMI_CLIENT_IOS/DEPS/arm64-iPhoneSimulator/include"
 for dir in "$IOS_DEPS_INCLUDE" "$IOS_SIM_DEPS_INCLUDE"; do
-    if [ ! -f "$dir/libavutil/frame.h" ]; then
+    if [ "$MACOS_ONLY" = 0 ] && [ ! -f "$dir/libavutil/frame.h" ]; then
         echo "Error: libavutil headers not found in $dir"
         echo "Set JAMI_CLIENT_IOS to a jami-client-ios checkout with built DEPS."
         exit 1
@@ -46,7 +52,7 @@ echo "Output:  $OUTPUT_DIR"
 echo ""
 
 # Check prerequisites
-if [ ! -f "$LIB_DIR/libjami.a" ]; then
+if [ "$MACOS_ONLY" = 0 ] && [ ! -f "$LIB_DIR/libjami.a" ]; then
     echo "Error: libjami.a not found in $LIB_DIR"
     echo "Please copy libjami.a from gettogether or build it from jami-daemon"
     exit 1
@@ -61,10 +67,11 @@ fi
 # Detect architecture
 ARCH=$(uname -m)
 if [ "$ARCH" = "arm64" ]; then
-    TARGET="arm64-apple-macos11.0"
+    # 14.4: the minimum the macOS daemon contrib build picks (doc/plan_macos.md, M1)
+    TARGET="arm64-apple-macos14.4"
     IOS_TARGET="arm64-apple-ios14.0"
 else
-    TARGET="x86_64-apple-macos11.0"
+    TARGET="x86_64-apple-macos14.4"
     IOS_TARGET="x86_64-apple-ios14.0-simulator"
 fi
 
@@ -74,9 +81,9 @@ echo ""
 # Create output directory
 mkdir -p "$OUTPUT_DIR"
 
-# Build for macOS. Non-fatal: the wrapper's UIKit file-picker code does not compile against the
-# macOS SDK (a long-standing problem, see doc/apple-bridge-rebuild.md hazard 3), and with `set -e`
-# that used to abort the script before the iOS stages below ever ran.
+# Build for macOS. The UIKit-only code is behind TARGET_OS_IOS since 2026-12-11, so this stage
+# compiles again (doc/apple-bridge-rebuild.md hazard 3). It stays non-fatal in the full build so a
+# macOS regression can never block an iOS wrapper rebuild; with --macos-only it is fatal.
 echo "=== Compiling for macOS ($TARGET) ==="
 if clang++ -c "$SCRIPT_DIR/JamiBridgeWrapper.mm" \
     -o "$OUTPUT_DIR/JamiBridgeWrapper_macos.o" \
@@ -86,11 +93,15 @@ if clang++ -c "$SCRIPT_DIR/JamiBridgeWrapper.mm" \
     echo "Creating libJamiBridge_macos.a..."
     ar rcs "$OUTPUT_DIR/libJamiBridge_macos.a" "$OUTPUT_DIR/JamiBridgeWrapper_macos.o"
 else
+    if [ "$MACOS_ONLY" = 1 ]; then
+        echo "Error: macOS stage failed."
+        exit 1
+    fi
     echo "WARNING: macOS stage failed; libJamiBridge_macos.a not updated. Continuing with iOS."
 fi
 
 # Build for iOS (if on arm64 Mac)
-if [ "$ARCH" = "arm64" ]; then
+if [ "$ARCH" = "arm64" ] && [ "$MACOS_ONLY" = 0 ]; then
     # Get SDK paths
     IOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)
     IOS_SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-path)

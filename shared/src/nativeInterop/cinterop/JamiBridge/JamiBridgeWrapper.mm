@@ -643,6 +643,7 @@ static std::shared_ptr<Renderer> findRenderer(const std::string& sinkId) {
 // JamiBridgeWrapper Implementation
 // =============================================================================
 
+#if TARGET_OS_IOS
 @interface JBDocumentPickerDelegate : NSObject <UIDocumentPickerDelegate>
 - (instancetype)initWithCompletion:(void (^)(NSString * _Nullable))completion;
 @end
@@ -650,6 +651,7 @@ static std::shared_ptr<Renderer> findRenderer(const std::string& sinkId) {
 @interface JBImagePickerDelegate : NSObject <UIImagePickerControllerDelegate, UINavigationControllerDelegate>
 - (instancetype)initWithCompletion:(void (^)(NSString * _Nullable))completion;
 @end
+#endif
 
 @interface JamiBridgeWrapper ()
 
@@ -3312,15 +3314,22 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
     return libjami::switchInput(toCppString(accountId), toCppString(callId), toCppString(uri));
 }
 
+// addVideoDevice/removeVideoDevice exist only in the Android and iOS daemon builds; on macOS
+// the daemon enumerates AVFoundation cameras itself.
 - (void)addVideoDevice:(NSString *)node {
+#if TARGET_OS_IOS
     libjami::addVideoDevice(toCppString(node));
+#endif
 }
 
 - (void)removeVideoDevice:(NSString *)node {
+#if TARGET_OS_IOS
     libjami::removeVideoDevice(toCppString(node));
+#endif
 }
 
 - (void)addVideoDevice:(NSString *)node width:(int)width height:(int)height rate:(int)rate {
+#if TARGET_OS_IOS
     // Same descriptor shape as jami-client-ios CameraCapturer.deviceInfo. The daemon's
     // iOS device only uses "format" to pick a name; capture is always NV12.
     std::vector<std::map<std::string, std::string>> devInfo {{
@@ -3330,6 +3339,7 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
         {"rate", std::to_string(rate)},
     }};
     libjami::addVideoDevice(toCppString(node), devInfo);
+#endif
 }
 
 - (void)writeOutgoingFrame:(CVImageBufferRef)image
@@ -3485,6 +3495,7 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 // File Picker
 // =========================================================================
 
+#if TARGET_OS_IOS
 - (void)presentDocumentPickerWithMimeTypes:(NSArray<NSString *> *)mimeTypes
                                 completion:(void (^)(NSString * _Nullable filePath))completion {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -3571,6 +3582,17 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
         [rootVC presentViewController:picker animated:YES completion:nil];
     });
 }
+#else
+// macOS: the Kotlin side opens NSOpenPanel itself; these wrapper pickers are UIKit-only.
+- (void)presentDocumentPickerWithMimeTypes:(NSArray<NSString *> *)mimeTypes
+                                completion:(void (^)(NSString * _Nullable filePath))completion {
+    completion(nil);
+}
+
+- (void)presentImageCapture:(void (^)(NSString * _Nullable filePath))completion {
+    completion(nil);
+}
+#endif // TARGET_OS_IOS
 
 - (void)clearLogs {
     initFileLogger();
@@ -3621,6 +3643,7 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 
 @end
 
+#if TARGET_OS_IOS
 // =========================================================================
 // Document picker delegate helper
 // =========================================================================
@@ -3704,3 +3727,4 @@ didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> 
 }
 
 @end
+#endif // TARGET_OS_IOS
