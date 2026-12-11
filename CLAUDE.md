@@ -11,6 +11,7 @@ Build a full-featured, cross-platform Jami client in **Kotlin Multiplatform + Co
 - **All implementation happens in `jami-kmp`.** Other repos are read-only references.
 - **Mobile first.** Android is the primary development platform; iOS is the close second. All features must work correctly on both before other platforms are considered.
 - When implementing any feature, account for all related concerns up front — do not ship partial features (see "Feature Completeness" below).
+- **On a machine short of RAM (e.g. the 8 GB Mac), don't overwhelm it.** Check first (`sysctl hw.memsize` / `free -g`); with ample RAM this rule does not apply. One heavy build at a time: never several Gradle invocations side by side, and don't pack many compile targets (Android + Desktop + JS + iOS …) into one `./gradlew` call. Run them in sequence instead — three at once died with `OutOfMemoryError: GC overhead limit exceeded` (2026-12-11). Before a build, close resource-hungry processes that aren't needed: emulators, simulators, other projects' Gradle daemons. After building, stop Gradle (`./gradlew --stop`) and any simulator or emulator you started.
 
 ---
 

@@ -202,8 +202,21 @@ Progress (2026-12-11, `eb848a36`):
   the background does not apply; the official desktop client stays connected too. Network
   changes and wake from sleep reach the daemon through the shared `nw_path_monitor`.
 
-Still open in M5: mic/camera permission prompts (watched in M6), clipboard paste of images, dark
-mode (to look at), image capture (`ImageCapture.macos.kt` stub; camera is M7).
+- **Permissions — written, not watched:** `hasCameraPermission`/`hasMicrophonePermission`/
+  `hasContactsPermission` returned true, so screens never asked and a refusal left the device dark
+  with no way to Settings; now the real AVFoundation/Contacts status, as on iOS. The camera usage
+  text no longer mentions QR scanning (a stub on macOS). Contacts has no sandbox entitlement, so
+  it is refused — fine while macOS has no contacts feature.
+- **Paste — written, not watched:** ⌘V in the message field sends files copied in Finder, or a
+  copied image saved as PNG; text on the clipboard pastes as text. `clipboardFilesForPaste()`
+  (expect; empty on the other platforms).
+- **Take photo — written, not watched:** `CameraCaptureWindow`, an AVFoundation window with live
+  preview, Take photo (Return) and Cancel (Esc); `ImageCaptureEffect` reported null before.
+  Video recording stays unavailable.
+- **Dark mode — to look at:** `JamiApp` uses `isSystemInDarkTheme()`, which Compose reads from
+  the window's `effectiveAppearance` on macOS; whether it follows a live switch is unwatched.
+
+Still open in M5: nothing unwatched-but-unwritten; the list above waits for a test session.
 
 ## M6 — audio calls
 

@@ -103,6 +103,18 @@ There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan 
   banner was ever seen. Next: sign `Jami.app` with the Apple Development identity, relaunch with
   `open`, allow the prompt; then banner in background and foreground, click opens the chat,
   Reply and Mark as read, contact-request Accept/Decline.
+- **Written for M5 on 2026-12-11, never watched** (one session with a phone covers them; details
+  in `doc/plan_macos.md` → M5):
+  - saving a received file (`NSSavePanel`)
+  - share: the system share menu (`NSSharingServicePicker`) rather than the first service
+  - "Open settings" in a permission dialog opens Privacy & Security
+  - profile photo scaled before it goes into the vCard
+  - video thumbnails in the chat
+  - camera/microphone permission: real status, prompt, and the settings dialog after a refusal
+  - ⌘V in the message field: a copied image sends as PNG, Finder-copied files send, text pastes
+  - Take photo: the camera window (preview, Return takes, Esc cancels), photo sent
+  - dark mode: follows the system, including a live switch
+- **iOS, shared fix:** picked files keep their real name (`copyToTemp`); needs a device build.
 
 ## F. 1:1 deletion — two devices, after the decision lands
 
