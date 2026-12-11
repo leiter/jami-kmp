@@ -120,7 +120,8 @@ registerBundleTask(NativeBuildType.RELEASE)
 // ready for TestFlight. Signing details are package-appstore.sh's; the identities and the
 // profile come from properties so nothing account-specific is hard-coded here:
 //   -Pmacos.signIdentity      "Apple Distribution: …"            (default: that prefix, any team)
-//   -Pmacos.installerIdentity "3rd Party Mac Developer Installer: …" or "Mac Installer Distribution: …"
+//   -Pmacos.installerIdentity "3rd Party Mac Developer Installer: …" (default: that prefix; the name
+//                             Xcode gives a "Mac Installer Distribution" certificate in the keychain)
 //   -Pmacos.profile           path to the Mac App Store .provisionprofile (required by TestFlight)
 //   -Pmacos.teamId            K4K982LMZ9
 tasks.register<Exec>("packageAppStore") {
@@ -135,7 +136,7 @@ tasks.register<Exec>("packageAppStore") {
         bundleId,
         providers.gradleProperty("macos.teamId").getOrElse("K4K982LMZ9"),
         providers.gradleProperty("macos.signIdentity").getOrElse("Apple Distribution"),
-        providers.gradleProperty("macos.installerIdentity").getOrElse("Mac Installer Distribution"),
+        providers.gradleProperty("macos.installerIdentity").getOrElse("3rd Party Mac Developer Installer"),
         providers.gradleProperty("macos.profile").getOrElse(""),
     )
 }

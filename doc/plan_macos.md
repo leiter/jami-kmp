@@ -290,7 +290,8 @@ Needed in the developer account before the first upload (the user's to do, or to
 2. App Store Connect: a macOS app record for a new id, or "Add platform → macOS" on the iOS app
    for the shared id.
 3. A **Mac Installer Distribution** certificate (signs the .pkg); the keychain has only Apple
-   Development and Apple Distribution.
+   Development and Apple Distribution. **Done 2026-12-11**: in the keychain as "3rd Party Mac
+   Developer Installer: … (K4K982LMZ9)", which is the packaging default.
 4. A **Mac App Store** provisioning profile for that id (default path in the lane:
    `~/Library/MobileDevice/Provisioning Profiles/Jami_KMP_macOS_App_Store.provisionprofile`).
 
