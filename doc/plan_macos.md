@@ -194,8 +194,16 @@ Progress (2026-12-11, `eb848a36`):
   labels (they used ids no delegate knew, and a "conversationUri" key nothing read). macOS
   refuses permission to the ad-hoc signed bundle; deferred, see `doc/verification-queue.md` → E.
 
-Still open in M5: share, permissions prompt for mic/camera, clipboard paste of
-images, lifecycle (active/inactive), dark mode, image capture (`ImageCapture.macos.kt` stub).
+- **Share, settings link, image scaling, video thumbnails — written, not watched**
+  (`fa37c02b`): share shows `NSSharingServicePicker` (it ran the first service unasked);
+  `openAppSettings` opens Privacy & Security; `scaleImageBytes` scales with Skia (profile photos
+  went out full size); video thumbnails via `AVAssetImageGenerator`.
+- **Lifecycle — nothing to do, decided:** a Mac app is not suspended, so iOS's account release in
+  the background does not apply; the official desktop client stays connected too. Network
+  changes and wake from sleep reach the daemon through the shared `nw_path_monitor`.
+
+Still open in M5: mic/camera permission prompts (watched in M6), clipboard paste of images, dark
+mode (to look at), image capture (`ImageCapture.macos.kt` stub; camera is M7).
 
 ## M6 — audio calls
 
