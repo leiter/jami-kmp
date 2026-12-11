@@ -52,7 +52,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.BackHand
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,10 +66,10 @@ import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.PhoneDisabled
-import androidx.compose.material.icons.filled.PhoneForwarded
+import androidx.compose.material.icons.automirrored.filled.PhoneForwarded
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.ScreenShare
-import androidx.compose.material.icons.filled.StopScreenShare
+import androidx.compose.material.icons.automirrored.filled.ScreenShare
+import androidx.compose.material.icons.automirrored.filled.StopScreenShare
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.BluetoothAudio
@@ -84,7 +84,7 @@ import androidx.compose.ui.semantics.heading
 import net.jami.services.AudioOutputs
 import net.jami.services.expect.AudioOutput
 import net.jami.services.expect.AudioOutputType
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
@@ -1198,7 +1198,7 @@ private fun OnGoingControls(
         if (canFlipCamera) add(holdAction)
         add(
             CallAction(
-                icon = if (state.isScreenSharing) Icons.Default.StopScreenShare else Icons.Default.ScreenShare,
+                icon = if (state.isScreenSharing) Icons.AutoMirrored.Filled.StopScreenShare else Icons.AutoMirrored.Filled.ScreenShare,
                 label = stringResource(Res.string.bottomSheet_share_btn),
                 contentDescription = stringResource(
                     if (state.isScreenSharing) Res.string.content_desc_stop_screen_share
@@ -1227,7 +1227,7 @@ private fun OnGoingControls(
         )
         add(
             CallAction(
-                icon = Icons.Default.PhoneForwarded,
+                icon = Icons.AutoMirrored.Filled.PhoneForwarded,
                 label = stringResource(Res.string.call_transfer_action),
                 contentDescription = stringResource(Res.string.content_desc_transfer),
                 onClick = onOpenTransfer,
@@ -1416,7 +1416,7 @@ private fun audioOutputLabel(output: AudioOutput): String =
 
 private fun audioOutputIcon(output: AudioOutput): ImageVector = when (output.type) {
     AudioOutputType.INTERNAL -> Icons.Default.PhoneInTalk
-    AudioOutputType.SPEAKERS -> Icons.Default.VolumeUp
+    AudioOutputType.SPEAKERS -> Icons.AutoMirrored.Filled.VolumeUp
     AudioOutputType.WIRED -> Icons.Default.Headset
     AudioOutputType.BLUETOOTH -> Icons.Default.BluetoothAudio
 }
@@ -1700,7 +1700,7 @@ private fun InCallChatSheet(
                 enabled = draft.isNotBlank(),
                 modifier = Modifier.semantics { contentDescription = sendDesc },
             ) {
-                Icon(Icons.Default.Send, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null)
             }
         }
     }

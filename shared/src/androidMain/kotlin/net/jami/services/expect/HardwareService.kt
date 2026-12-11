@@ -139,6 +139,9 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
         return devices.any { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
     }
 
+    // isSpeakerphoneOn is deprecated from API 31, where setCommunicationDevice replaces it; the
+    // legacy branch has to stay for minSdk 24.
+    @Suppress("DEPRECATION")
     private fun routeToSpeaker() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             audioManager.availableCommunicationDevices
@@ -152,6 +155,7 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
     }
 
     /** Back to the system's own choice: a headset when one is attached, else the earpiece. */
+    @Suppress("DEPRECATION")  // isSpeakerphoneOn: pre-31 fallback, see routeToSpeaker
     private fun resetAudio() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             audioManager.clearCommunicationDevice()
@@ -239,8 +243,18 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
         }
     }
 
+    /**
+     * A wired headset or headphones plugged in, through the device list — the same two device
+     * types AudioManager.isWiredHeadsetOn reports, which is deprecated.
+     */
+    private fun isWiredHeadsetConnected(): Boolean =
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+        }
+
     private fun setAudioRouting(requestSpeakerOn: Boolean) {
-        if (mHasSpeakerPhone && requestSpeakerOn && !audioManager.isWiredHeadsetOn) {
+        if (mHasSpeakerPhone && requestSpeakerOn && !isWiredHeadsetConnected()) {
             routeToSpeaker()
         } else {
             resetAudio()
@@ -365,6 +379,7 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
                 Log.d(TAG, "updateProximityLock: no proximity wake lock on this device")
                 return
             }
+            @Suppress("DEPRECATION")  // ACQUIRE_CAUSES_WAKEUP: no replacement for a proximity lock
             val lock = proximityWakeLock ?: powerManager.newWakeLock(
                 PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK or
                     PowerManager.ACQUIRE_CAUSES_WAKEUP or
@@ -386,6 +401,7 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
         }
     }
 
+    @Suppress("DEPRECATION")  // isSpeakerphoneOn: pre-31 fallback, see routeToSpeaker
     actual fun isSpeakerphoneOn(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             audioManager.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
@@ -452,6 +468,7 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
     }
 
     @Synchronized
+    @Suppress("DEPRECATION")  // isSpeakerphoneOn: pre-31 fallback, see routeToSpeaker
     actual fun abandonAudioFocus() {
         currentFocusRequest?.let {
             audioManager.abandonAudioFocusRequest(it)

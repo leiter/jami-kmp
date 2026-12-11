@@ -89,10 +89,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallMade
-import androidx.compose.material.icons.filled.CallMissed
-import androidx.compose.material.icons.filled.CallMissedOutgoing
-import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallMissed
+import androidx.compose.material.icons.automirrored.filled.CallMissedOutgoing
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -1400,6 +1400,12 @@ private fun ChatBubble(
         onReact(emoji)
     }
     var showFullEmojiPicker by remember { mutableStateOf(false) }
+    // LocalClipboardManager is deprecated in favour of LocalClipboard, whose suspend API needs a
+    // ClipEntry — and Compose Multiplatform 1.9.0 offers no common way to build one from text
+    // (the text helpers in androidx.compose.foundation.internal are internal), so a migration
+    // would mean an expect/actual ClipEntry factory for all six targets. Revisit when CMP
+    // publishes a common helper.
+    @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     val timeText = formatMessageTime(message.timestamp)
     val timeFontSize = JamiTheme.typography.labelSmall.fontSize
@@ -1891,10 +1897,10 @@ private fun CallMessage(message: MessageItem) {
     val isOutgoing = message.isOutgoing
 
     val icon = when {
-        isMissed && !isOutgoing -> Icons.Default.CallMissed
-        isMissed && isOutgoing  -> Icons.Default.CallMissedOutgoing
-        !isMissed && isOutgoing -> Icons.Default.CallMade
-        else                    -> Icons.Default.CallReceived
+        isMissed && !isOutgoing -> Icons.AutoMirrored.Filled.CallMissed
+        isMissed && isOutgoing  -> Icons.AutoMirrored.Filled.CallMissedOutgoing
+        !isMissed && isOutgoing -> Icons.AutoMirrored.Filled.CallMade
+        else                    -> Icons.AutoMirrored.Filled.CallReceived
     }
     val iconColor = when {
         isMissed              -> JamiTheme.colors.error

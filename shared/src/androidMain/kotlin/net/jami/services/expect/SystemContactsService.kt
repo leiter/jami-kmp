@@ -67,7 +67,14 @@ actual class SystemContactsService(private val context: Context) {
         return null
     }
 
-    /** Mirrors ContactServiceImpl.findContactBySipNumberFromSystem(). */
+    /**
+     * Mirrors ContactServiceImpl.findContactBySipNumberFromSystem().
+     *
+     * ContactsContract's SipAddress and Im kinds are deprecated with no replacement — the
+     * platform dropped its own SIP stack — but they remain the only rows a SIP or Jami address
+     * is stored in, and the reference client reads the same ones.
+     */
+    @Suppress("DEPRECATION")
     private fun findBySipOrImAddress(address: String): SystemContactMatch? {
         try {
             context.contentResolver.query(
@@ -99,6 +106,7 @@ actual class SystemContactsService(private val context: Context) {
     }
 
     /** Mirrors ContactServiceImpl.fillContactDetails() — plain phone numbers + SIP/IM addresses. */
+    @Suppress("DEPRECATION")  // SipAddress/Im: deprecated, no replacement — see findBySipOrImAddress
     private fun fillPhoneNumbers(systemContactId: Long): List<SystemContactNumber> {
         val numbers = mutableListOf<SystemContactNumber>()
         try {
@@ -189,6 +197,7 @@ actual class SystemContactsService(private val context: Context) {
             ContactsContract.CommonDataKinds.Phone.TYPE,
             ContactsContract.CommonDataKinds.Phone.LABEL
         )
+        @Suppress("DEPRECATION")  // SipAddress: deprecated, no replacement
         private val SIP_PROJECTION = arrayOf(
             ContactsContract.Data.MIMETYPE,
             ContactsContract.CommonDataKinds.SipAddress.SIP_ADDRESS,

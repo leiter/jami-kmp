@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -87,8 +88,13 @@ class MainActivity : FragmentActivity() {
         pipManager.enterPipMode()
     }
 
-    override fun onPictureInPictureModeChanged(isInPipMode: Boolean) {
-        super.onPictureInPictureModeChanged(isInPipMode)
+    // The two-argument form: the single-argument one is deprecated. The platform calls this
+    // from API 26 on, which is also the first release with picture-in-picture at all.
+    override fun onPictureInPictureModeChanged(
+        isInPipMode: Boolean,
+        newConfig: android.content.res.Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPipMode, newConfig)
         pipManager.onPipModeChanged(isInPipMode)
     }
 
@@ -102,22 +108,24 @@ class MainActivity : FragmentActivity() {
         JamiDaemonService.start(this)
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-
-        when (requestCode) {
-            REQUEST_SCREEN_SHARE -> {
-                if (resultCode == RESULT_OK && data != null) {
-                    // The consent token is NOT redeemed here. From API 34 getMediaProjection()
-                    // requires a foreground service of type mediaProjection to be running
-                    // already, and startForegroundService() is asynchronous — so the service
-                    // takes the result and redeems it itself, after it is in the foreground.
-                    ScreenShareService.start(this, resultCode, data)
-                    Log.d(TAG, "Screen share permission granted, handed to ScreenShareService")
-                } else {
-                    Log.w(TAG, "Screen share permission denied")
-                }
-            }
+    /**
+     * The screen-capture consent result, through the Activity Result API —
+     * `startActivityForResult`/`onActivityResult` are deprecated. Registered at construction, as
+     * the contract requires, so it is in place before the activity reaches STARTED.
+     */
+    private val screenShareLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == RESULT_OK && data != null) {
+            // The consent token is NOT redeemed here. From API 34 getMediaProjection()
+            // requires a foreground service of type mediaProjection to be running
+            // already, and startForegroundService() is asynchronous — so the service
+            // takes the result and redeems it itself, after it is in the foreground.
+            ScreenShareService.start(this, result.resultCode, data)
+            Log.d(TAG, "Screen share permission granted, handed to ScreenShareService")
+        } else {
+            Log.w(TAG, "Screen share permission denied")
         }
     }
 
@@ -260,10 +268,7 @@ class MainActivity : FragmentActivity() {
     fun requestScreenSharePermission() {
         val mediaProjectionManager = getSystemService(MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
         if (mediaProjectionManager != null) {
-            startActivityForResult(
-                mediaProjectionManager.createScreenCaptureIntent(),
-                REQUEST_SCREEN_SHARE
-            )
+            screenShareLauncher.launch(mediaProjectionManager.createScreenCaptureIntent())
             Log.d(TAG, "Screen share permission request started")
         }
     }

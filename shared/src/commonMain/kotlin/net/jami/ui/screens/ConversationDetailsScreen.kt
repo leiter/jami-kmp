@@ -160,6 +160,7 @@ fun ConversationDetailsScreen(
         state.displayName.ifEmpty { state.identityHash },
         "https://jami.net",
     )
+    @Suppress("DEPRECATION")  // LocalClipboardManager: see ChatScreen
     val clipboardManager = LocalClipboardManager.current
 
     fun copyToClipboard(value: String) {

@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewSidebar
+import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -158,7 +158,7 @@ private fun ConferenceLayoutSelector(
             selected = conferenceLayout == ConferenceLayout.ONE_BIG_WITH_SMALL,
             onClick = { onSetLayout(ConferenceLayout.ONE_BIG_WITH_SMALL) },
             label = { Text(stringResource(Res.string.call_layout_one_big_small)) },
-            leadingIcon = { Icon(Icons.Default.ViewSidebar, contentDescription = null) },
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.ViewSidebar, contentDescription = null) },
         )
     }
 }

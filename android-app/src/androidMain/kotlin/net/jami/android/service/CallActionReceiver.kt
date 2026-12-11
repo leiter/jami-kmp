@@ -103,6 +103,9 @@ class CallActionReceiver : BroadcastReceiver(), KoinComponent {
             else -> return
         }
         try {
+            // HAPTIC_FEEDBACK_ENABLED is deprecated with no public replacement: it is still
+            // the setting the system toggle writes, and the only way to read it.
+            @Suppress("DEPRECATION")
             val enabled = android.provider.Settings.System.getInt(
                 context.contentResolver,
                 android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED,

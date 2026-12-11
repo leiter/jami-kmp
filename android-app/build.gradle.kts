@@ -38,8 +38,9 @@ kotlin {
                 implementation(libs.firebase.messaging)
             }
         }
-        // JVM unit tests (src/test). They had no test dependencies at all, so they never
-        // compiled: the receiver test had been dead since it was written.
+        // JVM unit tests (src/androidUnitTest — the Android-style src/test path is deprecated).
+        // They had no test dependencies at all, so they never compiled: the receiver test had
+        // been dead since it was written.
         val androidUnitTest by getting {
             dependencies {
                 implementation(libs.kotlin.test.junit)

@@ -144,9 +144,11 @@ actual fun OsmMapView(
             if (radiusMeters > 0) {
                 val newCircle = Polygon(map).apply {
                     points = buildAccuracyCirclePoints(geoPoint, radiusMeters)
-                    fillColor = Color.argb(34, 0, 148, 209)
-                    strokeColor = Color.argb(180, 0, 148, 209)
-                    strokeWidth = 2f
+                    // The paints directly: Polygon's fillColor/strokeColor/strokeWidth setters
+                    // are deprecated and only forwarded to these same two Paint objects.
+                    fillPaint.color = Color.argb(34, 0, 148, 209)
+                    outlinePaint.color = Color.argb(180, 0, 148, 209)
+                    outlinePaint.strokeWidth = 2f
                 }
                 // Insert below the user marker so the marker stays on top
                 val markerIndex = map.overlays.indexOf(m)
