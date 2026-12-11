@@ -1,3 +1,4 @@
+import org.apache.tools.ant.filters.ReplaceTokens
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 
 // macOS host app — a thin shell like ios-app: main() calls runJamiMacApp() in :shared.
@@ -5,6 +6,8 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 //
 //   ./gradlew :macos-app:bundleDebugApp   → macos-app/build/Jami.app (ad-hoc signed, sandboxed)
 //   open macos-app/build/Jami.app
+//   ./gradlew :macos-app:packageAppStore -Pmacos.buildNumber=N … → build/Jami.pkg for the Mac App
+//     Store / TestFlight; normally run by `fastlane mac beta` (ios-app/fastlane, RELEASING.md)
 //
 // Needs lib-macos/ populated: python3 scripts/make_macos_links.py
 
@@ -54,6 +57,11 @@ kotlin {
 
 // ---- Jami.app bundle ------------------------------------------------------------------------
 
+// Release identity, overridable from the command line (fastlane passes the build number).
+val bundleId = providers.gradleProperty("macos.bundleId").getOrElse("net.jami.kmp.macos")
+val appVersion = providers.gradleProperty("macos.version").getOrElse("1.0")
+val buildNumber = providers.gradleProperty("macos.buildNumber").getOrElse("1")
+
 fun registerBundleTask(buildType: NativeBuildType) {
     val typeName = buildType.name.lowercase().replaceFirstChar { it.uppercase() }
     val executable = kotlin.macosArm64().binaries.getExecutable(buildType)
@@ -68,7 +76,15 @@ fun registerBundleTask(buildType: NativeBuildType) {
             into("Contents/MacOS")
             rename { "Jami" }
         }
-        from("Info.plist") { into("Contents") }
+        from("Info.plist") {
+            into("Contents")
+            filter<ReplaceTokens>(
+                "tokens" to mapOf("BUNDLE_ID" to bundleId, "VERSION" to appVersion, "BUILD_NUMBER" to buildNumber)
+            )
+        }
+        inputs.properties(mapOf("bundleId" to bundleId, "version" to appVersion, "buildNumber" to buildNumber))
+        // Made from the iOS icon by scripts/make_macos_icon.swift (committed).
+        from("icon/AppIcon.icns") { into("Contents/Resources") }
         // Compose resources of :shared and of the libraries (Koin, compose components), where
         // Compose reads them on macOS: <bundle>/Contents/Resources/compose-resources/composeResources/<package>/…
         from(tasks.named("macosArm64AggregateResources")) {
@@ -97,3 +113,29 @@ fun registerBundleTask(buildType: NativeBuildType) {
 
 registerBundleTask(NativeBuildType.DEBUG)
 registerBundleTask(NativeBuildType.RELEASE)
+
+// ---- Mac App Store package ------------------------------------------------------------------
+
+// The Release Jami.app signed for the Mac App Store and wrapped in a signed installer package,
+// ready for TestFlight. Signing details are package-appstore.sh's; the identities and the
+// profile come from properties so nothing account-specific is hard-coded here:
+//   -Pmacos.signIdentity      "Apple Distribution: …"            (default: that prefix, any team)
+//   -Pmacos.installerIdentity "3rd Party Mac Developer Installer: …" or "Mac Installer Distribution: …"
+//   -Pmacos.profile           path to the Mac App Store .provisionprofile (required by TestFlight)
+//   -Pmacos.teamId            K4K982LMZ9
+tasks.register<Exec>("packageAppStore") {
+    group = "macos"
+    description = "Signs the Release Jami.app for the Mac App Store and builds build/Jami.pkg"
+    dependsOn("assembleReleaseApp")
+    val app = layout.buildDirectory.dir("Jami.app").get().asFile
+    val pkg = layout.buildDirectory.file("Jami.pkg").get().asFile
+    commandLine(
+        "bash", file("package-appstore.sh").absolutePath,
+        app.absolutePath, pkg.absolutePath, file("Jami.entitlements").absolutePath,
+        bundleId,
+        providers.gradleProperty("macos.teamId").getOrElse("K4K982LMZ9"),
+        providers.gradleProperty("macos.signIdentity").getOrElse("Apple Distribution"),
+        providers.gradleProperty("macos.installerIdentity").getOrElse("Mac Installer Distribution"),
+        providers.gradleProperty("macos.profile").getOrElse(""),
+    )
+}

@@ -268,16 +268,41 @@ need a native view over the Compose canvas:
 
 ## M8 — packaging
 
-Hardened runtime, entitlements (network client/server, audio input, camera, user-selected files),
-Developer ID signing, `.dmg`, notarization. App Sandbox only if Mac App Store distribution is
-wanted — decision for the user.
+**Decided 2026-12-11: Mac App Store / TestFlight** (not Developer ID + dmg), and packaging before
+the collaborative editor (the editor stays "not available" on the Mac for now).
+
+Written (2026-12-11):
+- `macos-app/icon/AppIcon.icns`, made from the iOS icon by `scripts/make_macos_icon.swift` (macOS
+  rounded square on Apple's grid, committed).
+- `Info.plist`: bundle id, version and build number are Gradle properties (`macos.bundleId`,
+  `macos.version`, `macos.buildNumber`); `CFBundleIconFile`; `ITSAppUsesNonExemptEncryption`
+  false, as on iOS.
+- `:macos-app:packageAppStore` → `package-appstore.sh`: embeds the Mac App Store profile, signs
+  with Apple Distribution + hardened runtime + the sandbox entitlements plus application/team
+  identifiers, verifies, and builds `build/Jami.pkg` with `productbuild`, signed with the
+  installer certificate.
+- `fastlane mac beta` (ios-app/fastlane/Fastfile): next TestFlight build number for macOS from
+  App Store Connect, `packageAppStore`, `upload_to_testflight(app_platform: "osx")`.
+
+Needed in the developer account before the first upload (the user's to do, or to approve):
+1. App ID for the Mac app — `net.jami.kmp.macos`, or the iOS id `net.jami.iosapp` for universal
+   purchase (one App Store Connect record, testers get both; pass `JAMI_MAC_BUNDLE_ID`).
+2. App Store Connect: a macOS app record for a new id, or "Add platform → macOS" on the iOS app
+   for the shared id.
+3. A **Mac Installer Distribution** certificate (signs the .pkg); the keychain has only Apple
+   Development and Apple Distribution.
+4. A **Mac App Store** provisioning profile for that id (default path in the lane:
+   `~/Library/MobileDevice/Provisioning Profiles/Jami_KMP_macOS_App_Store.provisionprofile`).
 
 ## Open decisions for the user
 
-1. Commit `libJamiBridge_macos.a` like the iOS archives? (recommended: yes)
+1. ~~Commit `libJamiBridge_macos.a` like the iOS archives?~~ Yes (a10e18e7).
 2. Window close: quit, or keep running for incoming calls/messages?
-3. Distribution target: Developer ID + dmg, or Mac App Store (sandbox)?
+3. ~~Distribution target~~ Mac App Store / TestFlight (2026-12-11).
 4. Intel (`macosX64`) ever, or drop the target?
+5. ~~Bundle id~~ Universal purchase: store builds use `net.jami.iosapp` (2026-12-11); local debug
+   builds keep `net.jami.kmp.macos` so their sandbox data stays. The iOS provisioning profile does
+   not cover macOS: a **Mac App Store Connect** profile for `net.jami.iosapp` is needed.
 
 ## Out of scope
 
