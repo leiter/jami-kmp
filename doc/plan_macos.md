@@ -177,6 +177,21 @@ picker/saver (`NSOpenPanel`/`NSSavePanel`), share (`NSSharingServicePicker`), pe
 daemon connectivity), network change (`nw_path_monitor`, shared with iOS), window close vs. quit
 (keep running in the menu bar? — decision for the user later), dark mode.
 
+Progress (2026-12-11, `eb848a36`):
+- **File picker — done, watched.** `FilePicker.macos.kt` was an empty stub; now `NSOpenPanel`
+  with the iOS picker's MIME→UTType mapping. Returns the picked file itself (the sandbox grants
+  access to panel-picked files for the process lifetime; `sendFile` copies it), so the real name
+  is sent. Two screenshots sent to the phone under their real names.
+- **File saver** — already `NSSavePanel`; not yet watched.
+- **iOS file names** — `copyToTemp` copies into a unique folder now; not yet on a device build.
+- **Sender preview** (shared, every platform): `ChatViewModel.appendMessage` built a live file
+  message as an empty text row, so your own picture showed only after the peer's download
+  finished. Now built from the model; `OutgoingFilePreviewTest`. Watched on the Mac: preview
+  appears at once.
+
+Still open in M5: notifications, share, permissions prompt for mic/camera, clipboard paste of
+images, lifecycle (active/inactive), dark mode, image capture (`ImageCapture.macos.kt` stub).
+
 ## M6 — audio calls
 
 - The daemon owns audio on macOS (CoreAudio layer in libjami); no CallKit. Check the
