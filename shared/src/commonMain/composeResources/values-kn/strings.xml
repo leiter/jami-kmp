@@ -471,4 +471,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">ದಾಖಲೆಗಳು</string>
     <string name="collab_create">ರಚಿಸಿ</string>
     <string name="collab_remove">ತೆಗೆದುಹಾಕಿ</string>
+    <string name="collab_link_title">ಲಿಂಕ್</string>
+    <string name="collab_link_hint">ವಿಳಾಸ</string>
+    <string name="collab_link_add">ಸೇರಿಸಿ</string>
+    <string name="collab_link_remove">ತೆಗೆದುಹಾಕಿ</string>
 </resources>

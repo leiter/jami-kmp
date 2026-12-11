@@ -100,4 +100,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Set på vent</string>
     <string name="content_desc_selected">Vald</string>
     <string name="content_desc_not_selected">Ikkje vald</string>
+    <string name="collab_format_bold">Feit</string>
+    <string name="collab_format_italic">Kursiv</string>
+    <string name="collab_format_strike">Gjennomstreking</string>
+    <string name="collab_format_size">Størrelse av skriftene</string>
 </resources>

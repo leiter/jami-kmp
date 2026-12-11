@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">હોલ્ડ કરો</string>
     <string name="content_desc_selected">પસંદ કરેલ</string>
     <string name="content_desc_not_selected">પસંદ કરેલ નથી</string>
+    <string name="collab_format_bold">બોલ્ડ</string>
+    <string name="collab_format_italic">ઇટાલિક</string>
+    <string name="collab_format_strike">સ્ટ્રાઇકથ્રૂ</string>
+    <string name="collab_format_size">ફોન્ટ કદ</string>
 </resources>

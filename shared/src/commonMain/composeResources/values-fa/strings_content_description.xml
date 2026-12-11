@@ -97,4 +97,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">نگه داشتن تماس</string>
     <string name="content_desc_selected">انتخاب‌شده</string>
     <string name="content_desc_not_selected">انتخاب‌نشده</string>
+    <string name="collab_format_bold">پررنگ</string>
+    <string name="collab_format_italic">مورب</string>
+    <string name="collab_format_strike">خط زده‌شده</string>
+    <string name="collab_format_size">اندازه فونت</string>
+    <string name="collab_undo">واگرد</string>
+    <string name="collab_redo">اجرای دوباره</string>
 </resources>

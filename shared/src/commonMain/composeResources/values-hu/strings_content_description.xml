@@ -105,4 +105,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Tartásba helyezés</string>
     <string name="content_desc_selected">Kiválasztva</string>
     <string name="content_desc_not_selected">Nincs kiválasztva</string>
+    <string name="collab_format_bold">Félkövér</string>
+    <string name="collab_format_italic">Dőlt</string>
+    <string name="collab_format_strike">Áthúzott</string>
+    <string name="collab_format_size">Betűméret</string>
+    <string name="collab_undo">Visszavonás</string>
+    <string name="collab_redo">Ismét</string>
 </resources>

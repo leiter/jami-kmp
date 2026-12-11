@@ -385,4 +385,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">سندلر</string>
     <string name="collab_create">یاراتماق</string>
     <string name="collab_remove">گؤتور</string>
+    <string name="collab_link_title">لینک</string>
+    <string name="collab_link_hint">آدرس</string>
+    <string name="collab_link_add">آرتیرماق</string>
+    <string name="collab_link_remove">گؤتور</string>
 </resources>

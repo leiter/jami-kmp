@@ -535,4 +535,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenter</string>
     <string name="collab_create">Opprett</string>
     <string name="collab_remove">Slett</string>
+    <string name="collab_link_title">Lenk</string>
+    <string name="collab_link_hint">Adresse</string>
+    <string name="collab_link_add">Legg til</string>
+    <string name="collab_link_remove">Slett</string>
 </resources>

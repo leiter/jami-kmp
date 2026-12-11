@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Sitisha</string>
     <string name="content_desc_selected">Imechaguliwa</string>
     <string name="content_desc_not_selected">Haijachaguliwa</string>
+    <string name="collab_format_bold">Ujasiri</string>
+    <string name="collab_format_italic">Kiswahili</string>
+    <string name="collab_format_strike">Kuvunja</string>
+    <string name="collab_format_size">Ukubwa wa font</string>
 </resources>

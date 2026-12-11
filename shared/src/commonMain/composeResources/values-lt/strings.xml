@@ -510,4 +510,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumentai</string>
     <string name="collab_create">Sukurti</string>
     <string name="collab_remove">Šalinti</string>
+    <string name="collab_link_title">Susieti</string>
+    <string name="collab_link_hint">Adresas</string>
+    <string name="collab_link_add">Pridėti</string>
+    <string name="collab_link_remove">Šalinti</string>
 </resources>

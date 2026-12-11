@@ -99,4 +99,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Stavi na čekanje</string>
     <string name="content_desc_selected">Odabrano</string>
     <string name="content_desc_not_selected">Nije odabrano</string>
+    <string name="collab_format_bold">Podebljano</string>
+    <string name="collab_format_italic">Kurziv</string>
+    <string name="collab_format_strike">Precrtano</string>
+    <string name="collab_format_size">Veličina slova</string>
+    <string name="collab_undo">Natrag</string>
+    <string name="collab_redo">Naprijed</string>
 </resources>

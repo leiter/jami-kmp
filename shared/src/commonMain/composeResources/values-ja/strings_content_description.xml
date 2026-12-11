@@ -99,4 +99,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_resume">再開</string>
     <string name="content_desc_selected">選択済み</string>
     <string name="content_desc_not_selected">未選択</string>
+    <string name="collab_format_bold">太字</string>
+    <string name="collab_format_italic">斜体</string>
+    <string name="collab_format_strike">取り消し線</string>
+    <string name="collab_format_size">フォントサイズ</string>
+    <string name="collab_undo">取り消し</string>
+    <string name="collab_redo">やり直し</string>
 </resources>

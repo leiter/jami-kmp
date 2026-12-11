@@ -508,4 +508,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">اسناد</string>
     <string name="collab_create">ایجاد</string>
     <string name="collab_remove">حذف کن</string>
+    <string name="collab_link_title">پیوند</string>
+    <string name="collab_link_hint">نشانی</string>
+    <string name="collab_link_add">افزودن</string>
+    <string name="collab_link_remove">حذف کن</string>
 </resources>

@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">होल्ड गर्नुहोस्</string>
     <string name="content_desc_selected">छानिएको</string>
     <string name="content_desc_not_selected">छानिएको छैन</string>
+    <string name="collab_format_bold">बाक्लो</string>
+    <string name="collab_format_italic">तेर्सो</string>
+    <string name="collab_format_strike">स्ट्राइकथ्रू</string>
+    <string name="collab_format_size">फन्ट आकार</string>
 </resources>

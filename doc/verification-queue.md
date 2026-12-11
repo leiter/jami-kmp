@@ -112,6 +112,27 @@ and none of it is checkable until the two changes in that document are implement
 5. A **group** must be unaffected — leaving still says "Delete this conversation?" and the row
    stays gone.
 
+## G. Collaborative documents — Android, and the rest of iOS
+
+Branch `collab-documents`, `doc/plan_collaborative_documents.md`. **iOS was run on two simulators
+on 2026-12-11** (Alice on the iPhone 17, Bob on the iPhone Air, the 1:1 swarm from 2026-11-14):
+create from the chat menu, the chat card, typing, bold, reopen (state persisted, also across an
+app restart), history, show a version, restore, export to HTML (picture embedded), image insert,
+and between the two: the announcement and notification on Bob's side, Bob opening, text and
+picture replicating, live typing both ways, the participant count up and back down on close.
+Still never watched:
+
+1. **Android at all.** The WebView host (`CollabEditorView.android.kt`) compiles and has never run.
+   The same walk as above, on a device or on `arm64-v8a`.
+2. **PDF export** (the print dialog) on either platform.
+3. **Peer carets.** The count is right; whether the other caret is drawn with its name and colour
+   was not looked at closely.
+4. **Remove here / remove everywhere** from the Documents tab, and the "document was removed"
+   dialog for whoever has it open.
+5. **Rename by the author**, and that a non-author is not offered it.
+6. **Permissions in a group** where the member lacks `CreateDocument`: no "New document" entry.
+7. The reference client (cx.ring) and this one **editing the same document**.
+
 ---
 
 ## Not in this queue, on purpose

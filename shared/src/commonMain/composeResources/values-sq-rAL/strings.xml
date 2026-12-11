@@ -669,4 +669,46 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_remove_locally_error">Ky dokument s’mund të hiqet nga kjo pajisje.</string>
     <string name="collab_not_on_this_device">jo në këtë pajisje</string>
     <string name="collab_document_removed">Dokumenti u hoq</string>
+    <string name="collab_rename">Riemërtojeni</string>
+    <string name="collab_open_error">Ky dokument s’u hap dot.</string>
+    <string name="collab_editing_alone">Po përpunoni vetëm ju</string>
+    <plurals name="collab_editing_others">
+        <item quantity="one">Po përpunon %1$d person tjetër</item>
+        <item quantity="other">Po përpunojnë %1$d persona të tjerë</item>
+    </plurals>
+    <string name="collab_history">Historik versionesh</string>
+    <string name="collab_no_history">Ky dokument s’ka ende version të ruajtur.</string>
+    <string name="collab_version_leave">Mbrapsht te versioni i tanishëm</string>
+    <string name="collab_version_shown">Version i %1$s</string>
+    <string name="collab_version_restore">Riktheje</string>
+    <string name="collab_version_restored">Dokumenti u rikthye te ky version.</string>
+    <string name="collab_version_unchanged">Ky version është dokumenti që keni tashmë.</string>
+    <string name="collab_version_restore_error">Ky version s’u rikthye dot.</string>
+    <string name="collab_version_by">%1$s — %2$s</string>
+    <string name="collab_version_deltas">%1$s — %2$s, %3$d ndryshime(e)</string>
+    <string name="collab_link_title">Lidhje</string>
+    <string name="collab_link_hint">Adresë</string>
+    <string name="collab_link_add">Shtoje</string>
+    <string name="collab_link_remove">Hiqe</string>
+    <string name="collab_format_normal_text">Tekst normal</string>
+    <string name="collab_format_default_font">Shkronja parazgjedhje</string>
+    <string name="collab_format_unavailable_font">Shkronja që s’mund të kihen</string>
+    <string name="collab_format_default_size">Madhësi parazgjedhje</string>
+    <string name="collab_export">Eksportoni një kopje vendore</string>
+    <string name="collab_export_pdf">Eksportoje si PDF</string>
+    <string name="collab_export_html">Eksportoje si HTML</string>
+    <string name="collab_export_markdown">Eksportoje si Markdown</string>
+    <string name="collab_export_text">Eksportoje si tekst të thjeshtë</string>
+    <plurals name="collab_export_missing_images">
+        <item quantity="one">%1$d foto në këtë dokument s’ka mbërritur ende dhe do të lihet jashtë kartelës së eksportuar.</item>
+        <item quantity="other">%1$d foto në këtë dokument s’kanë mbërritur ende dhe do të lihen jashtë kartelës së eksportuar.</item>
+    </plurals>
+    <string name="collab_export_anyway">Eksportoje sido qoftë</string>
+    <string name="collab_export_error">Ky dokument s’u eksportua dot.</string>
+    <string name="collab_image_error">Kjo figurë s’u shtua dot.</string>
+    <string name="collab_image_too_large">Kjo figurë është shumë e madhe për t’u shtuar te një dokument.</string>
+    <string name="collab_send_error">Ndryshimet tuaja s’u dërguan dot.</string>
+    <string name="collab_document_removed_message">“%1$s” u hoq nga autori i tij.</string>
+    <string name="collab_document_removed_locally">Dokumenti u hoq nga pajisja</string>
+    <string name="collab_document_removed_locally_message">“%1$s” s’gjendet më në këtë pajisje. Rihapja e tij sjell rishkarkimin e tij.</string>
 </resources>

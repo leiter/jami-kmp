@@ -643,4 +643,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenty</string>
     <string name="collab_create">Stwórz</string>
     <string name="collab_remove">Usuń</string>
+    <string name="collab_link_title">Połącz</string>
+    <string name="collab_link_hint">Adres</string>
+    <string name="collab_link_add">Dodaj</string>
+    <string name="collab_link_remove">Usuń</string>
 </resources>

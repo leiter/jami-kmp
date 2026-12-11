@@ -670,4 +670,46 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_remove_locally_error">Selle dokumendi eemaldamine antud seadmest ei õnnestunud.</string>
     <string name="collab_not_on_this_device">pole selles seades</string>
     <string name="collab_document_removed">Dokument on eemaldatud</string>
+    <string name="collab_rename">Muuda nime</string>
+    <string name="collab_open_error">Selle dokumendi avamine ei õnnestunud.</string>
+    <string name="collab_editing_alone">Ainult sina oled seda muutmas</string>
+    <plurals name="collab_editing_others">
+        <item quantity="one">%1$d muu osaleja on muutmas</item>
+        <item quantity="other">%1$d muud osalejat on muutmas</item>
+    </plurals>
+    <string name="collab_history">Versioonide ajalugu</string>
+    <string name="collab_no_history">Sellel dokumendil pole veel ühtegi salvestatud versiooni.</string>
+    <string name="collab_version_leave">Tagasi viimase versiooni juurde</string>
+    <string name="collab_version_shown">Versioon: %1$s</string>
+    <string name="collab_version_restore">Taasta</string>
+    <string name="collab_version_restored">See dokument on taastatud antud versioonist.</string>
+    <string name="collab_version_unchanged">See versioon on dokument, mis sul juba on olemas.</string>
+    <string name="collab_version_restore_error">Selle versiooni taastamine ei õnnestunud.</string>
+    <string name="collab_version_by">%1$s - %2$s</string>
+    <string name="collab_version_deltas">%1$s - %2$s, %3$d muudatus(t)</string>
+    <string name="collab_link_title">Seo</string>
+    <string name="collab_link_hint">Aadress</string>
+    <string name="collab_link_add">Lisa</string>
+    <string name="collab_link_remove">Eemalda</string>
+    <string name="collab_format_normal_text">Tavatekst</string>
+    <string name="collab_format_default_font">Vaikimisi kirjatüüp</string>
+    <string name="collab_format_unavailable_font">Kirjatüüp ei ole saadaval</string>
+    <string name="collab_format_default_size">Vaikimisi suurus</string>
+    <string name="collab_export">Ekspordi kohalik koopia</string>
+    <string name="collab_export_pdf">Ekspordi PDF-faili</string>
+    <string name="collab_export_html">Ekspordi HTML-faili</string>
+    <string name="collab_export_markdown">Ekspordi Markdown-vormingus faili</string>
+    <string name="collab_export_text">Ekspordi vormindamata tekstifaili</string>
+    <plurals name="collab_export_missing_images">
+        <item quantity="one">%1$d selle dokumendi pilt pole veel kohale jõudnud ning jäävad eksporditavast failist välja.</item>
+        <item quantity="other">%1$d selle dokumendi pilti pole veel kohale jõudnud ning jäävad eksporditavast failist välja.</item>
+    </plurals>
+    <string name="collab_export_anyway">Ekspordi ikkagi</string>
+    <string name="collab_export_error">Selle dokumendi eksportimine ei õnnestunud.</string>
+    <string name="collab_image_error">Selle pildi lisamine ei õnnestunud.</string>
+    <string name="collab_image_too_large">See pilt on dokumendile lisamiseks liiga suur.</string>
+    <string name="collab_send_error">Sinu muudatuste edastamine ei õnnestunud.</string>
+    <string name="collab_document_removed_message">„%1$s“ on autori poolt eemaldatud.</string>
+    <string name="collab_document_removed_locally">Dokument on sellest seadmest eemaldatud.</string>
+    <string name="collab_document_removed_locally_message">„%1$s“ dokumenti enam ei leidu selles seadmes. Tema uuesti avamisel laaditakse ta uuesti alla.</string>
 </resources>

@@ -644,4 +644,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Документы</string>
     <string name="collab_create">Создать</string>
     <string name="collab_remove">Удалить</string>
+    <string name="collab_link_title">Привязать</string>
+    <string name="collab_link_hint">Адрес</string>
+    <string name="collab_link_add">Добавить</string>
+    <string name="collab_link_remove">Удалить</string>
 </resources>

@@ -475,4 +475,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenti</string>
     <string name="collab_create">Stvori</string>
     <string name="collab_remove">Ukloni</string>
+    <string name="collab_link_title">Poveznica</string>
+    <string name="collab_link_hint">Adresa</string>
+    <string name="collab_link_add">Dodavanje</string>
+    <string name="collab_link_remove">Ukloni</string>
 </resources>

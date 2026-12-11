@@ -430,4 +430,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">문서</string>
     <string name="collab_create">생성</string>
     <string name="collab_remove">제거</string>
+    <string name="collab_link_title">연결</string>
+    <string name="collab_link_hint">주소</string>
+    <string name="collab_link_add">추가</string>
+    <string name="collab_link_remove">제거</string>
 </resources>

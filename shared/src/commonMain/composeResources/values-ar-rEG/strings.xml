@@ -372,4 +372,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">الوثائق</string>
     <string name="collab_create">إنشاء</string>
     <string name="collab_remove">احذف</string>
+    <string name="collab_link_title">ربط</string>
+    <string name="collab_link_hint">العنوان</string>
+    <string name="collab_link_add">إضافة</string>
+    <string name="collab_link_remove">احذف</string>
 </resources>

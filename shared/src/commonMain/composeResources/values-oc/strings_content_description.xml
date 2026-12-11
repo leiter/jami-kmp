@@ -96,4 +96,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Metre en espèra</string>
     <string name="content_desc_selected">Seleccionat</string>
     <string name="content_desc_not_selected">Pas seleccionat</string>
+    <string name="collab_format_bold">Bravament</string>
+    <string name="collab_format_italic">L'italic</string>
+    <string name="collab_format_strike">Raiat</string>
+    <string name="collab_format_size">Taula de font</string>
+    <string name="collab_undo">Anullar</string>
 </resources>

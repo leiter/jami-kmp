@@ -35,4 +35,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_lower_hand">Aka ala</string>
     <string name="content_desc_selected">Ahọrọla</string>
     <string name="content_desc_not_selected">Ahọrọghị</string>
+    <string name="collab_format_bold">Mbadamba</string>
+    <string name="collab_format_italic">Èdekịrị</string>
+    <string name="collab_format_strike">Kèakàgbùrùnù</string>
+    <string name="collab_format_size">Mpempe akwụkwọ size</string>
 </resources>

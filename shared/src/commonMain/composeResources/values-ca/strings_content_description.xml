@@ -103,4 +103,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Posa en espera</string>
     <string name="content_desc_selected">Seleccionat</string>
     <string name="content_desc_not_selected">No seleccionat</string>
+    <string name="collab_format_bold">Negreta</string>
+    <string name="collab_format_italic">Cursiva</string>
+    <string name="collab_format_strike">Ratllat</string>
+    <string name="collab_format_size">Dimensió de font</string>
+    <string name="collab_undo">Desfés</string>
+    <string name="collab_redo">Refés</string>
 </resources>

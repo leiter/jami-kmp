@@ -525,4 +525,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">文書</string>
     <string name="collab_create">作成</string>
     <string name="collab_remove">削除</string>
+    <string name="collab_link_title">リンク</string>
+    <string name="collab_link_hint">アドレス</string>
+    <string name="collab_link_add">追加</string>
+    <string name="collab_link_remove">削除</string>
 </resources>

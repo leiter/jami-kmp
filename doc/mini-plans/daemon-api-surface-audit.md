@@ -300,6 +300,15 @@ All core functions are wired (9/9):
 | `clearCache` | N | N | Clear local cache; unused |
 | `reloadConversationsAndRequests` | N | N | Force reload from daemon; unused |
 
+**Collaborative documents (2026-12-11)** — the 15 functions (`createCollaborativeDocument`,
+`openCollaborativeDocument`, `closeCollaborativeDocument`, `removeCollaborativeDocument`,
+`removeCollaborativeDocumentLocally`, `applyCollaborativeUpdate`, `collaborativeDocumentState`,
+`setCollaborativeAwareness`, `setCollaborativeDocumentName`, `collaborativeDocumentName`,
+`getCollaborativeDocuments`, `getCollaborativeDocumentHistory`, `collaborativeDocumentStateAt`,
+`addCollaborativeAttachment`, `collaborativeAttachment`) and the 7 callbacks are bridged on
+Android (JNI) and Apple (`JamiBridgeWrapper`), behind `CollaborationService`. Desktop and JS take
+the interface defaults (empty). See `doc/plan_collaborative_documents.md`.
+
 ### 5. File Transfer (`datatransfer_interface.h`) — 6 functions
 
 | Function | KMP | Android Ref |

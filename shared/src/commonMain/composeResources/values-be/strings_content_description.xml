@@ -95,4 +95,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Утрымліваць</string>
     <string name="content_desc_selected">Выбрана</string>
     <string name="content_desc_not_selected">Не выбрана</string>
+    <string name="collab_format_bold">Тоўсты</string>
+    <string name="collab_format_italic">Курсіў</string>
+    <string name="collab_format_strike">Перакрэсліванне</string>
+    <string name="collab_format_size">Памер шрыфта</string>
 </resources>

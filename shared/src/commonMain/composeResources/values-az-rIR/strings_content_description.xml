@@ -36,4 +36,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_send_call_message">پيام ارسال کن</string>
     <string name="content_desc_state_muted">ساکئت</string>
     <string name="content_desc_lower_hand">آلتی ال</string>
+    <string name="collab_format_bold">Qalın</string>
+    <string name="collab_format_italic">Kursiv</string>
+    <string name="collab_format_strike">Üstüxətli</string>
+    <string name="collab_format_size">فونت سایز</string>
 </resources>

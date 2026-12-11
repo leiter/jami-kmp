@@ -37,4 +37,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_send_call_message">Изпращане на съобщение</string>
     <string name="content_desc_state_muted">Умряло</string>
     <string name="content_desc_lower_hand">Ниска ръка</string>
+    <string name="collab_format_bold">Получер</string>
+    <string name="collab_format_italic">Курсив</string>
+    <string name="collab_format_strike">Зачеркване</string>
+    <string name="collab_format_size">Размер на шрифта</string>
+    <string name="collab_undo">Отмяна</string>
+    <string name="collab_redo">Повторение</string>
 </resources>

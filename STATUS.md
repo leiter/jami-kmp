@@ -105,6 +105,12 @@ See `doc/apple-bridge-rebuild.md`.
 - Group conversation management: add/remove members, leave conversation, rename group, change group avatar, admin role badges
 - Link detection in chat messages
 - Conversation media gallery (3-column grid of shared images/videos)
+- Collaborative documents (2026-12-11, branch `collab-documents`): a Documents tab in
+  conversation details, a document card in the chat, "New document" in the attach menu, and an
+  editor (the reference's Quill + Yjs page in a WebView / WKWebView) with live cursors, rename,
+  version history and restore, images, and export to PDF/HTML/Markdown/text. Permission-gated by
+  the swarm's `CreateDocument`/`DeleteDocument`/… keys. iOS run on two simulators (live editing works both ways); Android compiled, never run; see
+  `doc/verification-queue.md` → G
 
 ### Account Management
 - Multi-account support and account switching

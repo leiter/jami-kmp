@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Պահել սպասման մեջ</string>
     <string name="content_desc_selected">Ընտրված է</string>
     <string name="content_desc_not_selected">Ընտրված չէ</string>
+    <string name="collab_format_bold">Թավ</string>
+    <string name="collab_format_italic">Շեղ</string>
+    <string name="collab_format_strike">Վրագծում</string>
+    <string name="collab_format_size">Գրքերի չափը</string>
 </resources>

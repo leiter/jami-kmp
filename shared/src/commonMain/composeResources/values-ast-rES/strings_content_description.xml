@@ -98,4 +98,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Poner n’espera</string>
     <string name="content_desc_selected">Esbilláu</string>
     <string name="content_desc_not_selected">Non esbilláu</string>
+    <string name="collab_format_bold">Negrina</string>
+    <string name="collab_format_italic">Cursiva</string>
+    <string name="collab_format_strike">Tacháu</string>
+    <string name="collab_format_size">Tamañu de fonte</string>
 </resources>

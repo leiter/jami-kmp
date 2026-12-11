@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">ഹോൾഡ് ചെയ്യുക</string>
     <string name="content_desc_selected">തിരഞ്ഞെടുത്തു</string>
     <string name="content_desc_not_selected">തിരഞ്ഞെടുത്തിട്ടില്ല</string>
+    <string name="collab_format_bold">സ്പഷ്ട</string>
+    <string name="collab_format_italic">ചരിച്ചെഴുതിയ</string>
+    <string name="collab_format_strike">രൂപഛേദിയായ</string>
+    <string name="collab_format_size">ഫോണ്ട് വലുപ്പം</string>
 </resources>

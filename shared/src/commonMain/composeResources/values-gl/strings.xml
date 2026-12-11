@@ -545,4 +545,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Documentos</string>
     <string name="collab_create">Crear</string>
     <string name="collab_remove">Retirada</string>
+    <string name="collab_link_title">Ligar</string>
+    <string name="collab_link_hint">Enderezo</string>
+    <string name="collab_link_add">Engadir</string>
+    <string name="collab_link_remove">Retirada</string>
 </resources>

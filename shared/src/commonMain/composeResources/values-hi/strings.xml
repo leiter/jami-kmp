@@ -520,4 +520,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">दस्तावेज</string>
     <string name="collab_create">सृजन</string>
     <string name="collab_remove">हटाएँ</string>
+    <string name="collab_link_title">लिंक</string>
+    <string name="collab_link_hint">पता</string>
+    <string name="collab_link_add">जोड़ें</string>
+    <string name="collab_link_remove">हटाएँ</string>
 </resources>

@@ -551,4 +551,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Documenten</string>
     <string name="collab_create">Aanmaken</string>
     <string name="collab_remove">Verwijderen</string>
+    <string name="collab_link_title">Koppelen</string>
+    <string name="collab_link_hint">Adres</string>
+    <string name="collab_link_add">Voeg toe</string>
+    <string name="collab_link_remove">Verwijderen</string>
 </resources>

@@ -479,4 +479,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Documentu</string>
     <string name="collab_create">Crear</string>
     <string name="collab_remove">Desaniciar</string>
+    <string name="collab_link_title">Enllaz</string>
+    <string name="collab_link_hint">Direición</string>
+    <string name="collab_link_add">Aumenta</string>
+    <string name="collab_link_remove">Desaniciar</string>
 </resources>

@@ -460,4 +460,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">कागजातहरू</string>
     <string name="collab_create">सिर्जना गर्नुहोस्</string>
     <string name="collab_remove">हटाउनु</string>
+    <string name="collab_link_title">लिंक</string>
+    <string name="collab_link_hint">ठेगाना</string>
+    <string name="collab_link_add">थप्नुहोस्</string>
+    <string name="collab_link_remove">हटाउनु</string>
 </resources>

@@ -91,4 +91,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Giữ máy</string>
     <string name="content_desc_selected">Đã chọn</string>
     <string name="content_desc_not_selected">Chưa chọn</string>
+    <string name="collab_format_bold">Đậm</string>
+    <string name="collab_format_italic">Nghiêng</string>
+    <string name="collab_format_strike">Gạch ngang</string>
+    <string name="collab_format_size">Kích thước phông chữ</string>
 </resources>

@@ -107,4 +107,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Metti in attesa</string>
     <string name="content_desc_selected">Selezionato</string>
     <string name="content_desc_not_selected">Non selezionato</string>
+    <string name="collab_format_bold">Grassetto</string>
+    <string name="collab_format_italic">Corsivo</string>
+    <string name="collab_format_strike">Barrato</string>
+    <string name="collab_format_size">Dimensione dei caratteri</string>
+    <string name="collab_undo">Annulla</string>
+    <string name="collab_redo">Rifare</string>
 </resources>

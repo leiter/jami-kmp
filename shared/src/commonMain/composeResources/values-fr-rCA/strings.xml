@@ -548,4 +548,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_remove">Supprimer</string>
     <string name="collab_remove_title">Supprimer le document</string>
     <string name="collab_remove_locally_title">Supprimer de cet appareil</string>
+    <string name="collab_link_title">Lier</string>
+    <string name="collab_link_hint">Adresse</string>
+    <string name="collab_link_add">Ajouter</string>
+    <string name="collab_link_remove">Supprimer</string>
 </resources>

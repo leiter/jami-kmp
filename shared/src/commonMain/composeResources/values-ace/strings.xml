@@ -185,4 +185,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">ڤرودوک</string>
     <string name="collab_create">ڤڠڬونا</string>
     <string name="collab_remove">Sampôh</string>
+    <string name="collab_link_title">لينك</string>
+    <string name="collab_link_hint">ادريس</string>
+    <string name="collab_link_add">مڠمبيل</string>
+    <string name="collab_link_remove">Sampôh</string>
 </resources>

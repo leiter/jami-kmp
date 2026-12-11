@@ -557,4 +557,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumentar</string>
     <string name="collab_create">Skapa</string>
     <string name="collab_remove">Ta bort</string>
+    <string name="collab_link_title">Link</string>
+    <string name="collab_link_hint">Adress</string>
+    <string name="collab_link_add">Legg til</string>
+    <string name="collab_link_remove">Ta bort</string>
 </resources>

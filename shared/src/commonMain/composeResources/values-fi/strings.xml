@@ -670,4 +670,46 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_remove_locally_error">Asiakirjaa ei voitu poistaa tältä laitteelta.</string>
     <string name="collab_not_on_this_device">ei tällä laitteella</string>
     <string name="collab_document_removed">Asiakirja poistettu</string>
+    <string name="collab_rename">Nimeä</string>
+    <string name="collab_open_error">Asiakirjaa ei voitu avata.</string>
+    <string name="collab_editing_alone">Vain sinä voit muokata</string>
+    <plurals name="collab_editing_others">
+        <item quantity="one">%1$d muuta muokkasi</item>
+        <item quantity="other">%1$d muu muokkasi</item>
+    </plurals>
+    <string name="collab_history">Versiohistoria</string>
+    <string name="collab_no_history">Asiakirjasta ei ole vielä tallennettua versiota.</string>
+    <string name="collab_version_leave">Takaisin nykyiseen versioon</string>
+    <string name="collab_version_shown">%1$s-versio</string>
+    <string name="collab_version_restore">Palauta</string>
+    <string name="collab_version_restored">Asiakirja palautettiin tähän versioon.</string>
+    <string name="collab_version_unchanged">Tämä versio on se asiakirja, joka sinulla jo on.</string>
+    <string name="collab_version_restore_error">Tätä versiota ei voitu palauttaa.</string>
+    <string name="collab_version_by">%1$s — %2$s</string>
+    <string name="collab_version_deltas">%1$s — %2$s, %3$d (muutosta)</string>
+    <string name="collab_link_title">Linkki</string>
+    <string name="collab_link_hint">Osoite</string>
+    <string name="collab_link_add">Lisää</string>
+    <string name="collab_link_remove">Poista</string>
+    <string name="collab_format_normal_text">Normaali teksti</string>
+    <string name="collab_format_default_font">Oletusfontti</string>
+    <string name="collab_format_unavailable_font">Ei fonttia</string>
+    <string name="collab_format_default_size">Oletuskoko</string>
+    <string name="collab_export">Vie kopio</string>
+    <string name="collab_export_pdf">Vie pdf…</string>
+    <string name="collab_export_html">Vie html…</string>
+    <string name="collab_export_markdown">Vie markdown…</string>
+    <string name="collab_export_text">Vie teksti…</string>
+    <plurals name="collab_export_missing_images">
+        <item quantity="one">%1$d kuva ei ole vielä latautunut asiakirjaan, se viedään tyhjään laatikkoon.</item>
+        <item quantity="other">%1$d kuvaa ei ole vielä latautunut asiakirjaan, ne viedään tyhjiin laatikoihin.</item>
+    </plurals>
+    <string name="collab_export_anyway">Vie silti</string>
+    <string name="collab_export_error">Asiakirjaa ei voitu viedä.</string>
+    <string name="collab_image_error">Kuvaa ei voitu lisätä.</string>
+    <string name="collab_image_too_large">Kuva on liian suuri lisättäväksi asiakirjaan.</string>
+    <string name="collab_send_error">Muutoksia ei voitu lähettää.</string>
+    <string name="collab_document_removed_message">"%1$s" poistettiin tekijän toimesta.</string>
+    <string name="collab_document_removed_locally">Asiakirja poistettiin tästä laitteesta</string>
+    <string name="collab_document_removed_locally_message">Tiedosto "%1$s" ei ole enää tällä laitteella. Sen avaaminen lataa sen takaisin.</string>
 </resources>

@@ -243,4 +243,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Документлар</string>
     <string name="collab_create">Ясау</string>
     <string name="collab_remove">Ачтыр</string>
+    <string name="collab_link_title">Сылтама</string>
+    <string name="collab_link_hint">Адрес</string>
+    <string name="collab_link_add">Өстәргә</string>
+    <string name="collab_link_remove">Ачтыр</string>
 </resources>

@@ -39,4 +39,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_lower_hand">താഴത്തെ കൈ</string>
     <string name="content_desc_selected">Dipilih</string>
     <string name="content_desc_not_selected">Tidak dipilih</string>
+    <string name="collab_format_bold">Tebal</string>
+    <string name="collab_format_italic">Huruf Condong</string>
+    <string name="collab_format_strike">Garis lorek</string>
+    <string name="collab_format_size">ഫോണ്ട് വലുപ്പം</string>
 </resources>

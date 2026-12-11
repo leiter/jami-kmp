@@ -17,6 +17,7 @@
 package net.jami.ui.screens
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -258,10 +259,11 @@ fun CollabEditorScreen(
     }
     LaunchedEffect(pickedImage) {
         val path = pickedImage ?: return@LaunchedEffect
-        pickedImage = null
         val image = withContext(Dispatchers.Default) { readImage(path) }
         if (image == null) viewModel.imageUnreadable()
         else viewModel.attachImage(image.bytes, image.width, image.height)
+        // Cleared last: clearing the key first would restart this effect and cancel the read.
+        pickedImage = null
     }
     LaunchedEffect(viewModel) {
         viewModel.externalLinks.collect { url -> runCatching { uriHandler.openUri(url) } }
@@ -611,13 +613,13 @@ private fun formatPoints(size: Double): String =
 /** In place of the format bar while a past version is read: what it is, and the two ways out. */
 @Composable
 private fun VersionBar(label: String, onLeave: () -> Unit, onRestore: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = JamiTheme.spacing.m),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, modifier = Modifier.weight(1f), style = JamiTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        TextButton(onClick = onLeave) { Text(stringResource(Res.string.collab_version_leave)) }
-        TextButton(onClick = onRestore) { Text(stringResource(Res.string.collab_version_restore)) }
+    // The label above the buttons: side by side, the long "back" label left the date no room.
+    Column(Modifier.fillMaxWidth().padding(horizontal = JamiTheme.spacing.m, vertical = JamiTheme.spacing.xs)) {
+        Text(label, style = JamiTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onLeave) { Text(stringResource(Res.string.collab_version_leave)) }
+            TextButton(onClick = onRestore) { Text(stringResource(Res.string.collab_version_restore)) }
+        }
     }
 }
 

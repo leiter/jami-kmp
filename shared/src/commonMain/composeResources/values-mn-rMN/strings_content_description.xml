@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Хүлээлгэх</string>
     <string name="content_desc_selected">Сонгосон</string>
     <string name="content_desc_not_selected">Сонгоогүй</string>
+    <string name="collab_format_bold">Тод</string>
+    <string name="collab_format_italic">Налуу</string>
+    <string name="collab_format_strike">Дээрээс нь дарсан</string>
+    <string name="collab_format_size">Шүрэн бичгийн хэмжээ</string>
 </resources>

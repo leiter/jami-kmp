@@ -473,4 +473,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">নথিপত্র</string>
     <string name="collab_create">তৈরি করুন</string>
     <string name="collab_remove">অপসারণ</string>
+    <string name="collab_link_title">লিঙ্ক</string>
+    <string name="collab_link_hint">ঠিকানা</string>
+    <string name="collab_link_add">যোগ করুন</string>
+    <string name="collab_link_remove">অপসারণ</string>
 </resources>

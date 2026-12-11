@@ -482,4 +482,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">ஆவணங்கள்</string>
     <string name="collab_create">உருவாக்கு</string>
     <string name="collab_remove">நீக்கவும்</string>
+    <string name="collab_link_title">இணைப்பு</string>
+    <string name="collab_link_hint">முகவரி</string>
+    <string name="collab_link_add">சேர்க்கவும்</string>
+    <string name="collab_link_remove">நீக்கவும்</string>
 </resources>

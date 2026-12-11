@@ -30,4 +30,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_presence_offline">Neprijavljeni</string>
     <string name="content_desc_state_muted">Umireni</string>
     <string name="content_desc_lower_hand">Dolnja ruka</string>
+    <string name="collab_format_bold">Podebljano</string>
+    <string name="collab_format_italic">Kurziv</string>
+    <string name="collab_format_strike">Precrtaj</string>
+    <string name="collab_format_size">Veličina fontova</string>
+    <string name="collab_undo">Natrag</string>
+    <string name="collab_redo">Naprijed</string>
 </resources>

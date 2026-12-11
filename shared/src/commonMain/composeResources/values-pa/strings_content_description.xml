@@ -93,4 +93,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">ਹੋਲਡ ਕਰੋ</string>
     <string name="content_desc_selected">ਚੁਣਿਆ ਗਿਆ</string>
     <string name="content_desc_not_selected">ਨਹੀਂ ਚੁਣਿਆ ਗਿਆ</string>
+    <string name="collab_format_italic">ਟੇਡੇ ਅੱਖਰ</string>
+    <string name="collab_format_strike">ਸਟ੍ਰਾਇਕਥਰੂ ਕਰੋ</string>
 </resources>

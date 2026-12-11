@@ -473,4 +473,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumen</string>
     <string name="collab_create">Buat</string>
     <string name="collab_remove">Hapus</string>
+    <string name="collab_link_title">Tautan</string>
+    <string name="collab_link_hint">Alamat</string>
+    <string name="collab_link_add">Tambah</string>
+    <string name="collab_link_remove">Hapus</string>
 </resources>

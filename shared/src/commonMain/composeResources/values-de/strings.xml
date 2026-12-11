@@ -698,4 +698,46 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_remove_locally_error">Dieses Dokument konnte nicht von diesem Gerät entfernt werden.</string>
     <string name="collab_not_on_this_device">Nicht auf diesem Gerät</string>
     <string name="collab_document_removed">Dokument entfernt</string>
+    <string name="collab_rename">Umbenennen</string>
+    <string name="collab_open_error">Dieses Dokument konnte nicht geöffnet werden.</string>
+    <string name="collab_editing_alone">Nur Sie sind bei der Bearbeitung</string>
+    <plurals name="collab_editing_others">
+        <item quantity="one">%1$d andere Person ist bei der Bearbeitung</item>
+        <item quantity="other">%1$d andere Personen sind bei der Bearbeitung</item>
+    </plurals>
+    <string name="collab_history">Versionsverlauf</string>
+    <string name="collab_no_history">Dieses Dokument hat noch keine gespeicherte Version.</string>
+    <string name="collab_version_leave">Zurück zur aktuellen Version</string>
+    <string name="collab_version_shown">Version von %1$s</string>
+    <string name="collab_version_restore">Wiederherstellen</string>
+    <string name="collab_version_restored">Das Dokument wurde auf diese Version zurückgesetzt.</string>
+    <string name="collab_version_unchanged">Diese Version ist das Dokument, das Sie bereits haben.</string>
+    <string name="collab_version_restore_error">Diese Version konnte nicht wiederhergestellt werden.</string>
+    <string name="collab_version_by">%1$s — %2$s</string>
+    <string name="collab_version_deltas">%1$s — %2$s, %3$d Änderung(en)</string>
+    <string name="collab_link_title">Link</string>
+    <string name="collab_link_hint">Adresse</string>
+    <string name="collab_link_add">Hinzufügen</string>
+    <string name="collab_link_remove">Entfernen</string>
+    <string name="collab_format_normal_text">Normaler Text</string>
+    <string name="collab_format_default_font">Standardschrift</string>
+    <string name="collab_format_unavailable_font">Nicht verfügbare Schrift</string>
+    <string name="collab_format_default_size">Standardgröße</string>
+    <string name="collab_export">Lokale Kopie exportieren</string>
+    <string name="collab_export_pdf">Als PDF exportieren</string>
+    <string name="collab_export_html">Als HTML exportieren</string>
+    <string name="collab_export_markdown">Als Markdown exportieren</string>
+    <string name="collab_export_text">Als Nur-Text exportieren</string>
+    <plurals name="collab_export_missing_images">
+        <item quantity="one">%1$d Bild in diesem Dokument ist noch nicht eingetroffen und wird in der exportierten Datei ausgelassen.</item>
+        <item quantity="other">%1$d Bilder in diesem Dokument sind noch nicht eingetroffen und werden in der exportierten Datei ausgelassen.</item>
+    </plurals>
+    <string name="collab_export_anyway">Trotzdem exportieren</string>
+    <string name="collab_export_error">Dieses Dokument konnte nicht exportiert werden.</string>
+    <string name="collab_image_error">Dieses Bild konnte nicht hinzugefügt werden.</string>
+    <string name="collab_image_too_large">Dieses Bild ist zu groß, um einem Dokument hinzugefügt zu werden.</string>
+    <string name="collab_send_error">Ihre Änderungen konnten nicht gesendet werden.</string>
+    <string name="collab_document_removed_message">"%1$s" wurde von seinem Autor entfernt.</string>
+    <string name="collab_document_removed_locally">Dokument von diesem Gerät entfernt</string>
+    <string name="collab_document_removed_locally_message">"%1$s" ist nicht mehr auf diesem Gerät. Beim erneuten Öffnen wird es wieder heruntergeladen.</string>
 </resources>

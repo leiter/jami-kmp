@@ -100,4 +100,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Poñer en espera</string>
     <string name="content_desc_selected">Seleccionado</string>
     <string name="content_desc_not_selected">Non seleccionado</string>
+    <string name="collab_format_bold">Negra</string>
+    <string name="collab_format_italic">Cursiva</string>
+    <string name="collab_format_strike">Riscado</string>
+    <string name="collab_format_size">Tamaño de fonte</string>
 </resources>

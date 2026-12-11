@@ -553,4 +553,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Belgeler</string>
     <string name="collab_create">Oluştur</string>
     <string name="collab_remove">Kaldır</string>
+    <string name="collab_link_title">Bağlantı</string>
+    <string name="collab_link_hint">Yer</string>
+    <string name="collab_link_add">Ekle</string>
+    <string name="collab_link_remove">Kaldır</string>
 </resources>

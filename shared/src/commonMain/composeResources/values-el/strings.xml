@@ -488,4 +488,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Έγγραφα</string>
     <string name="collab_create">Δημιουργία</string>
     <string name="collab_remove">Απομακρύνετε</string>
+    <string name="collab_link_title">Σύνδεσμος</string>
+    <string name="collab_link_hint">Διεύθυνση</string>
+    <string name="collab_link_add">Προσθήκη</string>
+    <string name="collab_link_remove">Απομακρύνετε</string>
 </resources>

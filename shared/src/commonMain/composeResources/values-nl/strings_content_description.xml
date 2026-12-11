@@ -101,4 +101,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">In de wacht zetten</string>
     <string name="content_desc_selected">Geselecteerd</string>
     <string name="content_desc_not_selected">Niet geselecteerd</string>
+    <string name="collab_format_bold">Vet</string>
+    <string name="collab_format_italic">Cursief</string>
+    <string name="collab_format_strike">Doorhalen</string>
+    <string name="collab_format_size">Schriftgrootte</string>
+    <string name="collab_undo">Ongedaan maken</string>
 </resources>

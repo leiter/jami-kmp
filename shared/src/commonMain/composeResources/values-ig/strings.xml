@@ -259,4 +259,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Ihe odide</string>
     <string name="collab_create">Mepụta</string>
     <string name="collab_remove">Wepụ</string>
+    <string name="collab_link_title">Njikọ</string>
+    <string name="collab_link_hint">Adreesị</string>
+    <string name="collab_link_add">Tinye</string>
+    <string name="collab_link_remove">Wepụ</string>
 </resources>

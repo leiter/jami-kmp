@@ -96,4 +96,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Jarri zain</string>
     <string name="content_desc_selected">Hautatuta</string>
     <string name="content_desc_not_selected">Hautatu gabe</string>
+    <string name="collab_format_bold">Lodia</string>
+    <string name="collab_format_italic">Etzana</string>
+    <string name="collab_format_strike">Marratua</string>
+    <string name="collab_format_size">Testuinguruaren tamaina</string>
+    <string name="collab_undo">Desegin</string>
+    <string name="collab_redo">Berregin</string>
 </resources>

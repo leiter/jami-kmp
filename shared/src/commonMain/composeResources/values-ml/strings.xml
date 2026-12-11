@@ -588,4 +588,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">രേഖകൾ</string>
     <string name="collab_create">സൃഷ്ടിക്കുക</string>
     <string name="collab_remove">നീക്കം ചെയ്യുക</string>
+    <string name="collab_link_title">ലിങ്ക്</string>
+    <string name="collab_link_hint">വിലാസം</string>
+    <string name="collab_link_add">ചേർക്കുക</string>
+    <string name="collab_link_remove">നീക്കം ചെയ്യുക</string>
 </resources>

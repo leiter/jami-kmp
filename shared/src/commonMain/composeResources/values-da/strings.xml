@@ -534,4 +534,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenter</string>
     <string name="collab_create">Opret</string>
     <string name="collab_remove">Fjern</string>
+    <string name="collab_link_title">Tilknyt</string>
+    <string name="collab_link_hint">Adresse</string>
+    <string name="collab_link_add">Tilføj</string>
+    <string name="collab_link_remove">Fjern</string>
 </resources>

@@ -31,4 +31,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_raise_hand">Падыміце руку</string>
     <string name="content_desc_state_muted">Зацішыўся</string>
     <string name="content_desc_lower_hand">Ніжняя рука</string>
+    <string name="collab_format_bold">Тоўсты</string>
+    <string name="collab_format_italic">Курсіў</string>
+    <string name="collab_format_strike">Перакрэсліванне</string>
+    <string name="collab_format_size">Памер шрыфта</string>
 </resources>

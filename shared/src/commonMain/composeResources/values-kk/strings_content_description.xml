@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Күттіру</string>
     <string name="content_desc_selected">Таңдалған</string>
     <string name="content_desc_not_selected">Таңдалмаған</string>
+    <string name="collab_format_bold">Қалың</string>
+    <string name="collab_format_italic">Көлбеу</string>
+    <string name="collab_format_strike">Сызылған</string>
+    <string name="collab_format_size">Шрифт өлшемі</string>
 </resources>

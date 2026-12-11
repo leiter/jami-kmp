@@ -1,6 +1,6 @@
 # Plan — collaborative documents in jami-kmp (Android + iOS)
 
-**Status:** not started. Written 2026-12-10, after a read of the doc set and the code established
+**Status:** implemented on branch `collab-documents` (2026-12-11), phases 0–6; iOS run on two simulators, Android compiled but never run — see `doc/verification-queue.md` → G. Written 2026-12-10, after a read of the doc set and the code established
 that this is the largest feature gap that is *callable on the library already in the tree*. iOS,
 including the Apple wrapper rebuild, is in scope by decision taken with this plan.
 

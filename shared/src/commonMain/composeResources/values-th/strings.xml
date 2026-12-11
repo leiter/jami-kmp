@@ -472,4 +472,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">เอกสาร</string>
     <string name="collab_create">สร้าง</string>
     <string name="collab_remove">ยกออก</string>
+    <string name="collab_link_title">ลิงค์</string>
+    <string name="collab_link_hint">ที่อยู่</string>
+    <string name="collab_link_add">เพิ่ม</string>
+    <string name="collab_link_remove">ยกออก</string>
 </resources>

@@ -461,4 +461,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Documents</string>
     <string name="collab_create">Crear</string>
     <string name="collab_remove">Suprimir</string>
+    <string name="collab_link_title">Link</string>
+    <string name="collab_link_hint">Adreça</string>
+    <string name="collab_link_add">Ajustar</string>
+    <string name="collab_link_remove">Suprimir</string>
 </resources>

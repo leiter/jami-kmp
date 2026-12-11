@@ -472,4 +472,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Փաստաթղթեր</string>
     <string name="collab_create">Ստեղծել</string>
     <string name="collab_remove">Հեռացնել</string>
+    <string name="collab_link_title">Կապ</string>
+    <string name="collab_link_hint">Գիրք</string>
+    <string name="collab_link_add">Բարձրացնել</string>
+    <string name="collab_link_remove">Հեռացնել</string>
 </resources>

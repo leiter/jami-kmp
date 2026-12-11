@@ -45,4 +45,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_send_call_message">Enviar mensagem</string>
     <string name="content_desc_state_muted">Sem som</string>
     <string name="content_desc_lower_hand">Baixar mão</string>
+    <string name="collab_format_bold">Negrito</string>
+    <string name="collab_format_italic">Itálico</string>
+    <string name="collab_format_strike">Riscado</string>
+    <string name="collab_format_size">Tamanho da fonte</string>
+    <string name="collab_undo">Desfazer</string>
+    <string name="collab_redo">Refazer</string>
 </resources>

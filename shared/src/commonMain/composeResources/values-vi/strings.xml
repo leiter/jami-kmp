@@ -446,4 +446,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Tài liệu</string>
     <string name="collab_create">Tạo</string>
     <string name="collab_remove">Tắt</string>
+    <string name="collab_link_title">Liên kết</string>
+    <string name="collab_link_hint">Địa chỉ</string>
+    <string name="collab_link_add">Thêm</string>
+    <string name="collab_link_remove">Tắt</string>
 </resources>

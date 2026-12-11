@@ -460,4 +460,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">દસ્તાવેજો</string>
     <string name="collab_create">બનાવો</string>
     <string name="collab_remove">દૂર કરો</string>
+    <string name="collab_link_title">લિંક</string>
+    <string name="collab_link_hint">સરનામું</string>
+    <string name="collab_link_add">ઉમેરો</string>
+    <string name="collab_link_remove">દૂર કરો</string>
 </resources>

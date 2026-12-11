@@ -471,4 +471,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Құжаттар</string>
     <string name="collab_create">Жарату</string>
     <string name="collab_remove">Алып тастау</string>
+    <string name="collab_link_title">Тізім</string>
+    <string name="collab_link_hint">Адрес</string>
+    <string name="collab_link_add">Қосылу</string>
+    <string name="collab_link_remove">Алып тастау</string>
 </resources>

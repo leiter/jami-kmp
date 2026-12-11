@@ -101,4 +101,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Parkera</string>
     <string name="content_desc_selected">Vald</string>
     <string name="content_desc_not_selected">Inte vald</string>
+    <string name="collab_format_bold">Fet</string>
+    <string name="collab_format_italic">Kursiv</string>
+    <string name="collab_format_strike">Genomstruken</string>
+    <string name="collab_format_size">Skriftstorlek</string>
+    <string name="collab_undo">Ångra</string>
+    <string name="collab_redo">Upprepa</string>
 </resources>

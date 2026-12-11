@@ -101,4 +101,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Beklemeye al</string>
     <string name="content_desc_selected">Seçili</string>
     <string name="content_desc_not_selected">Seçili değil</string>
+    <string name="collab_format_bold">Kalın</string>
+    <string name="collab_format_italic">İtalik</string>
+    <string name="collab_format_strike">Üstü çizili</string>
+    <string name="collab_format_size">Yazı tipi boyutu</string>
+    <string name="collab_undo">Geri Al</string>
+    <string name="collab_redo">Geri Al</string>
 </resources>

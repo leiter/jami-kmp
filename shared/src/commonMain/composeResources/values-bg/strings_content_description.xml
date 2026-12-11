@@ -97,4 +97,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Задържане</string>
     <string name="content_desc_selected">Избрано</string>
     <string name="content_desc_not_selected">Не е избрано</string>
+    <string name="collab_format_bold">Получер</string>
+    <string name="collab_format_italic">Курсив</string>
+    <string name="collab_format_strike">Зачеркване</string>
+    <string name="collab_format_size">Размер на шрифта</string>
+    <string name="collab_undo">Отмяна</string>
+    <string name="collab_redo">Повторение</string>
 </resources>

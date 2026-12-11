@@ -560,4 +560,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Documents</string>
     <string name="collab_create">Crear</string>
     <string name="collab_remove">Eliminar</string>
+    <string name="collab_link_title">Enllaç</string>
+    <string name="collab_link_hint">Adreça</string>
+    <string name="collab_link_add">Afegir</string>
+    <string name="collab_link_remove">Eliminar</string>
 </resources>

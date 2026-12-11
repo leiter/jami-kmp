@@ -462,4 +462,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Документ</string>
     <string name="collab_create">Бүтээгдэхүүнийг бүтээх</string>
     <string name="collab_remove">Уулгах</string>
+    <string name="collab_link_title">Зэвсэглэл</string>
+    <string name="collab_link_hint">Хатуу хаяг</string>
+    <string name="collab_link_add">Нэвтрүүлэг</string>
+    <string name="collab_link_remove">Уулгах</string>
 </resources>

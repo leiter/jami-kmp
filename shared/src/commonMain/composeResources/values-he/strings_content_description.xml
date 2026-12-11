@@ -96,4 +96,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">העברה להמתנה</string>
     <string name="content_desc_selected">נבחר</string>
     <string name="content_desc_not_selected">לא נבחר</string>
+    <string name="collab_format_bold">מודגש</string>
+    <string name="collab_format_italic">הטיה</string>
+    <string name="collab_format_strike">קו חוצה</string>
+    <string name="collab_format_size">גודל המכתב</string>
 </resources>

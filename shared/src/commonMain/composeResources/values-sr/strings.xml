@@ -584,4 +584,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenta</string>
     <string name="collab_create">Napravi</string>
     <string name="collab_remove">Ukloni</string>
+    <string name="collab_link_title">Veza</string>
+    <string name="collab_link_hint">Адреса</string>
+    <string name="collab_link_add">Dodaj</string>
+    <string name="collab_link_remove">Ukloni</string>
 </resources>

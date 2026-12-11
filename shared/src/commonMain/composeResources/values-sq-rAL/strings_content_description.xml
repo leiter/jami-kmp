@@ -105,4 +105,25 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_hold">Vëre në pritje</string>
     <string name="content_desc_selected">I përzgjedhur</string>
     <string name="content_desc_not_selected">I papërzgjedhur</string>
+    <string name="collab_format_bold">Të trasha</string>
+    <string name="collab_format_italic">Të pjerrëta</string>
+    <string name="collab_format_underline">Nënvijëzoje</string>
+    <string name="collab_format_strike">Hequrvije</string>
+    <string name="collab_format_h1">Krye 1</string>
+    <string name="collab_format_h2">Krye 2</string>
+    <string name="collab_format_h3">Krye 3</string>
+    <string name="collab_format_bullet_list">Listë me toptha</string>
+    <string name="collab_format_ordered_list">Listë e numërtuar</string>
+    <string name="collab_format_align_left">Vendose majtas</string>
+    <string name="collab_format_align_center">Në qendër</string>
+    <string name="collab_format_align_right">Vendose djathtas</string>
+    <string name="collab_format_align_justify">Përligje</string>
+    <string name="collab_format_image">Futni figurë</string>
+    <string name="collab_format_clear">Spastroja formatimin</string>
+    <string name="collab_format_paragraph_style">Stil paragrafësh</string>
+    <string name="collab_format_font">Shkronja</string>
+    <string name="collab_format_size">Madhësi shkronjash</string>
+    <string name="collab_format_alignment">Drejtim paragrafi</string>
+    <string name="collab_undo">Zhbëje</string>
+    <string name="collab_redo">Ribëje</string>
 </resources>

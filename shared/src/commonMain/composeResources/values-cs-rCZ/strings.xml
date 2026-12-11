@@ -583,4 +583,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenty</string>
     <string name="collab_create">Vytvořit</string>
     <string name="collab_remove">Odstranit</string>
+    <string name="collab_link_title">Odkaz</string>
+    <string name="collab_link_hint">Adresa</string>
+    <string name="collab_link_add">Přidat</string>
+    <string name="collab_link_remove">Odstranit</string>
 </resources>

@@ -653,4 +653,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Dokumenti</string>
     <string name="collab_create">Ustvari</string>
     <string name="collab_remove">Odstrani</string>
+    <string name="collab_link_title">Poveži</string>
+    <string name="collab_link_hint">Naslov</string>
+    <string name="collab_link_add">Dodaj</string>
+    <string name="collab_link_remove">Odstrani</string>
 </resources>
