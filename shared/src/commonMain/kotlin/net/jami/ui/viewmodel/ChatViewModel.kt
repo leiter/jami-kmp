@@ -1708,6 +1708,16 @@ class ChatViewModel(
         // Drop duplicate: the message was already shown optimistically or via a prior callback.
         if (current.any { it.id == msg.id }) return
 
+        // A file is built from the model, not from the raw message: ConversationFacade has
+        // already added it as a DataTransfer with status, size and path (an outgoing file is
+        // FINISHED at once, the daemon reports it complete on the sender). Building it here
+        // made an empty text row that only turned into the picture on the next transfer event —
+        // the peer's download finishing — so the sender saw no preview until then.
+        if (msg.type == "application/data-transfer+json") {
+            loadMessagesFromHistory()
+            return
+        }
+
         val timestampMs = msg.timestamp * 1000L
         val displayName = resolveAuthorDisplayName(msg.author)
 

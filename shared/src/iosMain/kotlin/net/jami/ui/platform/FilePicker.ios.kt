@@ -168,9 +168,14 @@ private fun copyToTemp(url: NSURL): String? {
     try {
         val sourcePath = url.path ?: return null
         val fileName = url.lastPathComponent ?: "picked_file"
+        // A unique folder, not a unique file name: ConversationFacade.sendFile sends the file
+        // name as the display name, so a stamp in the name reached every recipient
+        // ("jami_picked_<random>_photo.png").
         val stamp = Random.nextLong(0, Long.MAX_VALUE)
-        val destination = "${NSTemporaryDirectory().removeSuffix("/")}/jami_picked_${stamp}_$fileName"
+        val folder = "${NSTemporaryDirectory().removeSuffix("/")}/jami_picked_$stamp"
+        val destination = "$folder/$fileName"
         val manager = NSFileManager.defaultManager
+        manager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
         manager.removeItemAtPath(destination, error = null)
         return if (manager.copyItemAtPath(sourcePath, toPath = destination, error = null)) destination else null
     } finally {
