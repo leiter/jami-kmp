@@ -1,5 +1,6 @@
 # Symlinks into jami-client-ios DEPS — machine-specific, not committed.
-# Only the compiled ObjC++ bridge wrappers are tracked.
+# Only the compiled ObjC++ bridge wrappers are tracked (iOS device, iOS simulator, macOS).
 *.a
 !libJamiBridge_ios.a
 !libJamiBridge_iossim.a
+!libJamiBridge_macos.a
