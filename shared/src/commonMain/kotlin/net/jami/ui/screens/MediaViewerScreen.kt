@@ -18,7 +18,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -42,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,6 +80,9 @@ import kotlin.math.abs
  * pointer-input block, where no density is in scope. Half of it is the commit threshold.
  */
 private const val DISMISS_DISTANCE_PX = 600f
+
+/** The fade behind the top buttons, below the status bar: the 48 dp buttons, their 8 dp margin, and room to fade out. */
+private val TOP_SCRIM_HEIGHT = 96.dp
 
 /**
  * Full-screen image viewer.
@@ -146,6 +158,27 @@ fun MediaViewerScreen(
                 onDismissCancel = { dismissOffset = 0f },
             )
         }
+
+        // A dark fade behind the top buttons. They are white and sat straight on the picture, so
+        // on a bright photo (or a zoomed one filling the top) Back, Share and Save all but
+        // vanished. Taps were never the problem — the buttons are drawn above the image.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.safeDrawing)
+                .background(Color.Black.copy(alpha = 0.45f)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                .height(TOP_SCRIM_HEIGHT)
+                .background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))
+                ),
+        )
 
         IconButton(
             onClick = onBack,

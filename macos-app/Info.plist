@@ -31,6 +31,6 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Jami uses the microphone for calls and voice messages.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Jami uses the camera for video calls and to scan QR codes.</string>
+	<string>Jami uses the camera for video calls and to take photos to send.</string>
 </dict>
 </plist>

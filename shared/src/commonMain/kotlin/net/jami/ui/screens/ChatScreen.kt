@@ -166,6 +166,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import net.jami.ui.platform.clipboardFilesForPaste
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
@@ -1180,6 +1188,7 @@ fun ChatScreen(
                     canSendFile = state.permissions.canSendFile(state.replyingTo?.messageId),
                     canCreateDocument = state.permissions.createDocument,
                     onNewDocument = { showNewDocumentDialog = true },
+                    onPasteFiles = { paths -> paths.forEach { viewModel.sendFile(it) } },
                     onStartAudioRecording = { viewModel.startAudioRecording() },
                     onRecordVideo = {
                         if (viewModel.hasCameraPermission()) showVideoCapture = true
@@ -2327,6 +2336,8 @@ private fun MessageInputBar(
     /** The createDocument grant (swarms only): shows "New document" in the menu. */
     canCreateDocument: Boolean = false,
     onNewDocument: () -> Unit = {},
+    /** Files pasted with ⌘V / Ctrl+V (see [clipboardFilesForPaste]); only when [canSendFile]. */
+    onPasteFiles: (List<String>) -> Unit = {},
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -2528,7 +2539,19 @@ private fun MessageInputBar(
                         // there is text, so the field was unnamed exactly while in use.
                         .semantics { contentDescription = writeAMessage }
                         .testTag(TestTags.MESSAGE_INPUT)
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        // A copied image or file is sent on paste, as in the desktop clients;
+                        // text falls through to the field. Platforms without a keyboard paste
+                        // of files get an empty list and nothing changes.
+                        .onPreviewKeyEvent { event ->
+                            if (!canSendFile || event.type != KeyEventType.KeyDown || event.key != Key.V ||
+                                !(event.isMetaPressed || event.isCtrlPressed)
+                            ) return@onPreviewKeyEvent false
+                            val files = clipboardFilesForPaste()
+                            if (files.isEmpty()) return@onPreviewKeyEvent false
+                            onPasteFiles(files)
+                            true
+                        },
                     textStyle = JamiTheme.typography.bodyLarge.copy(
                         color = JamiTheme.colors.onSurface,
                     ),

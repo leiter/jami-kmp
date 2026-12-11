@@ -17,6 +17,14 @@
 package net.jami.services
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.AVFoundation.AVAuthorizationStatusAuthorized
+import platform.AVFoundation.AVCaptureDevice
+import platform.AVFoundation.AVMediaTypeAudio
+import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.authorizationStatusForMediaType
+import platform.Contacts.CNAuthorizationStatusAuthorized
+import platform.Contacts.CNContactStore
+import platform.Contacts.CNEntityType
 import platform.Foundation.*
 
 /**
@@ -101,22 +109,17 @@ class MacOSDeviceRuntimeService : DeviceRuntimeService {
     override fun hasStoragePermission(): Boolean =
         true // macOS doesn't require explicit storage permissions for app sandbox
 
-    override fun hasCameraPermission(): Boolean {
-        // Permission checking should be done at the UI layer using native macOS APIs
-        // AVCaptureDevice.authorizationStatus(for: .video)
-        // Returning true here - UI layer should handle actual permission requests
-        return true
-    }
+    // The real status, as on iOS. These returned true, so the screens never ran their permission
+    // request: the first prompt came from the capture itself, and after a refusal the camera or
+    // microphone simply stayed dark, with no dialog pointing to System Settings.
+    override fun hasCameraPermission(): Boolean =
+        AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) == AVAuthorizationStatusAuthorized
 
-    override fun hasMicrophonePermission(): Boolean {
-        // Permission checking should be done at the UI layer using native macOS APIs
-        // AVCaptureDevice.authorizationStatus(for: .audio)
-        // Returning true here - UI layer should handle actual permission requests
-        return true
-    }
+    override fun hasMicrophonePermission(): Boolean =
+        AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeAudio) == AVAuthorizationStatusAuthorized
 
     override fun hasContactsPermission(): Boolean =
-        true // CNContactStore authorization checked at UI layer via PermissionRequesterEffect
+        CNContactStore.authorizationStatusForEntityType(CNEntityType.CNEntityTypeContacts) == CNAuthorizationStatusAuthorized
 
     override fun hasNotificationsPermission(): Boolean =
         true // UNUserNotificationCenter authorization checked at UI layer via PermissionRequesterEffect
