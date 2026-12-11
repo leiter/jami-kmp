@@ -23,6 +23,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="app_website_contribute" translatable="false"><u>https://jami.net/contribute</u></string>
     <string name="gnu_license_website" translatable="false">https://www.gnu.org/licenses/gpl.html</string>
     <string name="savoirfairelinux_website" translatable="false">https://savoirfairelinux.com</string>
+    <!-- macOS application menu (KMP-only) -->
+    <string name="menu_quit_app">Quit %1$s</string>
+    <string name="menu_hide_app">Hide %1$s</string>
 
     <string name="copyright" translatable="false">2004–2025 Savoir-faire Linux Inc.</string>
     <string name="submit_issue_title">Submit issue</string>

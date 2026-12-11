@@ -72,6 +72,10 @@ kotlin {
     }
 
     // macOS
+    //
+    // No linker options here. The klib must not carry any: they used to point at lib/ (the iOS
+    // *device* libraries) and a nonexistent -ljami, which every macOS executable would inherit.
+    // The one macOS executable, :macos-app, links lib-macos/ itself (doc/plan_macos.md, M3).
     listOf(
         macosX64(),
         macosArm64()
@@ -79,9 +83,6 @@ kotlin {
         macosTarget.binaries.framework {
             baseName = "JamiShared"
             isStatic = true
-            if (enableJamiBridgeCinterop) {
-                linkerOpts("-L$libjamiLibPath", "-lJamiBridge_macos", "-ljami", "-lc++")
-            }
         }
         if (enableJamiBridgeCinterop) {
             macosTarget.compilations.getByName("main") {
@@ -89,11 +90,7 @@ kotlin {
                     create("JamiBridge") {
                         defFile(project.file("src/nativeInterop/cinterop/JamiBridge.def"))
                         includeDirs(jamiBridgePath)
-                        extraOpts("-libraryPath", libjamiLibPath)
                     }
-                }
-                kotlinOptions {
-                    freeCompilerArgs = listOf("-linker-options", "-L$libjamiLibPath -lJamiBridge_macos -ljami -lc++")
                 }
             }
         }
