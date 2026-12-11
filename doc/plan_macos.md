@@ -144,12 +144,29 @@ open macos-app/build/Jami.app                  # or run Contents/MacOS/Jami to s
 - Not done here: app icon, localized Info.plist usage strings (`InfoPlist.strings`), the new
   `menu_hide_app`/`menu_quit_app` strings are English-only.
 
-## M4 — account and chat
+## M4 — account and chat — **done 2026-12-11** (user clicking on the Mac, peer = user's phone)
 
-- Create account, search the iOS-sim account (iPhone 17 / iPhone Air, never the iPhone 17 Pro),
-  send/accept invitation, text, file transfer, reactions, edits.
-- Name server, DHT/TURN connectivity, `MacOSDeviceRuntimeService` paths.
-- Reference behaviour: `jami-client-android`; daemon-facing details: `jami-client-ios`.
+Watched, with the Mac log read alongside:
+- create account (no username, no password) → `REGISTERED` on the DHT in about 1 s; name-server
+  lookups during onboarding answered, so TLS from the sandbox works (gnutls's macOS keychain
+  patch — no `CA_ROOT_FILE` needed, unlike iOS);
+- search the phone's username, contact request from the Mac → conversation created, the phone's
+  accept arrives as a member "join" event;
+- text both ways, delivered and read status (status 2 → 3) on both;
+- receive a photo (PNG, 4.3 MB) and a `.log` file (128 KB): both complete into
+  `…/Containers/net.jami.kmp.macos/…/conversation_data/<conv>/`; the photo renders inline;
+- reaction from the Mac (`onReactionAdded`), confirmed on the phone;
+- German UI strings, avatar, presence dot, date chips — screenshot from the user.
+
+Not yet: **sending** a file from the Mac (`FilePickerEffect` is an empty stub → M5), edits.
+
+Findings (not macOS-specific):
+- **iOS sends files named `jami_picked_<random>_<name>`.** `FilePicker.ios.kt` `copyToTemp` puts
+  the stamp into the file name, and `ConversationFacade.sendFile` sends the file name as the
+  display name, so every recipient sees it. Fix: copy into a unique temp *folder* under the
+  original name. Needs a check on iOS.
+- Image bubbles show the file header (paperclip, name, size) above the picture and crop tall
+  images — shared `ChatScreen` code, same on every platform; a design question, left alone.
 
 ## M5 — platform services
 
