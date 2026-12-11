@@ -105,26 +105,44 @@ Results:
   archives) — open decision 1.
 - Video sink (`#if TARGET_OS_IOS` at ~364) stays iOS-only until M7.
 
-## M3 — a launching app
+## M3 — a launching app — **done 2026-12-11** (`bbf67ca9`)
 
-- New Gradle module **`macos-app`** (Kotlin/Native, `macosArm64`), depending on `:shared`:
-  ```kotlin
-  macosArm64 { binaries.executable { entryPoint = "net.jami.macos.main"
-      linkerOpts("-L<lib-macos>", "-lJamiBridge_macos", "-ljami-core", <contrib libs>, "-lc++",
-                 "-framework", "AVFoundation", "-framework", "CoreAudio", … ) } }
-  ```
-  `main()` → Koin init (same as iOS `MainViewController`) → `Window("Jami") { JamiApp() }`.
-- Fix `shared/build.gradle.kts`: the macOS targets currently link against `lib/` (the **iOS
-  device** folder) and `-ljami`; point them at `lib-macos/` and the real library names. The
-  library list should come from the folder (like `make_sim_links.py` discovers it), not be typed.
-- Bundle: a Gradle task assembles `Jami.app` (Info.plist with `NSMicrophoneUsageDescription`,
-  `NSCameraUsageDescription`, bundle id `net.jami.kmp.macos`), ad-hoc signed for local runs.
-  Compose's `nativeApplication { }` DSL is the alternative; try it first, fall back to the manual
-  task if it fights the custom linker options.
-- Data dir: the daemon must get `~/Library/Application Support/net.jami.kmp.macos/` (check what
-  `appleMain` DaemonBridge passes; iOS uses the app container). Must not collide with an installed
-  official Jami (`~/Library/Application Support/jami/`).
-- Done when: window shows onboarding, daemon log shows startup, app quits cleanly (daemon `fini`).
+```
+python3 scripts/make_macos_links.py            # once per daemon build
+./gradlew :macos-app:bundleDebugApp            # → macos-app/build/Jami.app, ~2 min incremental
+open macos-app/build/Jami.app                  # or run Contents/MacOS/Jami to see the log
+```
+
+- **`macos-app`**: Kotlin/Native executable (`macosArm64`, entry `net.jami.macos.main`), linking
+  every archive in `lib-macos/` (discovered from the folder) plus `-lc++ -liconv -lresolv -lbz2
+  -lsqlite3` and the frameworks from the M2 link test. `-lsqlite3` was the one addition: SQLDelight's
+  native driver (Xcode adds it for iOS).
+- **Thin shell**: `main()` calls `runJamiMacApp()` in `shared/src/macosMain/.../MacOSApp.kt` —
+  Koin, `startJami()` (`MacOSApplicationHelper.kt`: the iOS `JamiLifecycle` minus CallKit, push
+  and background suspension), `NSApplication` with a Hide/Quit menu, one Compose `Window`, and a
+  `ViewModelStoreOwner` (Compose's macOS `Window` provides a LifecycleOwner but no ViewModel store,
+  which NavHost and `viewModel()` require). Quit → `applicationWillTerminate` → `stopJami()`.
+- **Bundle**: `assembleDebugApp` syncs the executable, `Info.plist` and the output of
+  `macosArm64AggregateResources` (Compose reads `Contents/Resources/compose-resources/…` on macOS)
+  into `macos-app/build/Jami.app`; `bundleDebugApp` ad-hoc signs it with `Jami.entitlements`.
+  The manual task was used straight away rather than `nativeApplication { }`.
+- **Sandbox instead of a custom data dir.** The daemon ignores the path the wrapper is given; on
+  macOS it uses `$HOME/Library/Application Support/jami` and `…/Caches/jami` (`fileutils.cpp`),
+  exactly where an official non-sandboxed Jami keeps its accounts. `MacOSDeviceRuntimeService`
+  (`…/Jami`, the same folder on a case-insensitive disk), SQLDelight's default location,
+  NSUserDefaults and the native logger (into the real `~/Documents`) all had the same problem.
+  The App Sandbox (same entitlements as `jami-client-macos/data/Jami.entitlements`) moves all of
+  them into `~/Library/Containers/net.jami.kmp.macos/` at once. Verified: the daemon reports
+  `…/Containers/net.jami.kmp.macos/Data/Library/Application Support/jami`.
+- `shared/build.gradle.kts`: the macOS targets no longer carry linker options (they pointed at
+  the iOS device `lib/` and a nonexistent `-ljami`).
+- **Watched**: the window showed the onboarding screen (create account / sign in), confirmed by
+  the user; daemon init+start ≈ 3 s; ⌘Q → `applicationWillTerminate` → SIP shutdown → "Daemon
+  stopped" → exit 0.
+- First-launch log line `Error while parsing …/dring.yml` (YAML "invalid node") is the daemon
+  reading a config file that does not exist yet; harmless, to compare with iOS's first launch.
+- Not done here: app icon, localized Info.plist usage strings (`InfoPlist.strings`), the new
+  `menu_hide_app`/`menu_quit_app` strings are English-only.
 
 ## M4 — account and chat
 
