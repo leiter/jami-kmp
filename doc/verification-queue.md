@@ -115,6 +115,16 @@ There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan 
   - Take photo: the camera window (preview, Return takes, Esc cancels), photo sent
   - dark mode: follows the system, including a live switch
 - **iOS, shared fix:** picked files keep their real name (`copyToTemp`); needs a device build.
+- **M6 audio calls, written 2026-12-11, never watched** (Mac ↔ phone; details in
+  `doc/plan_macos.md` → M6):
+  - incoming call rings with the bundled ringtone (`MacOSRingtones` repairs the account's path at
+    launch; log line "ringtone was … set to …/Contents/Resources/ringtones/default.opus")
+  - the call screen opens; the Dock icon bounces when another app is in front
+  - answering asks for the microphone once; audio both ways
+  - mute/unmute; hang up from the Mac and from the phone
+  - outgoing call from the Mac
+  - the speaker button: on the Mac it only flips a flag (the system output plays either way) —
+    decide whether to hide it
 
 ## F. 1:1 deletion — two devices, after the decision lands
 

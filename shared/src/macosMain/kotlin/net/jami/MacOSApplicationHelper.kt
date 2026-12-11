@@ -19,7 +19,10 @@ package net.jami
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import net.jami.model.Call
 import net.jami.services.AccountService
+import net.jami.services.CallService
+import net.jami.services.MacOSRingtones
 import net.jami.services.ConversationShortcutPublisher
 import net.jami.services.DaemonBridgeApi
 import net.jami.services.DaemonCallbacks
@@ -28,6 +31,8 @@ import net.jami.services.expect.HardwareService
 import net.jami.utils.Log
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+import platform.AppKit.NSApplication
+import platform.AppKit.NSCriticalRequest
 
 /**
  * macOS equivalent of JamiApplication.onCreate() / onTerminate() on Android, and of the iOS
@@ -43,6 +48,7 @@ private object MacOSLifecycle : KoinComponent {
     private val hardwareService: HardwareService by inject()
     private val sendQueue: SendQueueService by inject()
     private val shortcutPublisher: ConversationShortcutPublisher by inject()
+    private val callService: CallService by inject()
 
     fun start() {
         try {
@@ -58,6 +64,9 @@ private object MacOSLifecycle : KoinComponent {
             sendQueue.start()
             shortcutPublisher.start()
             accountService.loadAccountsFromDaemon(isConnected = true)
+            // After the load, as on Android: the daemon lists an account only once it has one.
+            MacOSRingtones.repairAccounts(daemonBridge)
+            watchIncomingCalls()
             hardwareService.startConnectivityMonitoring()
             CoroutineScope(Dispatchers.Default).launch {
                 hardwareService.initVideo()
@@ -65,6 +74,22 @@ private object MacOSLifecycle : KoinComponent {
             Log.i(TAG, "Jami daemon started")
         } catch (e: Exception) {
             Log.e(TAG, "Exception during daemon initialization: $e")
+        }
+    }
+
+    /**
+     * The Dock icon bounces until Jami is brought forward when a call rings while another app
+     * is in front. The call screen itself opens in the window (JamiNavigation); stealing focus
+     * from what the user is typing elsewhere would be rude, and macOS discourages it.
+     */
+    private fun watchIncomingCalls() {
+        CoroutineScope(Dispatchers.Main).launch {
+            callService.callUpdates.collect { call ->
+                if (call.isIncoming && call.callStatus == Call.CallStatus.RINGING) {
+                    val app = NSApplication.sharedApplication
+                    if (!app.active) app.requestUserAttention(NSCriticalRequest)
+                }
+            }
         }
     }
 

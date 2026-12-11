@@ -74,6 +74,12 @@ fun registerBundleTask(buildType: NativeBuildType) {
         from(tasks.named("macosArm64AggregateResources")) {
             into("Contents/Resources/compose-resources")
         }
+        // The ringtones, shared with Android's assets (one copy in the repo). The daemon's own
+        // default is /usr/local/share/jami/ringtones/default.opus, which no Mac has, so calls rang
+        // silently; MacOSRingtones points the accounts here at launch.
+        from(rootProject.file("android-app/src/androidMain/assets/ringtones")) {
+            into("Contents/Resources/ringtones")
+        }
     }
 
     tasks.register<Exec>("bundle${typeName}App") {

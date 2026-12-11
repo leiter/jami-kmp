@@ -220,6 +220,18 @@ Still open in M5: nothing unwatched-but-unwritten; the list above waits for a te
 
 ## M6 — audio calls
 
+Progress (2026-12-11, written, not watched — checklist in `doc/verification-queue.md` → E):
+- **Ringtone:** the daemon's default `/usr/local/share/jami/ringtones/default.opus` does not exist
+  on a Mac ("is not a valid file" at every launch), so calls rang silently. The app bundles
+  Android's ringtones (`Contents/Resources/ringtones`) and `MacOSRingtones.repairAccounts` points
+  accounts without a usable ringtone there after the account load. Accounts created later get it
+  at the next launch (as on Android).
+- **Incoming call:** the shared navigation opens the call screen; `requestUserAttention`
+  bounces the Dock icon when Jami is not in front (no focus stealing).
+- **Microphone:** the shared call screen asks; it works on macOS since the permission checks
+  report the real status (`af02fc09`).
+- **Speaker button:** a flag only on the Mac; whether to hide it is open.
+
 - The daemon owns audio on macOS (CoreAudio layer in libjami); no CallKit. Check the
   `HardwareService` macOS actual routes start/stop correctly and that ringtone playback works.
 - Microphone permission prompt via the Info.plist key + `AVCaptureDevice.requestAccess`.
