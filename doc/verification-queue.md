@@ -93,8 +93,16 @@ routing works, the legacy permission is genuinely unnecessary and that row can b
 
 ## E. macOS
 
-Compiles on both architectures and has never run, because there is no macOS host app. Nothing to
-verify until there is one; `VideoRenderer` is a black placeholder by design there.
+There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan and history in
+`doc/plan_macos.md`). Watched: launch, account, invitation, chat, file send/receive, reactions.
+`VideoRenderer` is still a black placeholder by design.
+
+- **Notifications (deferred by the user, 2026-12-11).** `8b528a93` gives macOS the iOS delegate,
+  ids and translated labels, but `requestAuthorization` answers "Notifications are not allowed
+  for this application" for the ad-hoc signed bundle (launched directly and via `open`), so no
+  banner was ever seen. Next: sign `Jami.app` with the Apple Development identity, relaunch with
+  `open`, allow the prompt; then banner in background and foreground, click opens the chat,
+  Reply and Mark as read, contact-request Accept/Decline.
 
 ## F. 1:1 deletion — two devices, after the decision lands
 

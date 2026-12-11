@@ -189,7 +189,12 @@ Progress (2026-12-11, `eb848a36`):
   finished. Now built from the model; `OutgoingFilePreviewTest`. Watched on the Mac: preview
   appears at once.
 
-Still open in M5: notifications, share, permissions prompt for mic/camera, clipboard paste of
+- **Notifications — written, not watched** (`8b528a93`): the delegate moved to appleMain and
+  serves both; macOS message/request notifications now use the shared ids, keys and translated
+  labels (they used ids no delegate knew, and a "conversationUri" key nothing read). macOS
+  refuses permission to the ad-hoc signed bundle; deferred, see `doc/verification-queue.md` → E.
+
+Still open in M5: share, permissions prompt for mic/camera, clipboard paste of
 images, lifecycle (active/inactive), dark mode, image capture (`ImageCapture.macos.kt` stub).
 
 ## M6 — audio calls
