@@ -52,4 +52,23 @@ interface IOSVideoFrameBridge {
      * Main thread only.
      */
     fun layoutVideoLayer(layer: AVSampleBufferDisplayLayer)
+
+    /**
+     * macOS: copies [sinkId]'s newest decoded frame (32BGRA) into [into] if it is newer than
+     * [newerThan] (a [VideoFrameCopy.sequence]; 0 for any), growing the array when it is too
+     * small. Null when there is nothing new. macOS has no interop view for a display layer, so
+     * Compose pulls frames and draws them itself. Always null on iOS.
+     */
+    fun copyVideoFrame(sinkId: String, newerThan: Long, into: ByteArray?): VideoFrameCopy?
 }
+
+/** One frame from [IOSVideoFrameBridge.copyVideoFrame]: BGRA rows of [rowBytes] bytes. */
+class VideoFrameCopy(
+    val pixels: ByteArray,
+    val width: Int,
+    val height: Int,
+    val rowBytes: Int,
+    /** Degrees to turn the frame by to show it upright. */
+    val rotation: Int,
+    val sequence: Long,
+)

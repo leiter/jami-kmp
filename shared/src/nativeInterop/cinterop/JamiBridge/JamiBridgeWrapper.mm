@@ -361,7 +361,7 @@ static JBCallState toCallState(const std::string& state) {
 // and enqueued on the AVSampleBufferDisplayLayer attached for that sink.
 // =============================================================================
 
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
 // FFmpeg's `enum AVMediaType` collides with AVFoundation's `AVMediaType` typedef
 // (imported through JamiBridgeWrapper.h). Nothing here uses FFmpeg's, so it is
 // renamed for the duration of the include; an enum's ABI does not depend on its name.
@@ -373,6 +373,9 @@ extern "C" {
 }
 #undef AVMediaType
 #import <CoreMedia/CoreMedia.h>
+#if TARGET_OS_OSX
+#import <VideoToolbox/VideoToolbox.h>
+#endif
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -550,6 +553,27 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
         return CGSizeMake(width_, height_);
     }
 
+#if TARGET_OS_OSX
+    ~Renderer() {
+        if (latest_) CVPixelBufferRelease(latest_);
+        if (transfer_) {
+            VTPixelTransferSessionInvalidate(transfer_);
+            CFRelease(transfer_);
+        }
+    }
+
+    /// The newest frame as 32BGRA (+1 retained), if one arrived after `sequence`.
+    /// macOS has no interop view to host a display layer, so Compose pulls frames
+    /// instead and draws them itself (doc/plan_macos.md, M7).
+    CVPixelBufferRef copyLatest(int64_t sequence, int64_t* outSequence, int* outRotation) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        *outSequence = sequence_;
+        *outRotation = latestRotation_;
+        if (!latest_ || sequence_ <= sequence) return NULL;
+        return CVPixelBufferRetain(latest_);
+    }
+#endif
+
     void push(FrameBuffer frame) {
         @autoreleasepool {
             AVSampleBufferDisplayLayer* layer;
@@ -557,7 +581,11 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 std::lock_guard<std::mutex> lock(mutex_);
                 layer = layer_;
             }
+#if TARGET_OS_OSX
+            if (!frame) return;
+#else
             if (!layer || !frame) return;
+#endif
 
             int rotation = 0;
             CVPixelBufferRef pixelBuffer = retainedPixelBuffer(frame.get(), &rotation);
@@ -567,6 +595,13 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
                 width_ = (int)CVPixelBufferGetWidth(pixelBuffer);
                 height_ = (int)CVPixelBufferGetHeight(pixelBuffer);
             }
+#if TARGET_OS_OSX
+            keepLatest(pixelBuffer, rotation);
+            if (!layer) {
+                CVPixelBufferRelease(pixelBuffer);
+                return;
+            }
+#endif
             CMSampleBufferRef sampleBuffer = makeSampleBuffer(pixelBuffer);
             CVPixelBufferRelease(pixelBuffer); // the sample buffer holds its own reference
             if (!sampleBuffer) return;
@@ -590,6 +625,38 @@ struct Renderer : std::enable_shared_from_this<Renderer> {
     }
 
 private:
+#if TARGET_OS_OSX
+    /// Converts a decoded frame (NV12 from VideoToolbox or copyPixelBufferFromAVFrame)
+    /// to BGRA, which Skia can wrap, and keeps it as the newest. Decoding thread.
+    void keepLatest(CVPixelBufferRef source, int rotation) {
+        if (!transfer_ && VTPixelTransferSessionCreate(kCFAllocatorDefault, &transfer_) != noErr) {
+            transfer_ = NULL;
+            return;
+        }
+        const size_t width = CVPixelBufferGetWidth(source);
+        const size_t height = CVPixelBufferGetHeight(source);
+        NSDictionary* attributes = @{ (id)kCVPixelBufferIOSurfacePropertiesKey: @{} };
+        CVPixelBufferRef bgra = NULL;
+        if (CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA,
+                                (__bridge CFDictionaryRef)attributes, &bgra) != kCVReturnSuccess) {
+            return;
+        }
+        if (VTPixelTransferSessionTransferImage(transfer_, source, bgra) != noErr) {
+            CVPixelBufferRelease(bgra);
+            return;
+        }
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (latest_) CVPixelBufferRelease(latest_);
+        latest_ = bgra;
+        latestRotation_ = rotation;
+        sequence_++;
+    }
+
+    VTPixelTransferSessionRef transfer_ = NULL; // decoding thread only
+    CVPixelBufferRef latest_ = NULL;
+    int latestRotation_ = 0;
+    int64_t sequence_ = 0;
+#endif
     mutable std::mutex mutex_;
     AVSampleBufferDisplayLayer* layer_ = nil;
     int width_;
@@ -612,7 +679,7 @@ static std::shared_ptr<Renderer> findRenderer(const std::string& sinkId) {
 }
 
 } // namespace jbvideo
-#endif // TARGET_OS_IOS
+#endif // TARGET_OS_IOS || TARGET_OS_OSX
 
 // =============================================================================
 // Data Class Implementations
@@ -3356,7 +3423,7 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 }
 
 - (BOOL)registerSinkTarget:(NSString *)sinkId width:(int)width height:(int)height {
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
     const std::string id = toCppString(sinkId);
     std::lock_guard<std::mutex> lifecycle(jbvideo::lifecycleMutex);
     if (jbvideo::findRenderer(id)) return YES;
@@ -3387,7 +3454,7 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 }
 
 - (void)removeSinkTarget:(NSString *)sinkId {
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
     const std::string id = toCppString(sinkId);
     std::lock_guard<std::mutex> lifecycle(jbvideo::lifecycleMutex);
     {
@@ -3404,7 +3471,7 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 }
 
 - (void)attachDisplayLayer:(nullable AVSampleBufferDisplayLayer *)layer toSink:(NSString *)sinkId {
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
     const std::string id = toCppString(sinkId);
     std::lock_guard<std::mutex> lock(jbvideo::renderersMutex);
     auto it = jbvideo::renderers.find(id);
@@ -3419,15 +3486,29 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 #endif
 }
 
+- (nullable CVPixelBufferRef)copyFrameForSink:(NSString *)sinkId
+                                     newerThan:(int64_t)sequence
+                                      sequence:(int64_t *)outSequence
+                                      rotation:(int *)outRotation {
+    *outSequence = sequence;
+    *outRotation = 0;
+#if TARGET_OS_OSX
+    if (auto renderer = jbvideo::findRenderer(toCppString(sinkId))) {
+        return renderer->copyLatest(sequence, outSequence, outRotation);
+    }
+#endif
+    return NULL;
+}
+
 - (CGSize)renderSizeForSink:(NSString *)sinkId {
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
     if (auto renderer = jbvideo::findRenderer(toCppString(sinkId))) return renderer->size();
 #endif
     return CGSizeZero;
 }
 
 + (void)layoutDisplayLayer:(AVSampleBufferDisplayLayer *)layer {
-#if TARGET_OS_IOS
+#if TARGET_OS_IOS || TARGET_OS_OSX
     jbvideo::layoutDisplayLayer(layer);
 #endif
 }

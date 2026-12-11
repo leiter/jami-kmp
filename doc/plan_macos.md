@@ -239,6 +239,23 @@ Progress (2026-12-11, written, not watched — checklist in `doc/verification-qu
 
 ## M7 — video and the collaborative editor
 
+Progress (2026-12-11, video written, not watched — checklist in `doc/verification-queue.md` → E):
+- **Approach changed from the plan:** no `NSView` overlay. The call controls are Compose drawn
+  over the video, so a native view above the canvas would hide them. Instead the wrapper's
+  `Renderer` (now compiled for macOS too) keeps each sink's newest frame converted to 32BGRA with
+  `VTPixelTransferSession`; `copyFrameForSink:newerThan:…` hands it out, and the macOS
+  `VideoRenderer` pulls once per display frame and draws it with Skia (aspect-fit, rotation,
+  local preview mirrored). Two copies per frame; fine at 720p30 on Apple silicon.
+- **Camera:** the daemon captures by itself on macOS (osxvideo); the local preview is its
+  `camera://<uniqueID>` sink (`HardwareService.localVideoSinkId`).
+- `HardwareService.decodingStarted/Stopped` register/unregister sinks, as on iOS (nothing did
+  before, so no frame could arrive).
+- `libJamiBridge_macos.a` rebuilt (`build-jamibridge.sh --macos-only` now adds the macOS daemon's
+  contrib include for libavutil). The iOS archives were **not** rebuilt: they lack
+  `copyFrameForSink:`, which iOS never calls; the next iOS wrapper rebuild picks it up.
+- Not done: `VideoSurface.macos.kt` (conference participant grid) is still a placeholder;
+  screen sharing; the collaborative editor.
+
 Compose for macOS has no `NSView` interop composable (no `UIKitView` equivalent). Both features
 need a native view over the Compose canvas:
 - Approach: add an `NSView` (an `AVSampleBufferDisplayLayer`-backed view for video, `WKWebView` for

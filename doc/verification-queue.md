@@ -125,6 +125,12 @@ There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan 
   - outgoing call from the Mac
   - the speaker button: on the Mac it only flips a flag (the system output plays either way) —
     decide whether to hide it
+- **M7 video, written 2026-12-11, never watched** (Mac ↔ phone video call):
+  - remote video appears and fills the area aspect-fit; a phone turned sideways shows upright
+  - local preview (daemon camera sink) appears, mirrored; macOS asks for the camera once
+  - the call controls stay visible and clickable over the video
+  - video off/on, camera switch with a second camera, hang up: no frozen last frame, no crash
+  - CPU use during a 720p call stays reasonable (Activity Monitor)
 
 ## F. 1:1 deletion — two devices, after the decision lands
 

@@ -926,6 +926,33 @@ actual class DaemonBridge() : DaemonBridgeApi, IOSVideoFrameBridge {
         JamiBridgeWrapper.layoutDisplayLayer(layer)
     }
 
+    override fun copyVideoFrame(sinkId: String, newerThan: Long, into: ByteArray?): VideoFrameCopy? = memScoped {
+        val sequence = alloc<LongVar>()
+        val rotation = alloc<IntVar>()
+        val buffer = bridge.copyFrameForSink(
+            sinkId, newerThan = newerThan, sequence = sequence.ptr, rotation = rotation.ptr,
+        ) ?: return null
+        try {
+            if (platform.CoreVideo.CVPixelBufferLockBaseAddress(buffer, platform.CoreVideo.kCVPixelBufferLock_ReadOnly) != 0) {
+                return null
+            }
+            try {
+                val width = platform.CoreVideo.CVPixelBufferGetWidth(buffer).toInt()
+                val height = platform.CoreVideo.CVPixelBufferGetHeight(buffer).toInt()
+                val rowBytes = platform.CoreVideo.CVPixelBufferGetBytesPerRow(buffer).toInt()
+                val base = platform.CoreVideo.CVPixelBufferGetBaseAddress(buffer) ?: return null
+                val size = rowBytes * height
+                val pixels = if (into != null && into.size >= size) into else ByteArray(size)
+                pixels.usePinned { platform.posix.memcpy(it.addressOf(0), base, size.toULong()) }
+                VideoFrameCopy(pixels, width, height, rowBytes, rotation.value, sequence.value)
+            } finally {
+                platform.CoreVideo.CVPixelBufferUnlockBaseAddress(buffer, platform.CoreVideo.kCVPixelBufferLock_ReadOnly)
+            }
+        } finally {
+            platform.CoreVideo.CVPixelBufferRelease(buffer)
+        }
+    }
+
     override fun captureVideoPacket(
         uri: String,
         data: Any,

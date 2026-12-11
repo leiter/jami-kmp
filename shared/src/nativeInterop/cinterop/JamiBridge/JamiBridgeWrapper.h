@@ -1023,6 +1023,17 @@ typedef NS_ENUM(NSInteger, JBMemberEventType) {
 /// keep arriving but are dropped.
 - (void)attachDisplayLayer:(nullable AVSampleBufferDisplayLayer *)layer toSink:(NSString *)sinkId;
 
+/// macOS: the newest decoded frame of `sinkId` as a 32BGRA pixel buffer, if one
+/// arrived after `sequence` (0 for "any"); NULL otherwise. +1 retained: the caller
+/// releases it. `outSequence` gets the newest frame's number, `outRotation` the
+/// rotation in degrees it should be shown at. Frames are kept only for sinks
+/// registered with registerSinkTarget:. Always NULL on iOS, which renders into a
+/// display layer instead.
+- (nullable CVPixelBufferRef)copyFrameForSink:(NSString *)sinkId
+                                     newerThan:(int64_t)sequence
+                                      sequence:(int64_t *)outSequence
+                                      rotation:(int *)outRotation CF_RETURNS_RETAINED;
+
 /// Width and height of the last frame received for `sinkId`, or {0, 0}.
 - (CGSize)renderSizeForSink:(NSString *)sinkId;
 

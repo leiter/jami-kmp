@@ -84,11 +84,20 @@ mkdir -p "$OUTPUT_DIR"
 # Build for macOS. The UIKit-only code is behind TARGET_OS_IOS since 2026-12-11, so this stage
 # compiles again (doc/apple-bridge-rebuild.md hazard 3). It stays non-fatal in the full build so a
 # macOS regression can never block an iOS wrapper rebuild; with --macos-only it is fatal.
+# The video frame code is compiled for macOS too since M7, so it needs libavutil's headers from
+# the macOS daemon build (contrib/<triplet>/include), the libavutil it links. Same sibling
+# convention as scripts/make_macos_links.py; override with JAMI_DAEMON_MACOS.
+JAMI_DAEMON_MACOS="${JAMI_DAEMON_MACOS:-$(cd "$SCRIPT_DIR/../../../../../.." && pwd)/jami-daemon-macos}"
+MACOS_DEPS_INCLUDE="$(ls -d "$JAMI_DAEMON_MACOS"/contrib/*-apple-darwin*/include 2>/dev/null | head -1)"
+if [ -z "$MACOS_DEPS_INCLUDE" ] || [ ! -f "$MACOS_DEPS_INCLUDE/libavutil/frame.h" ]; then
+    echo "WARNING: libavutil headers not found under $JAMI_DAEMON_MACOS/contrib/*/include"
+fi
 echo "=== Compiling for macOS ($TARGET) ==="
 if clang++ -c "$SCRIPT_DIR/JamiBridgeWrapper.mm" \
     -o "$OUTPUT_DIR/JamiBridgeWrapper_macos.o" \
     $CXX_FLAGS \
     $INCLUDE_FLAGS \
+    ${MACOS_DEPS_INCLUDE:+-I"$MACOS_DEPS_INCLUDE"} \
     -target "$TARGET"; then
     echo "Creating libJamiBridge_macos.a..."
     ar rcs "$OUTPUT_DIR/libJamiBridge_macos.a" "$OUTPUT_DIR/JamiBridgeWrapper_macos.o"

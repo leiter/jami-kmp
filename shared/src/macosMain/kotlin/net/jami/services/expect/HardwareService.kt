@@ -202,13 +202,34 @@ actual class HardwareService : KoinComponent {
 
     actual val isVideoAvailable: Boolean get() = videoDeviceIds().isNotEmpty()
 
+    private val _localVideoSinkId = MutableStateFlow<String?>(null)
+
+    /**
+     * The daemon's sink for our own camera ("camera://<uniqueID>"), while it runs. On macOS the
+     * daemon captures the camera itself, so the local preview is one of its sinks like any remote
+     * stream — not an AVCaptureVideoPreviewLayer as on iOS. Read by VideoRenderer.
+     */
+    val localVideoSinkId: StateFlow<String?> = _localVideoSinkId.asStateFlow()
+
+    /**
+     * Asks the daemon for this stream's frames, as on iOS. The wrapper keeps the newest one
+     * (BGRA) for VideoRenderer to pull; before M7 nothing registered, so no frame ever arrived.
+     */
     actual fun decodingStarted(id: String, shmPath: String, width: Int, height: Int, isMixer: Boolean) {
+        if (!daemonBridge.registerVideoCallback(id, 0L)) {
+            Log.w(tag, "decodingStarted: could not register sink $id")
+        }
+        if (id.startsWith(CAMERA_PREFIX)) _localVideoSinkId.value = id
+        Log.d(tag, "decodingStarted: $id ${width}x$height mixer=$isMixer")
         scope.launch {
             _videoEvents.emit(VideoEvent(sinkId = id, started = true, width = width, height = height))
         }
     }
 
     actual fun decodingStopped(id: String, shmPath: String, isMixer: Boolean) {
+        daemonBridge.unregisterVideoCallback(id, 0L)
+        if (_localVideoSinkId.value == id) _localVideoSinkId.value = null
+        Log.d(tag, "decodingStopped: $id")
         scope.launch { _videoEvents.emit(VideoEvent(sinkId = id)) }
     }
 
@@ -230,13 +251,14 @@ actual class HardwareService : KoinComponent {
 
     actual fun setParameters(camId: String, format: Int, width: Int, height: Int, rate: Int) {}
 
-    // Capture is not implemented on macOS — there is no MacOSCameraService. Outgoing video is
-    // therefore unavailable; incoming video and audio are unaffected.
+    // The daemon captures the camera itself on macOS (osxvideo, AVFoundation) and never calls
+    // these, unlike on Android and iOS where the client owns the camera. Outgoing video needs
+    // nothing here; the local preview is the daemon's camera sink (localVideoSinkId).
     actual fun startCameraPreview(videoPreview: Boolean) {}
     actual fun cameraCleanup() {}
 
     actual fun startCapture(camId: String?) {
-        Log.w(tag, "startCapture($camId): camera capture is not implemented on macOS")
+        Log.d(tag, "startCapture($camId): the daemon captures by itself on macOS")
     }
 
     actual fun stopCapture(camId: String) {}
@@ -408,5 +430,7 @@ actual class HardwareService : KoinComponent {
 
     companion object {
         private const val LOGGING_ENABLED_KEY = "hardware_logging_enabled"
+        /** The daemon names local camera inputs and their sinks camera://<AVCaptureDevice.uniqueID>. */
+        private const val CAMERA_PREFIX = "camera://"
     }
 }
