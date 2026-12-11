@@ -16,9 +16,18 @@
  */
 package net.jami.services
 
+import jami_kmp.shared.generated.resources.Res
+import jami_kmp.shared.generated.resources.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import net.jami.model.*
 import net.jami.repository.SettingsRepository
 import net.jami.utils.Log
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import platform.Foundation.NSUUID
 import platform.UserNotifications.*
 
@@ -32,8 +41,9 @@ private fun Call.getDaemonIdString(): String =
 private fun Conference.getDisplayName(): String =
     firstCall?.getDisplayName() ?: id
 
-private fun Conversation.getDisplayName(): String =
-    contact?.displayName ?: profileFlow.value.displayName?.takeIf { it.isNotEmpty() } ?: uri.uri
+// Safe for groups (conversationTitle, shared with iOS). This read Conversation.contact, which
+// throws for a swarm of more than two.
+private fun Conversation.getDisplayName(): String = conversationTitle(this)
 
 private fun Conversation.getLastMessage(): String? =
     lastEventFlow.value?.body
@@ -41,14 +51,10 @@ private fun Conversation.getLastMessage(): String? =
 /**
  * macOS implementation of NotificationService.
  *
- * Uses UserNotifications framework (UNUserNotificationCenter) for desktop notifications.
- * Similar to iOS but optimized for desktop experience.
- *
- * ## Note
- * This implementation requires notification permission to be requested at app launch:
- * ```swift
- * UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
- * ```
+ * Message and contact-request notifications follow IOSNotificationService: the same category
+ * ids, action ids and userInfo keys, so IOSNotificationDelegate (appleMain, installed by
+ * MacOSApp) handles their taps and buttons on both platforms. Permission is requested at launch
+ * by MacOSApp. Call notifications are still the original macOS ones (M6 in doc/plan_macos.md).
  */
 class MacOSNotificationService(
     private val settingsRepository: SettingsRepository,
@@ -63,20 +69,65 @@ class MacOSNotificationService(
     private var pendingScreenshareCallback: (() -> Unit)? = null
     private var pendingScreenshareConfId: String? = null
 
-    init {
-        setupNotificationCategories()
+    /**
+     * Notification work in order, one item at a time on the main thread — as on iOS. Titles come
+     * from Compose resources, whose getString suspends; runBlocking on the posting thread is what
+     * this replaced there (I11), and a queue keeps a cancel from overtaking its notification.
+     */
+    private val work = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun post(block: suspend () -> Unit) {
+        work.trySend(block)
     }
 
-    private fun setupNotificationCategories() {
+    init {
+        scope.launch {
+            for (block in work) {
+                try {
+                    block()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Notification work failed: ${e.message}")
+                }
+            }
+        }
+        post { setupNotificationCategories() }
+    }
+
+    private fun hiddenNames(): Boolean = !notificationGuard.shouldShowNames()
+
+    /** The sound the user asked for, or none (see IOSNotificationService.applySound). */
+    private fun applySound(content: UNMutableNotificationContent) {
+        when (notificationGuard.notificationSound()) {
+            NotificationSound.Silent -> Unit
+            NotificationSound.Default,
+            is NotificationSound.Custom -> content.setSound(UNNotificationSound.defaultSound())
+        }
+    }
+
+    /**
+     * Labels first, objects afterwards in an ordinary function: UserNotifications objects made
+     * between two suspensions of a coroutine crashed iOS at launch (see IOSNotificationService).
+     */
+    private suspend fun setupNotificationCategories() {
+        val labels = listOf(
+            Res.string.action_call_accept, Res.string.action_call_decline, Res.string.notif_reply,
+            Res.string.notif_send_reply, Res.string.write_a_message, Res.string.notif_mark_as_read,
+            Res.string.accept, Res.string.decline,
+        ).associateWith { getString(it) }
+        registerCategories { labels.getValue(it) }
+    }
+
+    private fun registerCategories(label: (StringResource) -> String) {
         // Call category with answer/decline actions
         val answerAction = UNNotificationAction.actionWithIdentifier(
-            identifier = ACTION_ANSWER,
-            title = "Answer",
+            identifier = ACTION_ANSWER_CALL,
+            title = label(Res.string.action_call_accept),
             options = UNNotificationActionOptionForeground
         )
         val declineAction = UNNotificationAction.actionWithIdentifier(
-            identifier = ACTION_DECLINE,
-            title = "Decline",
+            identifier = ACTION_DECLINE_CALL,
+            title = label(Res.string.action_call_decline),
             options = UNNotificationActionOptionDestructive
         )
         val callCategory = UNNotificationCategory.categoryWithIdentifier(
@@ -86,17 +137,22 @@ class MacOSNotificationService(
             options = UNNotificationCategoryOptionCustomDismissAction
         )
 
-        // Message category with reply action
+        // Message category with reply and mark-as-read actions
         val replyAction = UNTextInputNotificationAction.actionWithIdentifier(
-            identifier = ACTION_REPLY,
-            title = "Reply",
+            identifier = ACTION_REPLY_MESSAGE,
+            title = label(Res.string.notif_reply),
             options = UNNotificationActionOptionNone,
-            textInputButtonTitle = "Send",
-            textInputPlaceholder = "Type a message..."
+            textInputButtonTitle = label(Res.string.notif_send_reply),
+            textInputPlaceholder = label(Res.string.write_a_message)
+        )
+        val markReadAction = UNNotificationAction.actionWithIdentifier(
+            identifier = ACTION_MARK_READ,
+            title = label(Res.string.notif_mark_as_read),
+            options = UNNotificationActionOptionNone
         )
         val messageCategory = UNNotificationCategory.categoryWithIdentifier(
             identifier = CATEGORY_MESSAGE,
-            actions = listOf(replyAction),
+            actions = listOf(replyAction, markReadAction),
             intentIdentifiers = emptyList<String>(),
             options = UNNotificationCategoryOptionNone
         )
@@ -104,12 +160,12 @@ class MacOSNotificationService(
         // Request category with accept/decline actions
         val acceptAction = UNNotificationAction.actionWithIdentifier(
             identifier = ACTION_ACCEPT,
-            title = "Accept",
+            title = label(Res.string.accept),
             options = UNNotificationActionOptionNone
         )
         val requestDeclineAction = UNNotificationAction.actionWithIdentifier(
             identifier = ACTION_REQUEST_DECLINE,
-            title = "Decline",
+            title = label(Res.string.decline),
             options = UNNotificationActionOptionDestructive
         )
         val requestCategory = UNNotificationCategory.categoryWithIdentifier(
@@ -292,26 +348,38 @@ class MacOSNotificationService(
     // ==================== Text Notifications ====================
 
     override fun showTextNotification(conversation: Conversation) {
+        post { postTextNotification(conversation) }
+    }
+
+    private suspend fun postTextNotification(conversation: Conversation) {
         if (!notificationGuard.shouldShowMessageNotification()) {
             Log.d(TAG, "showTextNotification: suppressed by notification settings")
             return
         }
         val conversationKey = "${conversation.accountId}_${conversation.uri.uri}"
         val identifier = "message_$conversationKey"
-        activeNotifications[conversationKey] = identifier
 
         val lastMessage = conversation.getLastMessage() ?: return
+        activeNotifications[conversationKey] = identifier
         val senderName = conversation.getDisplayName()
+        val hiddenTitle = getString(Res.string.notif_hidden_message_title)
 
         val content = UNMutableNotificationContent().apply {
-            setTitle(senderName)
-            setBody(lastMessage)
+            if (hiddenNames()) {
+                setTitle(hiddenTitle)
+            } else {
+                setTitle(senderName)
+                setBody(lastMessage)
+            }
             setCategoryIdentifier(CATEGORY_MESSAGE)
-            setSound(UNNotificationSound.defaultSound())
-            setUserInfo(mapOf(
-                "accountId" to conversation.accountId,
-                "conversationUri" to conversation.uri.uri
+            applySound(this)
+            // The keys IOSNotificationDelegate reads: "conversationUri" here left Reply, Mark as
+            // read and the tap without a conversation to act on.
+            setUserInfo(mapOf<Any?, Any?>(
+                KEY_ACCOUNT_ID to conversation.accountId,
+                KEY_CONVERSATION_ID to conversation.uri.uri
             ))
+            setThreadIdentifier(conversation.uri.uri)
         }
 
         val request = UNNotificationRequest.requestWithIdentifier(
@@ -348,18 +416,43 @@ class MacOSNotificationService(
     // ==================== Trust Request Notifications ====================
 
     override fun showIncomingTrustRequestNotification(account: Account) {
+        post { postTrustRequestNotification(account) }
+    }
+
+    /** As IOSNotificationService.postTrustRequestNotification. */
+    private suspend fun postTrustRequestNotification(account: Account) {
+        val identifier = "request_${account.accountId}"
+        val pending = account.getPending().toList()
+        // Before the settings check: once the last request is answered its notification goes,
+        // even if the setting was switched off in between.
+        if (pending.isEmpty()) {
+            notificationCenter.removeDeliveredNotificationsWithIdentifiers(listOf(identifier))
+            return
+        }
         if (!notificationGuard.shouldShowRequestNotification()) {
             Log.d(TAG, "showIncomingTrustRequestNotification: suppressed by notification settings")
             return
         }
-        val identifier = "request_${account.accountId}"
+        val single = pending.singleOrNull()
+        val title = getString(Res.string.new_invitation_request_title)
+        // The sender, or a count when there is more than one.
+        val body = when {
+            hiddenNames() && single != null -> getString(Res.string.notif_hidden_request_title)
+            single != null -> single.title.ifEmpty { single.uri.rawRingId }
+            else -> getString(Res.string.invitation_message, pending.size)
+        }
 
         val content = UNMutableNotificationContent().apply {
-            setTitle("New Contact Request")
-            setBody("You have a new contact request")
-            setCategoryIdentifier(CATEGORY_REQUEST)
-            setSound(UNNotificationSound.defaultSound())
-            setUserInfo(mapOf("accountId" to account.accountId))
+            setTitle(title)
+            setBody(body)
+            // Buttons only when there is exactly one request for them to act on, as on iOS and
+            // Android; the summary carries no conversation, and a tap opens the app.
+            if (single != null) setCategoryIdentifier(CATEGORY_REQUEST)
+            applySound(this)
+            setUserInfo(buildMap<Any?, Any?> {
+                put(KEY_ACCOUNT_ID, account.accountId)
+                single?.let { put(KEY_CONVERSATION_ID, it.uri.uri) }
+            })
         }
 
         val request = UNNotificationRequest.requestWithIdentifier(
@@ -530,16 +623,11 @@ class MacOSNotificationService(
     companion object {
         private const val TAG = "MacOSNotificationService"
 
-        // Categories
-        const val CATEGORY_CALL = "JAMI_CALL"
-        const val CATEGORY_MESSAGE = "JAMI_MESSAGE"
-        const val CATEGORY_REQUEST = "JAMI_REQUEST"
-
-        // Actions
-        const val ACTION_ANSWER = "ANSWER_ACTION"
-        const val ACTION_DECLINE = "DECLINE_ACTION"
-        const val ACTION_REPLY = "REPLY_ACTION"
-        const val ACTION_ACCEPT = "ACCEPT_ACTION"
-        const val ACTION_REQUEST_DECLINE = "REQUEST_DECLINE_ACTION"
+        // Categories — shared with iOS (AppleNotifications.kt). Action ids are the top-level
+        // ACTION_* constants next to IOSNotificationDelegate; macOS used its own ids before, which
+        // no delegate knew.
+        const val CATEGORY_CALL = NOTIFICATION_CATEGORY_CALL
+        const val CATEGORY_MESSAGE = NOTIFICATION_CATEGORY_MESSAGE
+        const val CATEGORY_REQUEST = NOTIFICATION_CATEGORY_REQUEST
     }
 }

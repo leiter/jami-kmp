@@ -194,16 +194,6 @@ internal fun messageSender(conversation: Conversation): Contact? {
     return conversation.contactOrNull
 }
 
-/**
- * The title a conversation's notification carries. Safe for groups: `Conversation.contact`
- * throws for a swarm of more than two, which used to make every group message notification
- * throw on iOS.
- */
-internal fun conversationTitle(conversation: Conversation): String =
-    conversation.profileFlow.value.displayName?.takeIf { it.isNotBlank() }
-        ?: conversation.contactOrNull?.let { it.displayName?.takeIf(String::isNotBlank) ?: it.username?.takeIf(String::isNotBlank) }
-        ?: conversation.uri.uri
-
 private fun ByteArray.toNSData(): NSData =
     if (isEmpty()) NSData() // addressOf(0) throws on an empty array
     else usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = size.toULong()) }

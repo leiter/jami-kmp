@@ -775,9 +775,9 @@ class IOSNotificationService(
         private const val TAG = "IOSNotificationService"
 
         // Categories
-        const val CATEGORY_CALL = "JAMI_CALL"
-        const val CATEGORY_MESSAGE = "JAMI_MESSAGE"
-        const val CATEGORY_REQUEST = "JAMI_REQUEST"
+        const val CATEGORY_CALL = NOTIFICATION_CATEGORY_CALL
+        const val CATEGORY_MESSAGE = NOTIFICATION_CATEGORY_MESSAGE
+        const val CATEGORY_REQUEST = NOTIFICATION_CATEGORY_REQUEST
 
     }
 }

@@ -40,6 +40,11 @@ import platform.AppKit.NSApplicationDelegateProtocol
 import platform.AppKit.NSMenu
 import platform.AppKit.NSMenuItem
 import platform.Foundation.NSNotification
+import net.jami.services.IOSNotificationDelegate
+import platform.UserNotifications.UNAuthorizationOptionAlert
+import platform.UserNotifications.UNAuthorizationOptionBadge
+import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNUserNotificationCenter
 import platform.darwin.NSObject
 
 /**
@@ -59,6 +64,7 @@ fun runJamiMacApp() {
     // NSApplication.delegate is weak: the strong reference is the top-level val below.
     app.delegate = appDelegate
     app.mainMenu = buildMainMenu()
+    setUpNotifications()
 
     val viewModelStoreOwner = object : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()
@@ -72,6 +78,26 @@ fun runJamiMacApp() {
 
     app.activateIgnoringOtherApps(true)
     app.run()
+}
+
+/**
+ * Taps and buttons on notifications, and banners while Jami is in front: the delegate shared
+ * with iOS. UNUserNotificationCenter.delegate is weak, hence the top-level val. Without a
+ * delegate macOS drops banners for the active app and every button does nothing.
+ *
+ * Permission is asked at launch, as the official macOS client does; macOS shows its prompt once
+ * and remembers the answer (System Settings → Notifications → Jami).
+ */
+private val notificationDelegate = IOSNotificationDelegate()
+
+private fun setUpNotifications() {
+    val center = UNUserNotificationCenter.currentNotificationCenter()
+    center.delegate = notificationDelegate
+    center.requestAuthorizationWithOptions(
+        UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge
+    ) { granted, error ->
+        Log.i("MacOSApp", "Notification permission: granted=$granted error=${error?.localizedDescription}")
+    }
 }
 
 private val appDelegate = object : NSObject(), NSApplicationDelegateProtocol {

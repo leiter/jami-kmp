@@ -19,6 +19,14 @@ import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
 
+/**
+ * Taps and action buttons on Jami's notifications, and banners while the app is in front.
+ *
+ * Despite the name it serves macOS too (appleMain, since 2026-12-11): UserNotifications is the
+ * same framework there, and MacOSNotificationService posts with the same category ids, action ids
+ * and userInfo keys (AppleNotifications.kt). Installed from IOSApplicationHelper on iOS and from
+ * MacOSApp on macOS.
+ */
 class IOSNotificationDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
 
     private val callService: CallService by lazy {
@@ -247,7 +255,7 @@ internal suspend fun dispatchNotificationAction(
             // Tapping a message notification opens its conversation, as on Android, rather than
             // just the app. Only messages: a call is CallKit's to present, and a request's
             // conversation does not exist until it is accepted.
-            if (categoryIdentifier == IOSNotificationService.CATEGORY_MESSAGE && conversationId != null) {
+            if (categoryIdentifier == NOTIFICATION_CATEGORY_MESSAGE && conversationId != null) {
                 actions.openConversation(conversationId)
             }
             false // the system removes a tapped notification itself

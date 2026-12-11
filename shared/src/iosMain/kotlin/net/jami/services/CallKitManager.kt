@@ -747,23 +747,3 @@ internal fun resolveCallerName(account: Account?, contactService: ContactService
             contact.displayName?.takeIf { it.isNotBlank() }
                 ?: contact.username?.takeIf { it.isNotBlank() }
         }
-
-/**
- * Whether an answer given through the system UI (CallKit's answer, the lock-screen banner, the
- * notification action, or a deferred answer to a push placeholder) should send our video.
- *
- * These paths have no "accept video / audio only" choice, and they answered with video off
- * every time: a video call answered from the lock screen went out with our camera muted
- * (R1, 2026-11-18). The native client answers `withVideo: true`, and Android's
- * `JamiConnection.onAnswer` follows the call's video state. So: video when the call offers
- * video, provided the camera is authorised — without that the capture can only fail.
- */
-internal fun systemAnswerHasVideo(call: Call?, cameraAuthorized: Boolean): Boolean =
-    cameraAuthorized && call?.hasVideo() == true
-
-/** [systemAnswerHasVideo] for [callId], with the camera permission as it stands now. */
-internal fun systemAnswerHasVideo(callService: CallService, callId: String): Boolean =
-    systemAnswerHasVideo(
-        callService.getCall(callId),
-        AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) == AVAuthorizationStatusAuthorized,
-    )
