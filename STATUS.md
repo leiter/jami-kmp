@@ -32,7 +32,7 @@ signals (`VolumeChanged`, `Error`, `StunStatusFailed`, hardware de/encoding, `Me
 paths has been exercised live yet. `setDefaultModerator` was dropped from the batch: default moderators go through
 account details (`ConfigKey.DEFAULT_MODERATORS`) on every platform. macOS keeps stubs (its `.a` is not rebuilt).
 See `doc/apple-bridge-rebuild.md`.
-- **macOS target compiles (2026-11-26, `b9cdeba0`)** — 0 errors on macosArm64 and macosX64, from 98. The UIKit-free Darwin code (DaemonBridge, Settings, FileUtils, QR/Hash utils, biometrics, local prefs, …) now lives once in the `appleMain` source set; macOS got a current `HardwareService` actual. Kotlin compile, test compile and the static framework link pass; there is no macOS host app, so nothing has run. `build-jamibridge.sh`'s macOS stage still fails on UIKit code compiled against the macOS SDK.
+- **macOS target compiles (2026-11-26, `b9cdeba0`)** — *(superseded: the macOS app now runs and is on TestFlight, see "macOS" below)* 0 errors on macosArm64 and macosX64, from 98. The UIKit-free Darwin code (DaemonBridge, Settings, FileUtils, QR/Hash utils, biometrics, local prefs, …) now lives once in the `appleMain` source set; macOS got a current `HardwareService` actual. Kotlin compile, test compile and the static framework link pass; there is no macOS host app, so nothing has run. `build-jamibridge.sh`'s macOS stage still fails on UIKit code compiled against the macOS SDK.
 - **iOS video in calls** — implemented 2026-11-11 (branch `ios-video-pipeline`); **exercised in
   a real call on 2026-11-18** (build 48, iPhone ↔ Pixel) and found broken in six distinct ways.
   All six were fixed in `1cbbc3b` and shipped as TestFlight build 50, which is **not itself
@@ -349,18 +349,27 @@ Built on a Mac and run in the simulator; the Obj-C++ wrapper `.a` files were reb
   target could never link. Declared Apple targets are iosArm64, iosSimulatorArm64, macosArm64, macosX64
 
 ### macOS
-**Status:** 🟡 Compiles (2026-11-26, `b9cdeba0`); never run.
-Shared with iOS through the `appleMain` source set: DaemonBridge, Settings, database driver,
-FileUtils/QR/Hash/Time/log utilities, biometrics, local prefs, language, ringtone, battery, lock
-screen. Split per target: HardwareService, PlatformModule, notifications, permissions, pickers,
-video surfaces, CallKit and the rest of the UIKit-bound code.
+**Status:** 🟡 Runs; on TestFlight as **1.0 (1)** (2026-12-11), most features never watched.
+Plan and history: `doc/plan_macos.md` (M1–M8, all coded). Shared with iOS through the `appleMain`
+source set: DaemonBridge, Settings, database driver, FileUtils/QR/Hash/Time/log utilities,
+biometrics, notification delegate, local prefs, language, ringtone, battery, lock screen. Split per
+target: HardwareService, PlatformModule, notification service, permissions, pickers, video, CallKit
+and the rest of the UIKit-bound code.
 
-- No camera capture or video rendering (the daemon owns capture on macOS; Compose has no AppKit
-  interop for a video surface) — `VideoRenderer` is a black placeholder
-- No macOS host app: compile, test compile and the static framework link are all that is verified
-- Missing: push notifications, map view
-- `build-jamibridge.sh`'s macOS stage also fails independently, on UIKit code compiled against the
-  macOS SDK — long-standing (dates to `93df547a`), not caused by the recent wrapper work
+- Host app `macos-app/` (Compose window, sandboxed, `Jami.entitlements`). Local builds use bundle
+  id `net.jami.kmp.macos`; App Store builds share the iOS id `net.jami.iosapp` (universal
+  purchase). Release: `fastlane mac beta` from `ios-app/`.
+- Daemon built for macOS in the separate worktree `~/Projects/jami-daemon-macos`; the wrapper
+  `lib/libJamiBridge_macos.a` is committed and rebuilt with `build-jamibridge.sh --macos-only`.
+- Watched running (M3–M4, Mac ↔ phone): launch in the sandbox, account creation, contact request,
+  messages with delivered/read status, receiving a photo and a file, reactions.
+- Written but **never watched** (all in `doc/verification-queue.md` E): notifications (refused
+  for the ad-hoc signed bundle; to be checked on the TestFlight build), share picker, paste
+  images, take photo, permission prompts, audio calls + ringtone, video calls (frames pulled from
+  the daemon's sinks and drawn by Compose).
+- Missing: collaborative editor, group-call video surfaces, screen sharing, video *recording*
+  in the chat, map view (coordinates only), push notifications.
+- Open decisions: window-close behaviour, Intel (`macosX64` compiles but is not packaged).
 
 ### Desktop JVM
 **Status:** 🟠 Shell only

@@ -77,6 +77,7 @@ jami-kmp/
 │       ├── desktopMain/      # JVM/FFI daemon bridge, AWT/Swing helpers
 │       └── jsMain/           # WebSocket daemon bridge (WIP), Web API services
 ├── android-app/          # Android host — thin shell, wires Koin + renders JamiApp
+├── macos-app/            # macOS host — native AppKit app (Kotlin/Native), App Store packaging
 ├── desktop-app/          # Desktop JVM host — Compose Desktop window + entry point
 └── web-app/              # Web host — Kotlin/JS entry point
 ```
@@ -156,7 +157,7 @@ The task is deliberately not wired into the build.
 
 ## Known Gaps
 
-Current gaps and their status (push delivery, macOS compile, iOS video verification, desktop/web bridges, …) are tracked in **`STATUS.md` → "Known Gaps"**. Read it before starting work on any of those areas.
+Current gaps and their status (push delivery, macOS unverified features, iOS video verification, desktop/web bridges, …) are tracked in **`STATUS.md` → "Known Gaps"**. Read it before starting work on any of those areas.
 The whole open-task list, checked against the code, is **`doc/open-tasks-2026-11-24.md`**.
 
 Features that are written and compile but have **never been watched run on hardware** are collected
@@ -176,7 +177,7 @@ not comparable; count the interface body if you want to reproduce this one.
 |----------|---------------|--------|
 | Android | JNI via SWIG-generated bindings + `libjami-core-jni.so` | Working, `arm64-v8a` only — the `.so` must be paired, see below |
 | iOS | Kotlin/Native C interop via `JamiBridge.def` / `JamiBridgeWrapper.mm` | Working |
-| macOS | Kotlin/Native C interop, shared with iOS via `appleMain` | Compiles (2026-11-26); never run, no host app |
+| macOS | Kotlin/Native C interop, shared with iOS via `appleMain` | Runs (`macos-app/`); TestFlight 1.0 (1) on 2026-12-11; calls/video unverified — see `doc/plan_macos.md` |
 | Desktop | JVM FFI or socket bridge | No-op stubs (deprioritised) |
 | Web/JS | WebSocket / HTTP | REST stubs (experimental) |
 
@@ -220,10 +221,12 @@ fails at *link* time with undefined libjami symbols.
   (it wins over the project's) rather than the repo. Full detail, including why `./gradlew --stop`
   cannot be trusted and how to tell a dead build from a slow one:
   `ios-app/fastlane/RELEASING.md`.
-- The only committed binaries are `lib/libJamiBridge_ios.a` and `lib/libJamiBridge_iossim.a`,
-  the compiled ObjC++ wrapper. Rebuilding them with
+- The only committed binaries are `lib/libJamiBridge_ios.a`, `lib/libJamiBridge_iossim.a` and
+  `lib/libJamiBridge_macos.a`, the compiled ObjC++ wrapper. Rebuilding them with
   `shared/src/nativeInterop/cinterop/JamiBridge/build-jamibridge.sh` **overwrites tracked
-  files** — commit unrelated work first.
+  files** — commit unrelated work first. `--macos-only` rebuilds just the macOS one, against the
+  daemon in the separate worktree `~/Projects/jami-daemon-macos` (`scripts/make_macos_links.py`
+  links `lib-macos/`); details in `doc/plan_macos.md`.
 
 Full detail, including the symptom when it is missing:
 `shared/src/nativeInterop/cinterop/JamiBridge/README.md`.
