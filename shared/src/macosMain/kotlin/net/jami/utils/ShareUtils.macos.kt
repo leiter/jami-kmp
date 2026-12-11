@@ -16,26 +16,42 @@
  */
 package net.jami.utils
 
-import platform.AppKit.NSSharingService
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.AppKit.NSApp
+import kotlinx.cinterop.useContents
+import platform.Foundation.NSMinYEdge
+import platform.AppKit.NSSharingServicePicker
+import platform.AppKit.NSWorkspace
+import platform.Foundation.NSMakeRect
+import platform.Foundation.NSURL
 
-actual fun shareText(subject: String, body: String) {
-    val items = listOf(body)
-    val services = NSSharingService.sharingServicesForItems(items)
-    // Pick the first available share service (mail, messages, airdrop, etc.)
-    val service = services.firstOrNull() as? NSSharingService ?: return
-    service.performWithItems(items)
+/**
+ * The system share menu (Mail, Messages, AirDrop, Notes, …), as on iOS's activity sheet. This
+ * used to perform the *first* service the system listed, without asking — usually Mail or
+ * AirDrop, whichever came first. Anchored at the middle of the front window: the share actions
+ * are in menus and dialogs that are gone by the time this runs, so there is no button to point at.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun showSharePicker(items: List<Any>) {
+    val view = (NSApp?.keyWindow ?: NSApp?.mainWindow)?.contentView ?: return
+    val anchor = view.bounds.let { b ->
+        b.useContents { NSMakeRect(size.width / 2, size.height / 2, 1.0, 1.0) }
+    }
+    NSSharingServicePicker(items = items).showRelativeToRect(anchor, ofView = view, preferredEdge = NSMinYEdge)
 }
 
-actual fun shareFile(path: String) {
-    val fileUrl = platform.Foundation.NSURL.fileURLWithPath(path)
-    val items = listOf(fileUrl)
-    val services = NSSharingService.sharingServicesForItems(items)
-    val service = services.firstOrNull() as? NSSharingService ?: return
-    service.performWithItems(items)
-}
+actual fun shareText(subject: String, body: String) = showSharePicker(listOf(body))
+
+actual fun shareFile(path: String) = showSharePicker(listOf(NSURL.fileURLWithPath(path)))
 
 actual fun openFile(path: String): Boolean =
-    platform.AppKit.NSWorkspace.sharedWorkspace.openURL(platform.Foundation.NSURL.fileURLWithPath(path))
+    NSWorkspace.sharedWorkspace.openURL(NSURL.fileURLWithPath(path))
 
-/** No per-app permission page to open on this platform. */
-actual fun openAppSettings(): Boolean = false
+/**
+ * Privacy & Security in System Settings, where the camera, microphone and contacts switches
+ * are. macOS has no per-app page; the pane lists Jami under each permission it asked for.
+ */
+actual fun openAppSettings(): Boolean {
+    val url = NSURL.URLWithString("x-apple.systempreferences:com.apple.preference.security?Privacy") ?: return false
+    return NSWorkspace.sharedWorkspace.openURL(url)
+}
