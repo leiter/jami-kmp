@@ -18,7 +18,9 @@ package net.jami.services
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -29,7 +31,11 @@ import net.jami.model.ConfigKey
 import net.jami.testHardwareService
 import net.jami.ui.platform.CollabEditorPage
 import net.jami.ui.platform.jsString
+import net.jami.ui.viewmodel.CollabEditorMessage
 import net.jami.ui.viewmodel.CollabEditorViewModel
+import net.jami.ui.viewmodel.ExportFormat
+import net.jami.ui.viewmodel.VersionRow
+import net.jami.utils.FileUtils
 import net.jami.ui.viewmodel.DocumentFont
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -37,6 +43,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -46,17 +54,26 @@ class CollabEditorViewModelTest {
     private companion object {
         const val ME = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         const val KEY = "acc1:conv1:doc1"
+        /** Relative to the test's working directory, which both test runs put under the module. */
+        const val EXPORT_ROOT = "build/collab-export-test"
     }
 
     /** Records what the view model asks of the page, and answers `fonts`. */
     private class FakePage : CollabEditorPage {
         val calls = mutableListOf<Pair<String, List<String>>>()
+        val answers = mutableMapOf<String, String?>()
+        var printed: String? = null
         override fun call(function: String, vararg args: String) {
             calls += function to args.toList()
         }
         override fun ask(function: String, vararg args: String, then: (String?) -> Unit) {
             calls += function to args.toList()
             if (function == "fonts") then(jsString("""[{"id":"serif","family":"Serif"}]"""))
+            else if (function in answers) then(answers[function])
+        }
+        override fun print(jobName: String): Boolean {
+            printed = jobName
+            return true
         }
         fun of(function: String) = calls.filter { it.first == function }.map { it.second }
     }
@@ -76,7 +93,12 @@ class CollabEditorViewModelTest {
         stub.collabDocuments["acc1:conv1"] = mutableListOf(mapOf("id" to "doc1", "displayName" to "Plan", "author" to author))
         val dispatcher = StandardTestDispatcher(testScheduler)
         val collab = CollaborationService(stub, accounts, dispatcher)
-        val vm = CollabEditorViewModel(collab, accounts, CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()), dispatcher)
+        val vm = CollabEditorViewModel(
+            collab, accounts, CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob()), dispatcher,
+            deviceRuntimeService = object : DeviceRuntimeService by StubDeviceRuntimeService() {
+                override fun getCachePath() = EXPORT_ROOT
+            },
+        )
         val page = FakePage()
         vm.attachPage(page)
         return Env(vm, stub, collab, page)
@@ -259,5 +281,178 @@ class CollabEditorViewModelTest {
         env.vm.onCleared()
         advanceUntilIdle()
         assertTrue(env.stub.collabOpen.isEmpty())
+    }
+
+    // ==================== Phase 5: history, images, export ====================
+
+    private fun TestScope.messagesOf(vm: CollabEditorViewModel): List<CollabEditorMessage> {
+        val seen = mutableListOf<CollabEditorMessage>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.messages.collect { seen += it } }
+        return seen
+    }
+
+    private suspend fun TestScope.opened(env: Env) {
+        env.vm.start("acc1", "conv1", "doc1", "Plan")
+        env.vm.onReady()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun historyNamesItsAuthorsAndShowsAVersion() = runTest {
+        val env = setUp()
+        val bob = "b".repeat(40)
+        env.stub.collabHistory[KEY] = listOf(
+            mapOf("id" to "c2", "author" to bob, "timestamp" to "200", "deltas" to "3"),
+            mapOf("id" to "c1", "author" to ME, "timestamp" to "100"),
+        )
+        env.stub.collabStateAt["$KEY:c1"] = byteArrayOf(7, 7)
+        opened(env)
+        env.vm.showHistory()
+        advanceUntilIdle()
+        val rows = assertNotNull(env.vm.state.value.history)
+        assertEquals(listOf("c2", "c1"), rows.map { it.commitId })
+        assertEquals("bbbbbbbb", rows[0].authorName)
+        assertEquals(3, rows[0].deltas)
+        assertEquals(200_000L, rows[0].timestamp)
+        assertTrue(rows[1].isMe)
+
+        env.vm.showVersion(rows[1])
+        advanceUntilIdle()
+        assertNull(env.vm.state.value.history)
+        assertEquals("c1", env.vm.state.value.shownVersion?.commitId)
+        assertEquals(listOf(listOf(jsString(b64(7, 7)))), env.page.of("showVersion"))
+
+        env.vm.leaveVersion()
+        assertNull(env.vm.state.value.shownVersion)
+        assertEquals(1, env.page.of("leaveVersion").size)
+    }
+
+    @Test
+    fun anEmptyHistorySaysSo() = runTest {
+        val env = setUp()
+        val messages = messagesOf(env.vm)
+        opened(env)
+        env.vm.showHistory()
+        advanceUntilIdle()
+        assertNull(env.vm.state.value.history)
+        assertEquals(listOf<CollabEditorMessage>(CollabEditorMessage.NoHistory), messages)
+    }
+
+    @Test
+    fun restoringFollowsThePagesAnswer() = runTest {
+        val env = setUp()
+        env.stub.collabHistory[KEY] = listOf(mapOf("id" to "c1", "author" to ME, "timestamp" to "100"))
+        env.stub.collabStateAt["$KEY:c1"] = byteArrayOf(1)
+        val messages = messagesOf(env.vm)
+        opened(env)
+        val row = VersionRow("c1", null, true, 100_000, 0)
+
+        env.vm.showVersion(row); advanceUntilIdle()
+        env.page.answers["restoreVersion"] = null
+        env.vm.restoreVersion(); advanceUntilIdle()
+        assertEquals(row, env.vm.state.value.shownVersion, "a failed restore keeps the way back")
+
+        env.page.answers["restoreVersion"] = "false"
+        env.vm.restoreVersion(); advanceUntilIdle()
+        assertNull(env.vm.state.value.shownVersion)
+
+        env.vm.showVersion(row); advanceUntilIdle()
+        env.page.answers["restoreVersion"] = "true"
+        env.vm.restoreVersion(); advanceUntilIdle()
+        assertNull(env.vm.state.value.shownVersion)
+        assertEquals(
+            listOf(CollabEditorMessage.RestoreFailed, CollabEditorMessage.VersionUnchanged, CollabEditorMessage.VersionRestored),
+            messages,
+        )
+    }
+
+    @Test
+    fun anImageIsStoredThenInsertedAndATooLargeOneRefused() = runTest {
+        val env = setUp()
+        val messages = messagesOf(env.vm)
+        opened(env)
+        env.vm.attachImage(ByteArray(CollabEditorViewModel.MAX_ATTACHMENT_BYTES + 1), 1, 1)
+        advanceUntilIdle()
+        assertEquals(listOf<CollabEditorMessage>(CollabEditorMessage.ImageTooLarge), messages)
+        assertTrue(env.page.of("insertImage").isEmpty())
+
+        env.vm.attachImage(byteArrayOf(0x89.toByte(), 'P'.code.toByte()), 10, 20)
+        advanceUntilIdle()
+        val id = env.page.of("insertImage").single()
+        assertEquals(listOf("10", "20"), id.drop(1))
+        assertTrue(env.stub.collabAttachments.keys.any { it.startsWith("$KEY:") })
+    }
+
+    @Test
+    fun anExportCarriesItsPicturesAndIsHandedOver() = runTest {
+        val env = setUp()
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0, 0, 0, 0, 0)
+        env.stub.collabAttachments["$KEY:att1"] = png
+        env.page.answers["exportAs"] =
+            """{"text":"<img src=\"S0:att1\"> and S0:att1x","attachments":["att1"],"scheme":"S0:"}"""
+        val messages = messagesOf(env.vm)
+        opened(env)
+        env.vm.export(ExportFormat.HTML)
+        advanceUntilIdle()
+        val share = assertIs<CollabEditorMessage.ShareFile>(messages.single())
+        assertTrue(share.path.endsWith("/Plan.html"), share.path)
+        val text = assertNotNull(FileUtils.readText(share.path))
+        val uri = "data:image/png;base64," + Base64.Default.encode(png)
+        assertEquals("<img src=\"$uri\"> and ${uri}x", text)
+        assertEquals(listOf(jsString("html"), jsString("Plan"), "[]"), env.page.of("exportAs").single())
+        FileUtils.deleteFile(share.path)
+    }
+
+    @Test
+    fun missingPicturesAreAskedAboutThenLeftOut() = runTest {
+        val env = setUp()
+        env.page.answers["exportAs"] = """{"text":"x S0:att9","attachments":["att9"],"scheme":"S0:"}"""
+        val messages = messagesOf(env.vm)
+        opened(env)
+        env.vm.export(ExportFormat.MARKDOWN)
+        advanceUntilIdle()
+        assertEquals(1, env.vm.state.value.missingImages)
+        assertTrue(messages.isEmpty())
+
+        env.page.answers["exportAs"] = """{"text":"x","attachments":[],"scheme":"S1:"}"""
+        env.vm.exportAnyway()
+        advanceUntilIdle()
+        assertEquals(0, env.vm.state.value.missingImages)
+        assertEquals("""["att9"]""", env.page.of("exportAs").last()[2])
+        val share = assertIs<CollabEditorMessage.ShareFile>(messages.single())
+        assertTrue(share.path.endsWith("/Plan.md"))
+        FileUtils.deleteFile(share.path)
+    }
+
+    @Test
+    fun aBrokenExportAnswerIsAnError() = runTest {
+        val env = setUp()
+        env.page.answers["exportAs"] = "null"
+        val messages = messagesOf(env.vm)
+        opened(env)
+        env.vm.export(ExportFormat.TEXT)
+        advanceUntilIdle()
+        assertEquals(listOf<CollabEditorMessage>(CollabEditorMessage.ExportFailed), messages)
+    }
+
+    @Test
+    fun pdfIsPrintedUnderTheDocumentsName() = runTest {
+        val env = setUp()
+        opened(env)
+        env.vm.exportToPdf()
+        assertEquals("Plan", env.page.printed)
+    }
+
+    @Test
+    fun picturesAreMatchedLongestNameFirstAndFileNamesCleaned() {
+        val out = CollabEditorViewModel.embedPictures(
+            mapOf("a" to byteArrayOf(1), "ab" to byteArrayOf(2)),
+            "S:ab S:a S:zz",
+            "S:",
+        )
+        assertEquals("data:application/octet-stream;base64,Ag== data:application/octet-stream;base64,AQ== S:zz", out)
+        assertEquals("a b.md", CollabEditorViewModel.exportFileName(" a/b ", "md"))
+        assertEquals("Document.txt", CollabEditorViewModel.exportFileName("", "txt"))
+        assertEquals("%C3%A9%20x", CollabEditorViewModel.uriComponent("é x"))
     }
 }

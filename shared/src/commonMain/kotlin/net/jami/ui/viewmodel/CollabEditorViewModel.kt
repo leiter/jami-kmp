@@ -45,6 +45,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import net.jami.model.Uri
 import net.jami.services.AccountService
 import net.jami.services.CollaborationService
+import net.jami.services.DeviceRuntimeService
+import net.jami.utils.FileUtils
 import net.jami.ui.platform.CollabEditorHost
 import net.jami.ui.platform.CollabEditorPage
 import net.jami.ui.platform.jsString
@@ -88,10 +90,45 @@ data class CollabEditorState(
     val fonts: List<DocumentFont> = emptyList(),
     /** Non-null once the document was removed: true for everyone, false for this device. */
     val removedEverywhere: Boolean? = null,
+    /** The checkpoints to choose from while the history is open; null when it is not. */
+    val history: List<VersionRow>? = null,
+    /** The version being read instead of the document, or null. */
+    val shownVersion: VersionRow? = null,
+    /** Pictures an export could not include, waiting for the user to say whether to go on. */
+    val missingImages: Int = 0,
 )
+
+/**
+ * A checkpoint as the history lists it. [authorName] is null when the author is not known at
+ * all; [isMe] lets the screen say "You" in the user's language.
+ */
+data class VersionRow(
+    val commitId: String,
+    val authorName: String?,
+    val isMe: Boolean,
+    /** Milliseconds. */
+    val timestamp: Long,
+    val deltas: Int,
+)
+
+/** What the page can write a document out as, besides PDF, which is printed. */
+enum class ExportFormat(val pageName: String, val extension: String) {
+    HTML("html", "html"),
+    MARKDOWN("md", "md"),
+    TEXT("txt", "txt"),
+}
 
 sealed class CollabEditorMessage {
     data object SendFailed : CollabEditorMessage()
+    data object NoHistory : CollabEditorMessage()
+    data object VersionRestored : CollabEditorMessage()
+    data object VersionUnchanged : CollabEditorMessage()
+    data object RestoreFailed : CollabEditorMessage()
+    data object ImageTooLarge : CollabEditorMessage()
+    data object ImageFailed : CollabEditorMessage()
+    data object ExportFailed : CollabEditorMessage()
+    /** An exported copy written to [path], for the screen to hand to the share sheet. */
+    data class ShareFile(val path: String) : CollabEditorMessage()
 }
 
 /**
@@ -111,6 +148,8 @@ class CollabEditorViewModel(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
     /** Where the closing call runs once [scope] is cancelled. */
     private val closeDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    /** Where exported copies are written; without it there is no export but PDF. */
+    private val deviceRuntimeService: DeviceRuntimeService? = null,
 ) : ViewModel(), CollabEditorHost {
 
     private val _state = MutableStateFlow(CollabEditorState())
@@ -398,6 +437,217 @@ class CollabEditorViewModel(
         }
     }
 
+    // ==================== History ====================
+
+    /** Open the list of checkpoints; says so instead when there is none. */
+    fun showHistory() {
+        scope.launch {
+            val versions = try {
+                collaborationService.history(accountId, conversation, documentId, HISTORY_LIMIT)
+            } catch (e: Exception) {
+                Log.e(TAG, "history", e)
+                return@launch
+            }
+            if (versions.isEmpty()) {
+                _messages.emit(CollabEditorMessage.NoHistory)
+                return@launch
+            }
+            // A checkpoint is written by whoever made the changes it holds: without a name
+            // against each entry the history of a shared document reads as one person's.
+            val self = selfId()
+            val rows = versions.map { v ->
+                val author = v.author.takeIf { it.isNotEmpty() }
+                val id = author?.let { Uri.fromString(it).rawRingId }
+                val isMe = id != null && id == self
+                val name = when {
+                    author == null || isMe -> null
+                    else -> nameOf(author)
+                }
+                VersionRow(v.commitId, name, isMe, v.timestamp * 1000, v.deltas)
+            }
+            _state.update { it.copy(history = rows) }
+        }
+    }
+
+    fun dismissHistory() = _state.update { it.copy(history = null) }
+
+    /** Read [version] in place of the document, which keeps taking everyone's changes. */
+    fun showVersion(version: VersionRow) {
+        _state.update { it.copy(history = null) }
+        scope.launch {
+            val past = try {
+                collaborationService.stateAt(accountId, conversation, documentId, version.commitId)
+            } catch (e: Exception) {
+                Log.e(TAG, "version", e)
+                return@launch
+            }
+            if (past.isEmpty()) {
+                Log.e(TAG, "version ${version.commitId}: no state")
+                return@launch
+            }
+            call("showVersion", jsString(encode(past)))
+            _state.update { it.copy(shownVersion = version) }
+        }
+    }
+
+    fun leaveVersion() {
+        call("leaveVersion")
+        _state.update { it.copy(shownVersion = null) }
+    }
+
+    /**
+     * Make the document say again what the version being read says — an ordinary edit that
+     * travels the usual way, never a rewind only this replica agreed to. The version bar stays
+     * until the page says it left the version: removing it on a failure would leave a
+     * read-only document with no way back.
+     */
+    fun restoreVersion() {
+        val page = page ?: return
+        page.ask("restoreVersion") { answer ->
+            scope.launch {
+                when (answer) {
+                    "true" -> {
+                        _state.update { it.copy(shownVersion = null) }
+                        _messages.emit(CollabEditorMessage.VersionRestored)
+                    }
+                    "false" -> {
+                        _state.update { it.copy(shownVersion = null) }
+                        _messages.emit(CollabEditorMessage.VersionUnchanged)
+                    }
+                    else -> _messages.emit(CollabEditorMessage.RestoreFailed)
+                }
+            }
+        }
+    }
+
+    // ==================== Images ====================
+
+    /**
+     * Add a picture to the document at the caret. [width] and [height] lay it out before its
+     * bytes are drawn; 0 when unknown.
+     */
+    fun attachImage(bytes: ByteArray, width: Int, height: Int) {
+        scope.launch {
+            if (bytes.size > MAX_ATTACHMENT_BYTES) {
+                _messages.emit(CollabEditorMessage.ImageTooLarge)
+                return@launch
+            }
+            val id = try {
+                collaborationService.addAttachment(accountId, conversation, documentId, bytes)
+            } catch (e: Exception) {
+                Log.e(TAG, "attachment", e)
+                ""
+            }
+            if (id.isEmpty()) {
+                _messages.emit(CollabEditorMessage.ImageFailed)
+                return@launch
+            }
+            call("insertImage", jsString(id), width.coerceAtLeast(0).toString(), height.coerceAtLeast(0).toString())
+        }
+    }
+
+    fun imageUnreadable() {
+        _messages.tryEmit(CollabEditorMessage.ImageFailed)
+    }
+
+    // ==================== Export ====================
+
+    private var pendingExport: Pair<ExportFormat, List<String>>? = null
+
+    /** PDF is not written by the page: the platform prints the page itself, pictures and all. */
+    fun exportToPdf() {
+        val name = _state.value.documentName
+        val printed = page?.print(name.ifEmpty { "Document" }) ?: false
+        if (!printed) _messages.tryEmit(CollabEditorMessage.ExportFailed)
+    }
+
+    /**
+     * Write the document out as [format], with the bytes of every picture put in where the page
+     * named one, and hand the file over.
+     *
+     * @param without pictures already known to be missing, left out by the page.
+     */
+    fun export(format: ExportFormat, without: List<String> = emptyList()) {
+        val page = page ?: return
+        val dropped = JsonArray(without.map { JsonPrimitive(it) }).toString()
+        page.ask("exportAs", jsString(format.pageName), jsString(_state.value.documentName), dropped) { answer ->
+            scope.launch { written(format, without, answer) }
+        }
+    }
+
+    /** The user chose to export without the pictures this device does not hold. */
+    fun exportAnyway() {
+        val (format, without) = pendingExport ?: return
+        pendingExport = null
+        _state.update { it.copy(missingImages = 0) }
+        export(format, without)
+    }
+
+    fun cancelExport() {
+        pendingExport = null
+        _state.update { it.copy(missingImages = 0) }
+    }
+
+    private suspend fun written(format: ExportFormat, without: List<String>, answer: String?) {
+        val written = try {
+            if (answer.isNullOrEmpty() || answer == "null") null else Json.parseToJsonElement(answer).jsonObject
+        } catch (e: Exception) {
+            Log.e(TAG, "export", e)
+            null
+        }
+        val scheme = (written?.get("scheme") as? JsonPrimitive)?.content.orEmpty()
+        if (written == null || scheme.isEmpty()) {
+            _messages.emit(CollabEditorMessage.ExportFailed)
+            return
+        }
+        val text = (written["text"] as? JsonPrimitive)?.content.orEmpty()
+        val named = (written["attachments"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+        if (named.isEmpty()) {
+            share(text, format)
+            return
+        }
+        // One this device does not hold answers with nothing rather than failing; a failure
+        // is the export breaking, and is reported as that.
+        val bytes = try {
+            named.associateWith { collaborationService.attachment(accountId, conversation, documentId, it) }
+        } catch (e: Exception) {
+            Log.e(TAG, "export", e)
+            _messages.emit(CollabEditorMessage.ExportFailed)
+            return
+        }
+        val absent = named.filter { bytes[it]?.isEmpty() != false }
+        if (absent.isEmpty()) {
+            share(embedPictures(bytes, text, scheme), format)
+        } else {
+            // Together with the ones already left out: a picture dropped once stays dropped.
+            pendingExport = format to (without + absent)
+            _state.update { it.copy(missingImages = absent.size) }
+        }
+    }
+
+    private suspend fun share(text: String, format: ExportFormat) {
+        val path = exportFile(text, format.extension)
+        if (path == null) _messages.emit(CollabEditorMessage.ExportFailed)
+        else _messages.emit(CollabEditorMessage.ShareFile(path))
+    }
+
+    /**
+     * The copy as a file named after the document, in a directory of its own: two exports of one
+     * document share a file name, and the second must not overwrite a copy still being read.
+     */
+    private fun exportFile(text: String, extension: String): String? {
+        val root = deviceRuntimeService?.getCachePath() ?: return null
+        return try {
+            val directory = FileUtils.joinPath(root, "collab-export", randomDirectoryName())
+            FileUtils.mkdirs(directory)
+            val path = FileUtils.joinPath(directory, exportFileName(_state.value.documentName, extension))
+            if (FileUtils.writeText(path, text)) path else null
+        } catch (e: Exception) {
+            Log.e(TAG, "export", e)
+            null
+        }
+    }
+
     // ==================== Participants ====================
 
     private fun showParticipants() {
@@ -411,9 +661,16 @@ class CollabEditorViewModel(
      */
     private fun peerFor(peerId: String): Pair<String, String> {
         val color = peers[peerId]?.second ?: CURSOR_COLORS[peers.size % CURSOR_COLORS.size]
-        val contact = accountService.getAccount(accountId)?.getContactFromCache(Uri.fromString(peerId))
-        val name = contact?.displayUsername?.takeIf { it.isNotBlank() } ?: shortId(peerId)
+        val name = nameOf(peerId)
         return (name to color).also { peers[peerId] = it }
+    }
+
+    /** A peer's profile name or registered name; a fragment of the id when neither is known. */
+    private fun nameOf(peer: String): String {
+        val contact = accountService.getAccount(accountId)?.getContactFromCache(Uri.fromString(peer))
+        return contact?.displayName?.takeIf { it.isNotBlank() }
+            ?: contact?.username?.takeIf { it.isNotBlank() }
+            ?: shortId(Uri.fromString(peer).rawRingId)
     }
 
     // ==================== Plumbing ====================
@@ -450,5 +707,72 @@ class CollabEditorViewModel(
         const val AWARENESS_INTERVAL_MS = 200L
         val CURSOR_COLORS = listOf("#E53935", "#1E88E5", "#43A047", "#FB8C00", "#8E24AA", "#00ACC1", "#F4511E")
         fun shortId(id: String) = if (id.length > 8) id.substring(0, 8) else id
+
+        const val HISTORY_LIMIT = 50
+
+        /** The daemon's own ceiling for one attachment. */
+        const val MAX_ATTACHMENT_BYTES = 16 * 1024 * 1024
+
+        private fun randomDirectoryName(): String =
+            (1..16).joinToString("") { kotlin.random.Random.nextInt(16).toString(16) }
+
+        /** The document's name made into something a file system takes. */
+        fun exportFileName(documentName: String, extension: String): String {
+            var name = documentName
+                .map { if (it.isISOControl() || it in "/\\:*?\"<>|") ' ' else it }
+                .joinToString("")
+                .trim()
+            if (name.isEmpty()) name = "Document"
+            return "${name.take(80).trim()}.$extension"
+        }
+
+        /** A picture's name as the page wrote it: `encodeURIComponent` of its attachment id. */
+        fun uriComponent(id: String): String {
+            val unreserved = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
+            val hex = "0123456789ABCDEF"
+            val out = StringBuilder()
+            for (byte in id.encodeToByteArray()) {
+                val c = (byte.toInt() and 0xFF).toChar()
+                if (byte >= 0 && unreserved.indexOf(c) >= 0) out.append(c)
+                else out.append('%').append(hex[(byte.toInt() shr 4) and 0xF]).append(hex[byte.toInt() and 0xF])
+            }
+            return out.toString()
+        }
+
+        /**
+         * The bytes of each picture, as a data URI, in place of the name the page wrote it under.
+         * [scheme] is drawn afresh by the page for every export, so a peer writing out what looks
+         * like a picture's name cannot have these bytes put in its place. In one pass: replacing
+         * one picture at a time would copy the whole document once per picture.
+         */
+        @OptIn(ExperimentalEncodingApi::class)
+        fun embedPictures(bytes: Map<String, ByteArray>, text: String, scheme: String): String {
+            val pictures = HashMap<String, String>(bytes.size)
+            val names = ArrayList<String>(bytes.size)
+            for ((id, data) in bytes) {
+                val name = uriComponent(id)
+                names += name
+                if (data.isNotEmpty()) {
+                    pictures[name] = "data:${net.jami.ui.platform.guessImageMimeType(data)};base64,${Base64.Default.encode(data)}"
+                }
+            }
+            val parts = text.split(scheme)
+            if (parts.size == 1 || names.isEmpty()) return text
+            // An id is written with encodeURIComponent, which leaves brackets alone, and one id
+            // can open another: match the longest name first.
+            names.sortByDescending { it.length }
+            val out = StringBuilder(text.length)
+            out.append(parts[0])
+            for (part in parts.drop(1)) {
+                val name = names.firstOrNull { part.startsWith(it) }
+                val picture = name?.let { pictures[it] }
+                if (picture == null) {
+                    out.append(scheme).append(part)
+                    continue
+                }
+                out.append(picture).append(part, name.length, part.length)
+            }
+            return out.toString()
+        }
     }
 }

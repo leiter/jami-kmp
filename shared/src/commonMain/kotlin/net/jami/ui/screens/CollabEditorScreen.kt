@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,6 +34,10 @@ import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.FormatAlignJustify
@@ -122,7 +127,40 @@ import jami_kmp.shared.generated.resources.collab_send_error
 import jami_kmp.shared.generated.resources.collab_undo
 import jami_kmp.shared.generated.resources.collab_untitled
 import jami_kmp.shared.generated.resources.content_desc_back
+import jami_kmp.shared.generated.resources.menu_overflow
+import jami_kmp.shared.generated.resources.conversation_info_contact_you
+import jami_kmp.shared.generated.resources.collab_history
+import jami_kmp.shared.generated.resources.collab_no_history
+import jami_kmp.shared.generated.resources.collab_version_leave
+import jami_kmp.shared.generated.resources.collab_version_shown
+import jami_kmp.shared.generated.resources.collab_version_restore
+import jami_kmp.shared.generated.resources.collab_version_restored
+import jami_kmp.shared.generated.resources.collab_version_unchanged
+import jami_kmp.shared.generated.resources.collab_version_restore_error
+import jami_kmp.shared.generated.resources.collab_version_by
+import jami_kmp.shared.generated.resources.collab_version_deltas
+import jami_kmp.shared.generated.resources.collab_export
+import jami_kmp.shared.generated.resources.collab_export_pdf
+import jami_kmp.shared.generated.resources.collab_export_html
+import jami_kmp.shared.generated.resources.collab_export_markdown
+import jami_kmp.shared.generated.resources.collab_export_text
+import jami_kmp.shared.generated.resources.collab_export_missing_images
+import jami_kmp.shared.generated.resources.collab_export_anyway
+import jami_kmp.shared.generated.resources.collab_export_error
+import jami_kmp.shared.generated.resources.collab_image_error
+import jami_kmp.shared.generated.resources.collab_image_too_large
+import jami_kmp.shared.generated.resources.collab_format_image
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import net.jami.di.getViewModel
+import net.jami.ui.platform.FilePickerEffect
+import net.jami.ui.utils.toImageBitmap
+import net.jami.ui.viewmodel.ExportFormat
+import net.jami.utils.FileUtils
+import net.jami.utils.shareFile
 import net.jami.ui.platform.CollabEditorAssets
 import net.jami.ui.platform.CollabEditorView
 import net.jami.ui.theme.JamiTheme
@@ -188,16 +226,42 @@ fun CollabEditorScreen(
     val assets = rememberEditorAssets()
     var showRename by remember { mutableStateOf(false) }
     var showLink by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showExport by remember { mutableStateOf(false) }
+    var pickImage by remember { mutableStateOf(false) }
+    var pickedImage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(documentId) { viewModel.start(accountId, conversationId, documentId, initialName) }
 
-    val sendError = stringResource(Res.string.collab_send_error)
+    val texts = mapOf(
+        CollabEditorMessage.SendFailed to stringResource(Res.string.collab_send_error),
+        CollabEditorMessage.NoHistory to stringResource(Res.string.collab_no_history),
+        CollabEditorMessage.VersionRestored to stringResource(Res.string.collab_version_restored),
+        CollabEditorMessage.VersionUnchanged to stringResource(Res.string.collab_version_unchanged),
+        CollabEditorMessage.RestoreFailed to stringResource(Res.string.collab_version_restore_error),
+        CollabEditorMessage.ImageTooLarge to stringResource(Res.string.collab_image_too_large),
+        CollabEditorMessage.ImageFailed to stringResource(Res.string.collab_image_error),
+        CollabEditorMessage.ExportFailed to stringResource(Res.string.collab_export_error),
+    )
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             when (message) {
-                CollabEditorMessage.SendFailed -> snackbarHostState.showSnackbar(sendError)
+                is CollabEditorMessage.ShareFile -> runCatching { shareFile(message.path) }
+                else -> texts[message]?.let { snackbarHostState.showSnackbar(it) }
             }
         }
+    }
+
+    FilePickerEffect(show = pickImage, mimeTypes = listOf("image/*")) { path ->
+        pickImage = false
+        pickedImage = path
+    }
+    LaunchedEffect(pickedImage) {
+        val path = pickedImage ?: return@LaunchedEffect
+        pickedImage = null
+        val image = withContext(Dispatchers.Default) { readImage(path) }
+        if (image == null) viewModel.imageUnreadable()
+        else viewModel.attachImage(image.bytes, image.width, image.height)
     }
     LaunchedEffect(viewModel) {
         viewModel.externalLinks.collect { url -> runCatching { uriHandler.openUri(url) } }
@@ -225,9 +289,34 @@ fun CollabEditorScreen(
                     }
                 },
                 actions = {
-                    if (state.canRename) {
-                        IconButton(onClick = { showRename = true }) {
-                            Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.collab_rename))
+                    if (!state.isLoading && !state.openFailed) {
+                        Box {
+                            IconButton(onClick = { showMenu = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(Res.string.menu_overflow))
+                            }
+                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                if (state.canRename) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.collab_rename)) },
+                                        leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                        onClick = { showMenu = false; showRename = true },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.collab_history)) },
+                                    leadingIcon = { Icon(Icons.Default.History, null) },
+                                    onClick = { showMenu = false; viewModel.showHistory() },
+                                )
+                                // A past version is shown over the document, which is what would
+                                // be written: exporting then would not be what is on screen.
+                                if (state.shownVersion == null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(Res.string.collab_export)) },
+                                        leadingIcon = { Icon(Icons.Default.Share, null) },
+                                        onClick = { showMenu = false; showExport = true },
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -236,12 +325,21 @@ fun CollabEditorScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (!state.isLoading && !state.openFailed) {
+            val shown = state.shownVersion
+            if (shown != null) {
+                VersionBar(
+                    label = stringResource(Res.string.collab_version_shown, formatVersionTime(shown.timestamp)),
+                    onLeave = viewModel::leaveVersion,
+                    onRestore = viewModel::restoreVersion,
+                )
+                HorizontalDivider()
+            } else if (!state.isLoading && !state.openFailed) {
                 FormatBar(
                     formats = state.formats,
                     fonts = state.fonts,
                     viewModel = viewModel,
                     onLink = { showLink = true },
+                    onImage = { pickImage = true },
                 )
                 HorizontalDivider()
             }
@@ -285,6 +383,66 @@ fun CollabEditorScreen(
                 )
             },
             confirmButton = { TextButton(onClick = onBack) { Text(stringResource(Res.string.action_ok)) } },
+        )
+    }
+
+    state.history?.let { versions ->
+        val you = stringResource(Res.string.conversation_info_contact_you)
+        AlertDialog(
+            onDismissRequest = viewModel::dismissHistory,
+            title = { Text(stringResource(Res.string.collab_history)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    versions.forEach { version ->
+                        val time = formatVersionTime(version.timestamp)
+                        val who = if (version.isMe) you else version.authorName
+                        val label = when {
+                            who == null -> time
+                            version.deltas > 0 -> stringResource(Res.string.collab_version_deltas, who, time, version.deltas)
+                            else -> stringResource(Res.string.collab_version_by, who, time)
+                        }
+                        TextButton(onClick = { viewModel.showVersion(version) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(label, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = viewModel::dismissHistory) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+
+    if (showExport) {
+        val choices = listOf<Pair<StringResource, () -> Unit>>(
+            Res.string.collab_export_pdf to viewModel::exportToPdf,
+            Res.string.collab_export_html to { viewModel.export(ExportFormat.HTML) },
+            Res.string.collab_export_markdown to { viewModel.export(ExportFormat.MARKDOWN) },
+            Res.string.collab_export_text to { viewModel.export(ExportFormat.TEXT) },
+        )
+        AlertDialog(
+            onDismissRequest = { showExport = false },
+            title = { Text(stringResource(Res.string.collab_export)) },
+            text = {
+                Column {
+                    choices.forEach { (label, action) ->
+                        TextButton(onClick = { showExport = false; action() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(label), modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { showExport = false }) { Text(stringResource(Res.string.action_cancel)) } },
+        )
+    }
+
+    if (state.missingImages > 0) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelExport,
+            title = { Text(stringResource(Res.string.collab_export)) },
+            text = { Text(pluralStringResource(Res.plurals.collab_export_missing_images, state.missingImages, state.missingImages)) },
+            confirmButton = { TextButton(onClick = viewModel::exportAnyway) { Text(stringResource(Res.string.collab_export_anyway)) } },
+            dismissButton = { TextButton(onClick = viewModel::cancelExport) { Text(stringResource(Res.string.action_cancel)) } },
         )
     }
 
@@ -354,6 +512,7 @@ private fun FormatBar(
     fonts: List<net.jami.ui.viewmodel.DocumentFont>,
     viewModel: CollabEditorViewModel,
     onLink: () -> Unit,
+    onImage: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -408,6 +567,7 @@ private fun FormatBar(
         Toggle(Icons.AutoMirrored.Filled.FormatListBulleted, Res.string.collab_format_bullet_list, formats.list == "bullet") { viewModel.setList("bullet") }
         Toggle(Icons.Default.FormatListNumbered, Res.string.collab_format_ordered_list, formats.list == "ordered") { viewModel.setList("ordered") }
         Toggle(Icons.Default.Link, Res.string.collab_format_link, formats.link.isNotEmpty()) { onLink() }
+        Action(Icons.Default.Image, Res.string.collab_format_image) { onImage() }
         Action(Icons.Default.FormatClear, Res.string.collab_format_clear) { viewModel.clearFormat() }
         Action(Icons.AutoMirrored.Filled.Undo, Res.string.collab_undo) { viewModel.undo() }
         Action(Icons.AutoMirrored.Filled.Redo, Res.string.collab_redo) { viewModel.redo() }
@@ -447,3 +607,34 @@ private const val INACTIVE_ALPHA = 0.55f
 
 private fun formatPoints(size: Double): String =
     if (size % 1.0 == 0.0) size.toInt().toString() else ((size * 10).toInt() / 10.0).toString()
+
+/** In place of the format bar while a past version is read: what it is, and the two ways out. */
+@Composable
+private fun VersionBar(label: String, onLeave: () -> Unit, onRestore: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = JamiTheme.spacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.weight(1f), style = JamiTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = onLeave) { Text(stringResource(Res.string.collab_version_leave)) }
+        TextButton(onClick = onRestore) { Text(stringResource(Res.string.collab_version_restore)) }
+    }
+}
+
+private fun formatVersionTime(millis: Long): String {
+    if (millis <= 0L) return ""
+    val t = Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.currentSystemDefault())
+    fun two(n: Int) = n.toString().padStart(2, '0')
+    return "${t.year}-${two(t.monthNumber)}-${two(t.dayOfMonth)} ${two(t.hour)}:${two(t.minute)}"
+}
+
+private class PickedImage(val bytes: ByteArray, val width: Int, val height: Int)
+
+/** The picked file's bytes and size; null when it cannot be read or is not an image. */
+private fun readImage(path: String): PickedImage? {
+    val bytes = FileUtils.readBytes(path) ?: return null
+    // Too large is the view model's to say, and decoding 16 MB to learn it would be waste.
+    if (bytes.size > CollabEditorViewModel.MAX_ATTACHMENT_BYTES) return PickedImage(bytes, 0, 0)
+    val bitmap = bytes.toImageBitmap() ?: return null
+    return PickedImage(bytes, bitmap.width, bitmap.height)
+}

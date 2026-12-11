@@ -309,7 +309,7 @@ val jamiModule = module {
     viewModelFactory { ProfileSetupViewModel(get()) }
     viewModelFactory { LocationSharingViewModel(get(), get()) }
     viewModelFactory { CollabDocumentsViewModel(get(), get(), get()) }
-    viewModelFactory { CollabEditorViewModel(get(), get()) }
+    viewModelFactory { CollabEditorViewModel(get(), get(), deviceRuntimeService = get()) }
 }
 
 /**
