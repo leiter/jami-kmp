@@ -131,6 +131,12 @@ There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan 
   - the call controls stay visible and clickable over the video
   - video off/on, camera switch with a second camera, hang up: no frozen last frame, no crash
   - CPU use during a 720p call stays reasonable (Activity Monitor)
+- **M8 TestFlight build 1.0 (1), uploaded 2026-12-11, never installed:**
+  - App Store Connect processes it (no "invalid binary" mail); export compliance not asked
+  - installs from the TestFlight app on the Mac, launches, sandbox container is
+    `~/Library/Containers/net.jami.iosapp/` (not the debug `net.jami.kmp.macos` one)
+  - icon in Dock/Launchpad, name "Jami"; notifications can now be allowed (a properly signed
+    build — this is the deferred notification check above)
 
 ## F. 1:1 deletion — two devices, after the decision lands
 

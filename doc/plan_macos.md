@@ -294,6 +294,15 @@ Needed in the developer account before the first upload (the user's to do, or to
    Developer Installer: … (K4K982LMZ9)", which is the packaging default.
 4. A **Mac App Store** provisioning profile for that id (default path in the lane:
    `~/Library/MobileDevice/Provisioning Profiles/Jami_KMP_macOS_App_Store.provisionprofile`).
+   Must be the **Mac App Store Connect** type (Platform `OSX`, file ends `.provisionprofile`);
+   the plain "App Store Connect" type is iOS (`.mobileprovision`) and was made by mistake once.
+
+**All four done 2026-12-11.** The App Store Connect record for `net.jami.iosapp` is named
+"WorldImagin" (the store name; the Dock shows `CFBundleDisplayName` "Jami"). First upload:
+`fastlane mac beta` → macOS **1.0 (1)**, altool "UPLOAD SUCCEEDED", Delivery UUID 601559a5….
+fastlane still exited 1, because altool logged a retried part ("network connection was lost")
+as an ERROR line — read the altool block for "UPLOAD SUCCEEDED" before re-running, or the
+re-run uploads a duplicate number. Never installed from TestFlight yet (verification queue).
 
 ## Open decisions for the user
 
