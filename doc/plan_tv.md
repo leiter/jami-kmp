@@ -1,13 +1,14 @@
 # Plan: TV support (Android TV and tvOS)
 
-Status: draft, 2026-12-12, branch `plan-tv`. Apple TV first; T0 spike in progress. No code has been written. Facts marked
+Status: draft, 2026-12-12, branch `plan-tv`. **Android TV first** (track A); Apple TV parked
+after a partial T0 spike. No code has been written. Facts marked
 **checked** were read in the source or the Gradle metadata today; everything else is an
 assumption to settle in the milestone that names it.
 
 ## tvOS findings at a glance (2026-12-12)
 
-Status: T0 spike in progress. Items 1–3 checked statically; nothing built yet. No blocker found
-so far. Detail in "T0 results so far" below.
+Status: **parked 2026-12-12** (Android TV first). T0 items 1–3 checked statically; nothing built
+yet. No blocker found so far. Detail in "T0 results so far" below; resume from "Next".
 
 | # | Challenge | Finding | Status |
 |---|---|---|---|
@@ -41,8 +42,9 @@ There are two different jobs here, and they are not the same size:
   and Jami keeps an account's keys in local storage. Track B starts with a feasibility spike (T0)
   that ends in go or no-go, as the platform rules in `CLAUDE.md` allow.
 
-**Decided 2026-12-12 (user): Apple TV first.** Track B's T0 spike runs now; track A waits.
-T1 and later only after a "go".
+**Decided 2026-12-12 (user): Android TV first, Apple TV later.** (Apple TV was picked first the
+same day; T0 items 1–3 were done, then the order was swapped.) Track A below is the
+implementation plan. Track B resumes at T0 item 3, and T1+ only after a "go".
 
 ---
 
@@ -124,27 +126,81 @@ TV switches **outside** `tv/` (checked):
   for the same 16 KB-alignment reason as phones. This Mac is iOS-only for Android work
   (memory: Android builds and jniLibs are on another machine), so A-track runs happen there.
 
+### Where the work runs and how it is checked
+
+- **Build and run on the Android machine**, not this Mac. This 8 GB Mac has no `jniLibs`
+  (memory), and an Android TV emulator next to Gradle would exceed its RAM. Common-code work
+  (A2's components, the TV composables, their tests) can be written and unit-tested here with
+  `:shared:desktopTest` / `allTests` one target at a time; the emulator runs happen there.
+- Emulator: an arm64 "Android TV (1080p)" AVD, API 34, Google TV image. The remote is the
+  emulator's D-pad, or `adb shell input keyevent DPAD_*`, which can be scripted for regression
+  runs (Maestro also drives D-pad keys).
+- Two-device checks (message, call) pair the TV emulator with a phone emulator or the iOS
+  simulator, as in `memory/no-physical-device-testing`.
+- Each milestone ends with an entry in `doc/verification-queue.md` for what was not watched.
+
+Suggested commit order: A0 → A1 (one PR) → A2 components → A2 screens (several small commits)
+→ A3 → A4 → A5 → A6. Each milestone keeps the phone UI unchanged, so it can merge on its own.
+
 ### A1 — installable on TV
 
-- Manifest (`android-app/src/androidMain/AndroidManifest.xml`): add `uses-feature`
-  `android.software.leanback` and `android.hardware.touchscreen` both `required="false"`. Check
-  that camera, microphone, telephony, bluetooth and location are all `required="false"`: any
-  required feature hides the app in the TV Play Store. Add a `LEANBACK_LAUNCHER` category on
-  `MainActivity`. Add an `android:banner` (320×180 xhdpi). Add a second `LEANBACK_LAUNCHER`
-  intent filter (or an alias) for `.jac` import, as the reference has.
-- `isTv()` in `androidMain` (`UiModeManager`), exposed through `DeviceRuntimeService` so common
-  code can read it.
-- `CallService.android` / `NotificationService.android`: TV branch as in the reference: no
-  Telecom, no call notification, the call screen opens directly, no file-transfer notifications.
-- Default video resolution 720 on TV (`video_resolution_default_tv`).
-- Permissions: camera/microphone are usually *absent* on a TV, not denied. Screens must handle
-  "no device" (`HardwareService` reports no camera) separately from "denied".
+Current state (checked): the manifest declares `CAMERA`, `RECORD_AUDIO` and `READ_CONTACTS` but
+**no `uses-feature` at all**. Android derives `camera` as a required feature from `CAMERA`, which
+alone hides the app from TVs in Play. `MainActivity` has only the `LAUNCHER` category. It
+already calls `setShowWhenLocked`/`setTurnScreenOn` and supports PiP.
+
+Steps:
+1. **Manifest** (`android-app/src/androidMain/AndroidManifest.xml`): `uses-feature`
+   `required="false"` for `android.software.leanback`, `android.hardware.touchscreen`,
+   `camera`, `camera.any`, `camera.autofocus`, `microphone`, `telephony`, `bluetooth`, `wifi`,
+   `location*`. Add `LEANBACK_LAUNCHER` to `MainActivity`'s MAIN filter and
+   `android:banner="@drawable/tv_banner"` on `<application>` (320×180 xhdpi, made from the launcher
+   icon + wordmark). Check with `aapt2 dump badging` that no feature is required.
+2. **Form factor:** `isTv()` in `AndroidDeviceRuntimeService` (`UiModeManager`), added to the
+   `DeviceRuntimeService` interface (false on every other platform). A `LocalFormFactor`
+   composition local set in `JamiApp` from it; screens read that, never the service.
+3. **Calls without Telecom:** in `JamiTelecomManager`, skip `registerPhoneAccount` /
+   `addNewIncomingCall` / `placeCall` on a TV, as the reference's `CallServiceImpl` does (always
+   `CALL_ALLOWED`). Audio focus and routing then follow the non-Telecom path that already
+   exists for failures on older devices.
+4. **Notifications:** in `AndroidNotificationService`, on a TV: no call notification. Start
+   `MainActivity` with `net.jami.action.VIEW_CALL` directly. The full-screen intent around line
+   525 already builds that intent. Starting an activity from the background is allowed for a
+   foreground service on TV; check this on the emulator. Skip file-transfer notifications. Keep
+   message notifications (Android TV shows them since 12; reference: unchanged).
+5. **Video default:** `AppSettingsViewModel` reads `VIDEO_RESOLUTION` with default 480. Make the
+   default 720 on a TV (reference `video_resolution_default_tv`). **Finding (checked):**
+   the preference is only written and shown (`AppSettingsScreen`). Nothing applies it:
+   `CameraService.kt` iterates its own `VIDEO_RESOLUTIONS` list. So the setting does nothing
+   on phones either. Wire it into `CameraService`'s size choice first (a phone fix), then the TV
+   default means something.
+6. **Absent hardware vs. denied permission:** a TV usually has no camera and no microphone.
+   The permission flows (`ui/platform/PermissionRequester`, `PermissionDialogs`) must not send
+   the user to Settings for a device that does not exist. `HardwareService` should report
+   "no camera" / "no microphone" so that video and audio buttons are disabled with an
+   explanation.
+
+Tests: `isTv` false-path unit tests stay green. A Robolectric test with
+`UI_MODE_TYPE_TELEVISION` covers the Telecom bypass and the notification branch. Robolectric
+supports `uiMode` qualifiers.
 
 ### A2 — D-pad navigation (the bulk of the work)
 
-- Audit every screen for focusability: clickable rows, icon buttons, chips, the bottom bar,
-  dialogs, bottom sheets (sheets are awkward on TV; use dialogs), the chat list (reverse
-  layout, long-press menus → a "more" button or the menu key).
+Order: shared components first, then screens in the order a TV user meets them.
+1. **Components** (`ui/components/`): a `Modifier.tvFocusable()` (focus border + 1.05 scale,
+   colours from `JamiTheme`), applied inside `JamiButton`, `JamiIconButton`, `JamiFilterChip`,
+   `JamiToggle`, list-row composables and `JamiTopBar` actions, so most screens inherit it.
+2. **Long-press replacements:** every `combinedClickable(onLongClick=…)` gets a second way in on TV,
+   either a trailing "more" icon button or the remote's menu key (`Key.Menu`) on the focused item.
+   This affects message bubbles (react, reply, copy, delete), smartlist rows and media items.
+3. **Bottom sheets → dialogs on TV:** `ModalBottomSheet` traps or loses focus on a remote.
+   Show the same content in `JamiAlertDialog` when `LocalFormFactor` is TV.
+4. **Screens**, in this order: Welcome → CreateAccount / LinkDeviceImport / ImportAccount →
+   ProfileSetup → Home → Search → Chat → ConversationDetails → Call → settings screens → About.
+   Per screen: initial focus, logical D-pad order (`focusProperties` where layout order is wrong),
+   Back behaviour, focus restored on return.
+5. **Text fields:** the TV IME covers the screen; make sure the send/next IME actions work and
+   that Back closes the IME before it leaves the screen.
 - Initial focus per screen (`FocusRequester` + `LaunchedEffect`) and focus restoration on Back
   (when a list returns, focus goes back to the item that was opened).
 - A visible focus indicator in `JamiTheme` (border + slight scale), used by `JamiButton`,
@@ -162,16 +218,23 @@ TV switches **outside** `tv/` (checked):
 - **Blurred camera background:** skip in A3 (cosmetic, needs a camera most TVs lack). Use a
   static gradient; revisit later.
 - **Contact + conversation:** one screen: detail header with actions (Video call, More,
-  Accept/Decline/Block, Add contact), the message list below. Input bar: text field, a mic button
-  (speech → text), Send audio (record → preview → send; reuse the existing voice-message
-  recorder if KMP has one), Send media (a file picker. A camera capture screen only when a
-  camera exists).
+  Accept/Decline/Block, Add contact, Peer services), the message list below. Input bar: text
+  field, a mic button (speech → text, `RecognizerIntent` behind an `expect` that is a no-op off
+  Android), Send audio (the existing `AudioRecorderService` that `ChatViewModel` already uses for
+  voice messages; add a play/send confirmation as in the reference), Send media (file picker; a
+  camera capture screen only when a camera exists).
+- **Peer services:** `PeerServicesService` exists in `commonMain` with tests, but no screen uses
+  it (checked: only `DebugLogsViewModel` reads it, to list active tunnels in the log). The reference has it on TV *and* phone, so it
+  is a phone gap too. Build it once as a dialog, out of A3's critical path.
+- **New files:** `ui/screens/tv/TvHomeScreen.kt`, `TvConversationScreen.kt`, `TvCards.kt`
+  (avatar card, icon card, card row). `HomeScreen`/`ChatScreen` choose the TV variant through
+  `LocalFormFactor` at their top, and the ViewModels are unchanged.
 - **Search:** existing `SearchScreen` with a TV layout (results row, conversations row).
 
 ### A4 — TV calls
 
-- The call screen from A1's direct launch, with show-when-locked / turn-screen-on (the shared
-  call activity may already do this on phones: check).
+- The call screen from A1's direct launch. Show-when-locked / turn-screen-on are already in
+  `MainActivity` (checked, line ~256).
 - Controls: show on any key, hide after a timeout (reference `handleVisibilityTimer`).
 - PiP on Home (already supported on phones via `PictureInPictureManager.android.kt`, checked).
 - Hide audio-route and dial-pad controls on TV.
@@ -196,7 +259,8 @@ TV switches **outside** `tv/` (checked):
 
 ### Strings
 
-Reuse the reference keys as they are (`tv_contact_row_header`, `tv_send_text`, `tv_send_audio`,
+Already in `values/` (checked): `tv_contact_row_header`, `account_tv_*`, `tv_about_*`.
+Reuse the remaining reference keys as they are (`tv_contact_row_header`, `tv_send_text`, `tv_send_audio`,
 `tv_send_video`, `tv_action_more`, `tv_send_audio_dialog_message`, `tv_audio_play`/`pause`,
 `tv_audio_recording`, `tv_dialog_send`, `tv_media_preview` in `strings.xml`;
 `account_tv_settings_header`, `account_tv_add_contact`, `account_tv_about` and `tv_about_*` in
@@ -355,7 +419,8 @@ Android. The tvOS simulator covers T1–T5, but not storage purging or Continuit
 
 ## Open decisions for the user
 
-1. ~~**Scope**~~ Apple TV first (2026-12-12); track A later.
+1. ~~**Scope**~~ Android TV first, Apple TV later (2026-12-12; briefly the other way round the
+   same day).
 2. **Android TV devices:** which ones matter? If any run 32-bit userspace (likely the Chromecast
    with Google TV), do we take on an `armeabi-v7a` daemon library?
 3. **TV UI approach (A):** TV layouts in `commonMain` sharing ViewModels (proposed), or a
