@@ -94,8 +94,9 @@ TV switches **outside** `tv/` (checked):
    reference's behavioural model (same services, TV screens) without Leanback, which is
    View-based and would be a second UI toolkit in the app.
 2. **TV composables in `commonMain`, plain Material 3 + focus modifiers, no `androidx.tv:tv-material`.**
-   `tv-material` is Android-only. Keeping the TV screens in `commonMain` means D-pad/keyboard
-   focus also works on macOS for free, and they stay available if Compose ever ships for tvOS.
+   `tv-material` is Android-only. Keeping the TV screens in `commonMain` lets them be tested on
+   the desktop JVM without a TV, and they stay available if Compose ever ships for tvOS. (The
+   focus *highlight* is TV-only, so the Mac gets no visible change from it.)
    Cost: we write the focus ring, the "scale on focus" card and the row scrolling ourselves (small).
 3. **Text input:** TV keyboard *and* voice. The reference supports voice only. Compose's
    `TextField` gets the Android TV IME. Speech recognition (`RecognizerIntent`) is an Android-only
@@ -122,11 +123,27 @@ TV switches **outside** `tv/` (checked):
   needs an `armeabi-v7a` `libjami-core-jni.so` paired with the same 712-native SWIG bindings
   (`doc/daemon-upgrade.md`). We have never had one, and the official cx.ring APK we take the
   library from would have to ship one.
+- **Test device (2026-12-12):** the user has a **Philips Android TV** at home for later testing.
+  Run the ABI check on it first. Philips TVs (TP Vision) usually use MediaTek chips, and whether
+  their Android runs 64-bit apps varies by model.
 - **Emulator.** Apple-silicon Android TV system images are arm64. The x86_64 images are excluded
   for the same 16 KB-alignment reason as phones. This Mac is iOS-only for Android work
   (memory: Android builds and jniLibs are on another machine), so A-track runs happen there.
 
 ### Where the work runs and how it is checked
+
+**Decided 2026-12-12 (user): use an Android TV emulator or device as little as possible,
+ideally not at all.** Checks go, in this order, to:
+1. Compose UI tests in `desktopTest` with key events (Tab, D-pad, `DirectionCenter`/Enter), with
+   `LocalFormFactor` set to `Tv`. They cover focus, highlight and activation;
+2. Robolectric tests in `androidUnitTest` for Android-only TV branches. Set the shadow's
+   `currentModeType` (`ShadowUIModeManager`): the `television` qualifier alone does not change
+   `UiModeManager` (found 2026-12-12);
+3. an emulator run only for what neither can show: launcher entry, banner, Play feature
+   filtering, starting the call screen from the background. Each such item is listed in
+   `doc/verification-queue.md` rather than run straight away.
+
+The bullets below are the fallback for step 3.
 
 - **Build and run on the Android machine**, not this Mac. This 8 GB Mac has no `jniLibs`
   (memory), and an Android TV emulator next to Gradle would exceed its RAM. Common-code work
@@ -186,8 +203,27 @@ supports `uiMode` qualifiers.
 
 ### A2 — D-pad navigation (the bulk of the work)
 
+**Progress 2026-12-12 (step 1 started, not committed yet):**
+- `ui/theme/FormFactor.kt`: `FormFactor`, `LocalFormFactor` (provided in `JamiApp` from the new
+  `DeviceRuntimeService.isTv`, which defaults to false; the Android override reads
+  `UiModeManager`), and `Modifier.tvFocusHighlight(shape)`. The highlight is a 3 dp primary
+  border plus 1.06 scale while focused, **TV only**: phones and the Mac are unchanged, since on
+  the Mac every mouse click moves focus. A `TvFocusHighlighted` semantics key makes it testable.
+- Applied in `JamiButton` (all three styles), `JamiIconButton`, `JamiFilterChip`, `JamiToggle`.
+- Tests: `desktopTest/.../TvFocusHighlightTest` (4: highlight follows Tab, OK/Enter activate,
+  toggle row, never on a phone); `androidUnitTest/.../RobolectricIsTvTest` (2). All pass;
+  `:shared:compileDebugKotlinAndroid` is green. Native targets were not compiled (the change is
+  common code plus one Android file).
+- The rest of `desktopTest`: 1212/1213. The one failure,
+  `ConversationRowSemanticsTest.theLongPressMenuIsReachableAsCustomActions`, predates this work:
+  it expects 4 menu actions, and `179f758c` (2026-12-08) made the home menu 5 (remove
+  conversation + delete contact). Not fixed here.
+- Follow-up found: `JamiToggle` gives a remote two stops (the row and its `Switch`). Make the row
+  `toggleable` with a non-focusable switch; this is also the standard accessibility pattern on phones.
+- Still to do in step 1: list rows, `JamiTopBar` actions, `JamiAccountSwitch`, avatar cards.
+
 Order: shared components first, then screens in the order a TV user meets them.
-1. **Components** (`ui/components/`): a `Modifier.tvFocusable()` (focus border + 1.05 scale,
+1. **Components** (`ui/components/`): a `Modifier.tvFocusHighlight()` (focus border + scale,
    colours from `JamiTheme`), applied inside `JamiButton`, `JamiIconButton`, `JamiFilterChip`,
    `JamiToggle`, list-row composables and `JamiTopBar` actions, so most screens inherit it.
 2. **Long-press replacements:** every `combinedClickable(onLongClick=…)` gets a second way in on TV,

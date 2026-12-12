@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.CircleShape
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.tvFocusHighlight
 
 /**
  * Icon-only button for toolbar actions.
@@ -46,7 +48,7 @@ fun JamiIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.tvFocusHighlight(CircleShape),
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
             contentColor = tint,

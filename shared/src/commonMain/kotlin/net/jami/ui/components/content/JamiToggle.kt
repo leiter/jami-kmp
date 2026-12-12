@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.tvFocusHighlight
 
 /**
  * Toggle row for settings screens, displaying a label, optional description, and a switch.
@@ -52,6 +53,7 @@ fun JamiToggle(
 ) {
     Row(
         modifier = modifier
+            .tvFocusHighlight()
             .fillMaxWidth()
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(

@@ -22,13 +22,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import net.jami.di.getViewModel
 import net.jami.ui.navigation.JamiNavigation
 import net.jami.ui.platform.WindowSecureEffect
+import net.jami.services.DeviceRuntimeService
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
+import org.koin.compose.koinInject
 import net.jami.ui.viewmodel.AppSettingsViewModel
 import net.jami.utils.Log
 
@@ -51,13 +56,18 @@ fun JamiApp() {
     // (pref_darkTheme_summary). The setting was stored but never applied until 2026-11-26.
     val dark = appSettingsState.isDarkTheme || isSystemInDarkTheme()
 
+    val deviceRuntime: DeviceRuntimeService = koinInject()
+    val formFactor = if (deviceRuntime.isTv) FormFactor.Tv else FormFactor.Phone
+
     JamiTheme(darkTheme = dark) {
-        Surface(
-            // iOS: a tap on empty space hides the keyboard (see clearFocusOnTapOutside).
-            modifier = Modifier.fillMaxSize().clearFocusOnTapOutside(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            JamiNavigation()
+        CompositionLocalProvider(LocalFormFactor provides formFactor) {
+            Surface(
+                // iOS: a tap on empty space hides the keyboard (see clearFocusOnTapOutside).
+                modifier = Modifier.fillMaxSize().clearFocusOnTapOutside(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                JamiNavigation()
+            }
         }
     }
 }
