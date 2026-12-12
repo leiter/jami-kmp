@@ -201,6 +201,41 @@ Tests: `isTv` false-path unit tests stay green. A Robolectric test with
 `UI_MODE_TYPE_TELEVISION` covers the Telecom bypass and the notification branch. Robolectric
 supports `uiMode` qualifiers.
 
+**A1 progress (2026-12-12), all six steps in code:**
+1. Manifest: 14 optional `uses-feature`s, including `fingerprint`, which `USE_FINGERPRINT` from
+   androidx.biometric implies in the merged manifest. Also `LEANBACK_LAUNCHER`, and
+   `android:banner="@mipmap/ic_banner"`: the five densities (320×180 at xhdpi) were already in
+   the repo, identical to the reference's, just never referenced. The merged `standardDebug`
+   manifest has no required feature (checked there; `aapt2 dump badging` needs a built APK,
+   which needs the `.so`, so it is not run on this Mac).
+2. Form factor: done in A2. `isAndroidTv(context)` (`services/AndroidTv.kt`) is the one check
+   behind `AndroidDeviceRuntimeService.isTv`, Telecom and notifications.
+3. `JamiTelecomManager`: on a TV `telecomManager` is null, the same path as before API 26. No
+   phone account, no `addNewIncomingCall`/`placeCall`.
+4. `AndroidNotificationService` on a TV: an incoming ringing call opens `MainActivity` with
+   `VIEW_CALL` once per call, with no call notification and no call foreground service.
+   Outgoing calls are started from the app, which already shows them. It runs before the "call
+   notifications" setting on purpose: that setting hides notifications, not calls. No transfer
+   notifications. Message notifications unchanged.
+5. Video resolution: `HardwareService.getCameraInfo` now passes the setting to the camera
+   (`CameraService.sizeForResolution`, the reference's `parseResolution`). Before, it always
+   used 720×480: **a phone fix too**. The default is 720 on a TV and 480 elsewhere
+   (`LocalPrefKeys.videoResolutionDefault`). Not done: re-registering the camera when the setting
+   changes (the reference's `onVideoResolutionChanged`), so a change applies after the next app
+   start. That needs a new `expect` member on every platform's `HardwareService`; left for later.
+6. Missing hardware: Android `hasMicrophone()` was always `true`. It now checks the feature flag,
+   then the audio input devices (microphone types only, no permission needed). `CallViewModel`
+   (`hasCamera()`/`hasMicrophone()`, checked on a TV only) skips permission prompts for hardware
+   that is not there. It cancels an audio-only call with no microphone, showing the reference's
+   `call_error_no_microphone` / `call_error_no_camera_no_microphone`. `CallScreen` hides the
+   permission banners and greys out the camera button (`CallAction.enabled`).
+
+Tests: `RobolectricTvCallTest` (4): no phone account on a TV, one on a phone; the call screen
+opens once and no notification is posted; the resolution mapping. Its intents need a test
+stand-in `net.jami.android.MainActivity` in `androidUnitTest`. Desktop suite 1223/1224 (the old
+`ConversationRowSemanticsTest`). Android unit tests 1169/1169. iOS simulator compile is green.
+What needs the TV is in `doc/verification-queue.md` → H.
+
 ### A2 — D-pad navigation (the bulk of the work)
 
 **Progress 2026-12-12 (step 1 started, not committed yet):**

@@ -928,6 +928,13 @@ class CameraService(private val context: Context) {
             VIDEO_SIZE_HD, VIDEO_SIZE_SD, VIDEO_SIZE_LOW
         )
 
+        /**
+         * The capture size for the video-resolution setting (a height: 480, 720, …): the
+         * largest standard size not taller than it, as the reference's `parseResolution`.
+         */
+        fun sizeForResolution(resolution: Int): Size =
+            VIDEO_RESOLUTIONS.firstOrNull { it.height <= resolution } ?: VIDEO_SIZE_DEFAULT
+
         private fun getCameraDisplayRotation(device: DeviceParams, screenRotation: Int): Int =
             getCameraDisplayRotation(device.orientation, rotationToDegrees(screenRotation), device.facing)
 

@@ -142,6 +142,7 @@ import net.jami.ui.viewmodel.CallMode
 import net.jami.ui.viewmodel.CallPickerItem
 import net.jami.ui.viewmodel.CallState
 import net.jami.ui.viewmodel.CallViewModel
+import net.jami.ui.viewmodel.MissingInput
 import net.jami.ui.viewmodel.ParticipantUi
 import net.jami.ui.viewmodel.InCallMessageUi
 import net.jami.ui.viewmodel.CallStats
@@ -187,7 +188,7 @@ fun CallScreen(
 
     // Request camera permission if this is a video call and permission is not yet granted
     LaunchedEffect(isVideo) {
-        if (isVideo && !viewModel.hasCameraPermission()) requestCameraPermission = true
+        if (isVideo && !viewModel.hasCameraPermission() && viewModel.hasCamera()) requestCameraPermission = true
     }
     // Also handle ViewModel-driven requests (e.g., toggling video mid-call without permission)
     LaunchedEffect(Unit) {
@@ -337,7 +338,7 @@ fun IncomingCallScreen(
     // Request mic permission when the ringing screen appears; if denied the user is shown
     // a warning and can still answer (to hear the caller) but their audio won't be sent.
     LaunchedEffect(Unit) {
-        if (!viewModel.hasMicrophonePermission()) requestMicPermission = true
+        if (!viewModel.hasMicrophonePermission() && viewModel.hasMicrophone()) requestMicPermission = true
         viewModel.micPermissionRequest.collect { requestMicPermission = true }
     }
     PermissionRequesterEffect(
@@ -836,7 +837,13 @@ private fun AudioCallBackground(
                 is CallMode.OnGoing -> if (state.isConference)
                     "${state.participantCount} participants"
                 else stringResource(Res.string.call_human_state_current)
-                is CallMode.Ended -> stringResource(Res.string.call_human_state_over)
+                is CallMode.Ended -> stringResource(
+                    when (state.missingInput) {
+                        MissingInput.Microphone -> Res.string.call_error_no_microphone
+                        MissingInput.CameraAndMicrophone -> Res.string.call_error_no_camera_no_microphone
+                        null -> Res.string.call_human_state_over
+                    }
+                )
             }
             // For incoming video calls, show text + videocam icon side by side
             if (state.callMode is CallMode.Incoming && state.isVideo) {
@@ -996,9 +1003,10 @@ private fun CallInfoOverlay(
                 )
             }
 
-            if (!state.hasMicPermission)
+            // No banner for hardware that is not there (a TV): granting could not help.
+            if (!state.hasMicPermission && state.hasMicHardware)
                 MicPermissionBanner(onClick = onRequestMicPermission)
-            if (!state.hasCamPermission && state.hasVideo)
+            if (!state.hasCamPermission && state.hasVideo && state.hasCamHardware)
                 CamPermissionBanner(onClick = onRequestCameraPermission)
         }
     }
@@ -1346,6 +1354,7 @@ private fun OnGoingControls(
                 ),
                 isActive = videoActive,
                 onClick = onToggleVideo,
+                enabled = state.hasCamHardware,
             ),
             if (canFlipCamera) {
                 CallAction(
@@ -1447,6 +1456,8 @@ private class CallAction(
     val isActive: Boolean = false,
     val badge: Int = 0,
     val level: (() -> Float)? = null,
+    /** False when the hardware is missing (a TV without a camera): shown, but not usable. */
+    val enabled: Boolean = true,
 )
 
 /**
@@ -1471,6 +1482,7 @@ private fun CallActionRow(actions: List<CallAction>) {
                         isActive = action.isActive,
                         onClick = action.onClick,
                         level = action.level,
+                        enabled = action.enabled,
                     )
                     if (action.badge > 0) {
                         Badge(modifier = Modifier.align(Alignment.TopEnd)) {
@@ -1769,10 +1781,12 @@ private fun CallControlButton(
      * taking it as a parameter would recompose this button (and its caller) at that rate.
      */
     level: (() -> Float)? = null,
+    enabled: Boolean = true,
 ) {
     val bg = if (isActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f)
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .size(56.dp)
             .then(
@@ -1793,7 +1807,10 @@ private fun CallControlButton(
             .clip(CircleShape)
             .background(bg)
             .semantics { this.contentDescription = contentDescription },
-        colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = 0.38f),
+        ),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
     }

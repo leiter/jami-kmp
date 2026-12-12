@@ -75,8 +75,17 @@ class JamiTelecomManager(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /**
+     * TV (doc/plan_tv.md, A1): no Telecom at all, as the reference's `CallServiceImpl`
+     * (always CALL_ALLOWED there). A TV has no dialer or call log to integrate with, and the
+     * self-managed connection would only add a system call UI that a remote cannot use. A
+     * null manager takes the same path as a pre-O device: every Telecom call is skipped, and
+     * audio is routed by the app as it is there.
+     */
+    internal val isTv: Boolean = isAndroidTv(context)
+
     private val telecomManager: TelecomManager? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isTv)
             context.getSystemService(TelecomManager::class.java)
         else null
 

@@ -142,6 +142,9 @@ data class ParticipantUi(
 /**
  * Full UI state for the call screen.
  */
+/** What a cancelled call lacked; see [CallState.missingInput]. */
+enum class MissingInput { Microphone, CameraAndMicrophone }
+
 data class CallState(
     val callMode: CallMode = CallMode.Outgoing,
     val callStatus: String = "",
@@ -164,6 +167,9 @@ data class CallState(
     val isAudioOutputPickerVisible: Boolean = false,
     val hasMicPermission: Boolean = true,
     val hasCamPermission: Boolean = true,
+    /** False on a TV without a microphone / camera: no permission prompt or banner then. */
+    val hasMicHardware: Boolean = true,
+    val hasCamHardware: Boolean = true,
     val isIncoming: Boolean = false,
     val isOnHold: Boolean = false,
     val isConference: Boolean = false,
@@ -190,6 +196,12 @@ data class CallState(
     /** Display names of the remote participants currently recording, comma separated. */
     val remoteRecordingBy: String = "",
     val hangupReason: HangupReason = HangupReason.NONE,
+    /**
+     * Set when a call was cancelled before it started because the device has no way to send
+     * audio or video (a TV without a microphone or camera): the screen says so instead of a
+     * plain "call ended". Reference: Error.NO_MICROPHONE / NO_INPUT.
+     */
+    val missingInput: MissingInput? = null,
     // Video state
     val hasVideo: Boolean = false,
     val hasLocalVideo: Boolean = false,
@@ -286,8 +298,10 @@ class CallViewModel(
         _state.value = _state.value.copy(
             hasMicPermission = deviceRuntimeService.hasMicrophonePermission(),
             hasCamPermission = deviceRuntimeService.hasCameraPermission(),
+            hasMicHardware = hasMicrophone(),
+            hasCamHardware = hasCamera(),
         )
-        if (!deviceRuntimeService.hasMicrophonePermission()) {
+        if (!deviceRuntimeService.hasMicrophonePermission() && hasMicrophone()) {
             _micPermissionRequest.tryEmit(Unit)
         }
         scope.launch {
@@ -331,6 +345,19 @@ class CallViewModel(
             // calls and still lit the camera.
             val videoAllowed = settingsRepository.callSettings.value.videoEnabled
             val effectiveVideo = hasVideo && videoAllowed && hardwareService.hasCamera()
+            // Nothing to send at all (a TV with no microphone, and no camera for this call):
+            // cancelled before it is placed, as ConversationPresenter.goToCall does.
+            if (!effectiveVideo && !hasMicrophone()) {
+                Log.w(TAG, "initOutgoing: no microphone and no video, call cancelled")
+                _state.value = _state.value.copy(
+                    callMode = CallMode.Ended(HangupReason.ERROR),
+                    callStatus = CallStatus.FAILURE.name,
+                    hangupReason = HangupReason.ERROR,
+                    missingInput = if (hasVideo) MissingInput.CameraAndMicrophone
+                        else MissingInput.Microphone,
+                )
+                return@launch
+            }
             Log.d(TAG, "initOutgoing: resolvedAccount=$resolvedAccountId peerUri=${peerUri.uri} scheme=${peerUri.scheme} isGroupCall=$isGroupCall effectiveVideo=$effectiveVideo")
             Log.d(TAG, "initOutgoing: conv=${conversation?.uri?.uri} isSwarm=${conversation?.isSwarm} " +
                 "mode=${conversation?.mode} requestMode=${conversation?.requestMode} " +
@@ -521,6 +548,15 @@ class CallViewModel(
     fun hasCameraPermission(): Boolean = deviceRuntimeService.hasCameraPermission()
     fun hasMicrophonePermission(): Boolean = deviceRuntimeService.hasMicrophonePermission()
 
+    /**
+     * Whether there is hardware to ask a permission for. A TV usually has neither camera nor
+     * microphone, and asking for the permission of a device that is not there ends in a
+     * dialog or a trip to Settings that cannot help (doc/plan_tv.md, A1). Checked on a TV
+     * only: phones always have both, and on desktop the check probes the real machine.
+     */
+    fun hasCamera(): Boolean = !deviceRuntimeService.isTv || hardwareService.hasCamera()
+    fun hasMicrophone(): Boolean = !deviceRuntimeService.isTv || hardwareService.hasMicrophone()
+
     fun onMicPermissionResult(granted: Boolean) {
         _state.value = _state.value.copy(hasMicPermission = granted)
         if (granted) {
@@ -538,6 +574,7 @@ class CallViewModel(
             _state.value = _state.value.copy(isVideoMuted = true, hasLocalVideo = false)
         } else {
             // Turn on: needs camera permission + hardware init + media renegotiation
+            if (!hasCamera()) return // a TV without a camera: nothing to turn on
             if (!deviceRuntimeService.hasCameraPermission()) {
                 _cameraPermissionRequest.tryEmit(Unit)
                 return
@@ -554,8 +591,8 @@ class CallViewModel(
         enableVideoStream(accountId, callId)
     }
 
-    fun requestMicPermission() { _micPermissionRequest.tryEmit(Unit) }
-    fun requestCameraPermission() { _cameraPermissionRequest.tryEmit(Unit) }
+    fun requestMicPermission() { if (hasMicrophone()) _micPermissionRequest.tryEmit(Unit) }
+    fun requestCameraPermission() { if (hasCamera()) _cameraPermissionRequest.tryEmit(Unit) }
 
     // Mirrors jami-android-client CallPresenter.switchOnOffCamera():
     // initialise hardware, get camera id, then do a media renegotiation via requestMediaChange
@@ -1203,7 +1240,9 @@ class CallViewModel(
             hasVideo = hasVideo,
             hasLocalVideo = hasActiveVideo && !call.isVideoMuted,
             hasMicPermission = deviceRuntimeService.hasMicrophonePermission(),
-            hasCamPermission = deviceRuntimeService.hasCameraPermission()
+            hasCamPermission = deviceRuntimeService.hasCameraPermission(),
+            hasMicHardware = hasMicrophone(),
+            hasCamHardware = hasCamera()
         )
 
         if (status == CallStatus.CURRENT && durationJob == null) {

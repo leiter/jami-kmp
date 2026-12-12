@@ -17,9 +17,7 @@
 package net.jami.services
 
 import android.Manifest
-import android.app.UiModeManager
 import android.content.Context
-import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
@@ -36,12 +34,7 @@ class AndroidDeviceRuntimeService(
     private val context: Context
 ) : DeviceRuntimeService {
 
-    // Reference DeviceUtils.isTv: the UI mode, not the leanback feature, so a TV box that also
-    // advertises a touchscreen still counts and a phone with leanback installed does not.
-    override val isTv: Boolean by lazy {
-        (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)
-            ?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
-    }
+    override val isTv: Boolean by lazy { isAndroidTv(context) }
 
     private val conversationsDir: File by lazy {
         File(context.filesDir, "conversations").also { it.mkdirs() }

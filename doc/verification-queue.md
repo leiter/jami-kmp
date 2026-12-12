@@ -175,6 +175,30 @@ Still never watched:
 6. **Permissions in a group** where the member lacks `CreateDocument`: no "New document" entry.
 7. The reference client (cx.ring) and this one **editing the same document**.
 
+## H. Android TV — the Philips TV (branch `plan-tv`)
+
+`doc/plan_tv.md`, track A. Covered by desktop Compose tests and Robolectric
+(`TvFocus*Test`, `TvRemoteInteractionTest`, `TvScreenFocusTest`, `RobolectricIsTvTest`,
+`RobolectricTvCallTest`); what only a real TV shows. Before anything else: **A0**, the CPU
+architecture (`adb shell getprop ro.product.cpu.abi` must say `arm64-v8a`, the only ABI the app
+ships).
+
+1. **Install and launcher:** the app appears on the TV home screen with the Jami banner
+   (`LEANBACK_LAUNCHER`, `ic_banner`), and opens.
+2. **Incoming call while the app is in the background:** the call screen comes up by itself
+   (`AndroidNotificationService.openCallScreen`). Android may block an activity start from the
+   background; if nothing appears, that is the finding.
+3. **No Telecom:** calls work both ways with no system call UI.
+4. **Microphone detection:** on the bare TV, `hasMicrophone()` is false: no permission prompt or
+   banner, an audio-only call is cancelled with "No microphone detected". With a USB or
+   Bluetooth headset plugged in it turns true.
+5. **No camera:** the camera button is greyed out, no camera permission prompt.
+6. **Remote walk:** D-pad order and Back on every screen, the focus outline, holding OK for the
+   long-press menu, sheets as centred dialogs, focus returning after Back.
+7. **Video resolution (phones too):** the setting now reaches the camera
+   (`HardwareService.getCameraInfo`), and only at camera registration, i.e. after an app restart.
+   Check the sent resolution in the call statistics after changing it and restarting.
+
 ---
 
 ## Not in this queue, on purpose
