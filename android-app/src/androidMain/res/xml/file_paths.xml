@@ -4,4 +4,6 @@
     <cache-path name="share" path="share/" />
     <!-- Sent/received conversation files, shared and opened in place (read-only URI grants) -->
     <files-path name="conversations" path="conversations/" />
+    <!-- Avatars for the TV home-screen channel, read by the launcher (AndroidTvHomeChannel) -->
+    <cache-path name="tv_channel" path="tv_channel/" />
 </paths>

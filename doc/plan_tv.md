@@ -488,6 +488,33 @@ Order: shared components first, then screens in the order a TV user meets them.
   scheme), so the reference's `jamitv://` scheme can map onto the existing navigation.
 - Refresh on smartlist change, throttled. Delete programs of removed conversations.
 
+**A6 progress (2026-12-12):**
+- `services/AndroidTvHomeChannel.kt` (androidMain), `androidx.tvprovider:tvprovider:1.1.0`
+  (the reference's version). As in the reference:
+  - One preview channel, "Conversations" (`navigation_item_conversation`), created once. Its id
+    is kept in prefs `tv_channels`; on later runs it is updated (so the name follows the
+    language) and recreated only if gone.
+  - The app icon as channel logo, best-effort.
+  - `requestChannelBrowsable` on creation.
+- Fed by the existing `ConversationShortcutPublisher`. It already follows the smartlist and
+  skips unchanged lists, so no new observer and no throttle of our own.
+  `AndroidConversationShortcuts` gets the channel on a TV only (Koin binding) and passes each
+  list on.
+- Each publish deletes the channel's programs and inserts one per conversation (`TYPE_CLIP`,
+  most recent first by weight). Removed conversations disappear with it.
+- A program opens its conversation with the launcher shortcut's own intent
+  (`AndroidConversationShortcuts.conversationIntent`), not the reference's `jamitv://` scheme:
+  `MainActivity` already handles it.
+- Posters: the avatar as PNG in `cache/tv_channel/`, served by the existing FileProvider (new
+  `tv_channel` path) with a read grant to the launcher. A conversation without a picture has
+  no poster (the reference draws initials).
+- Like the shortcuts, the channel shows the **4** most recent conversations (the publisher's
+  limit).
+- Tests: `RobolectricTvHomeChannelTest` against a stand-in `android.media.tv` provider. One
+  channel, one program per conversation in order, whose intent opens that conversation in
+  this package; a second publish reuses the channel and deletes before inserting. Android
+  unit tests 1172/1172; `:android-app` compile and manifest merge green.
+
 ### Strings
 
 Already in `values/` (checked): `tv_contact_row_header`, `account_tv_*`, `tv_about_*`.

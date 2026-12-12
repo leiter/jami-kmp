@@ -192,6 +192,8 @@ kotlin {
                 implementation(libs.camerax.view)
                 implementation(libs.androidx.core)
                 implementation(libs.androidx.biometric)
+                // The TV home-screen channel (doc/plan_tv.md, A6); same version as the reference.
+                implementation(libs.androidx.tvprovider)
                 implementation(libs.osmdroid)
                 implementation(libs.androidx.media3.exoplayer)
                 implementation(libs.androidx.media3.ui)

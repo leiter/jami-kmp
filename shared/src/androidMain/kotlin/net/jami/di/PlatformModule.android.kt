@@ -131,7 +131,11 @@ actual val platformModule: Module = module {
      * one that binds anything but [net.jami.services.NoConversationShortcuts].
      */
     single<net.jami.services.ConversationShortcutService> {
-        net.jami.services.AndroidConversationShortcuts(androidContext())
+        val context = androidContext()
+        net.jami.services.AndroidConversationShortcuts(
+            context,
+            tvChannel = if (net.jami.services.isAndroidTv(context)) net.jami.services.AndroidTvHomeChannel(context) else null,
+        )
     }
 
     single<NotificationService> {

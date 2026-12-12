@@ -211,6 +211,9 @@ ships).
     Jami, and the import screen opens with the file filled in. That covers no account
     (onboarding) and an existing one (adds a second, returns home). Another file type is
     ignored. On a TV, linking a device asks for the code only.
+12. **Home-screen channel** (A6): a "Conversations" row appears on the TV home screen (or can
+    be added in its customise-channels settings), with the recent conversations and their
+    pictures; selecting one opens it; it follows new messages and removals.
 
 ---
 

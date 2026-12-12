@@ -38,18 +38,15 @@ import net.jami.utils.Log
  */
 class AndroidConversationShortcuts(
     private val context: Context,
+    /** On a TV, the home-screen channel gets the same conversations (plan_tv A6). */
+    private val tvChannel: AndroidTvHomeChannel? = null,
 ) : ConversationShortcutService {
 
     override fun publish(shortcuts: List<ConversationShortcut>) {
+        tvChannel?.publish(shortcuts)
         try {
             val infos = shortcuts.map { shortcut ->
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setPackage(context.packageName)
-                    data = android.net.Uri.parse("jami:${shortcut.conversationId}")
-                    putExtra(EXTRA_CONVERSATION_ID, shortcut.conversationId)
-                    putExtra(EXTRA_ACCOUNT_ID, shortcut.accountId)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
+                val intent = conversationIntent(context, shortcut)
                 ShortcutInfoCompat.Builder(context, shortcut.conversationId)
                     .setShortLabel(shortcut.title.ifBlank { shortcut.conversationId.take(8) })
                     .setLongLabel(shortcut.title.ifBlank { shortcut.conversationId })
@@ -67,6 +64,7 @@ class AndroidConversationShortcuts(
     }
 
     override fun clear() {
+        tvChannel?.clear()
         try {
             ShortcutManagerCompat.removeAllDynamicShortcuts(context)
         } catch (e: Exception) {
@@ -93,5 +91,15 @@ class AndroidConversationShortcuts(
         /** Set on a shortcut intent: open this conversation rather than search for it. */
         const val EXTRA_CONVERSATION_ID = "net.jami.extra.CONVERSATION_ID"
         const val EXTRA_ACCOUNT_ID = "net.jami.extra.ACCOUNT_ID"
+
+        /** Opens [shortcut]'s conversation; also the TV channel's program intent. */
+        fun conversationIntent(context: Context, shortcut: ConversationShortcut): Intent =
+            Intent(Intent.ACTION_VIEW).apply {
+                setPackage(context.packageName)
+                data = android.net.Uri.parse("jami:${shortcut.conversationId}")
+                putExtra(EXTRA_CONVERSATION_ID, shortcut.conversationId)
+                putExtra(EXTRA_ACCOUNT_ID, shortcut.accountId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
     }
 }
