@@ -241,9 +241,34 @@ supports `uiMode` qualifiers.
   check); the TV installs the strong Material focus layer and a phone keeps Material's default;
   a phone gets none of it. The Material state layer is checked through its configuration, not
   its pixels: it fades in, and on a cold JVM it was sometimes undrawn at capture time.
-- Still open in A2: any new `indication = null` needs `tvFocusHighlight` (re-check while
-  walking the screens in step 4); initial focus and focus restore per screen; long-press
-  replacements (step 2); bottom sheets → dialogs (step 3).
+- **Step 2, long-press: no code needed (checked 2026-12-12).** Holding OK (or Enter) past the
+  long-press timeout fires `combinedClickable`'s `onLongClick`, as Android Views do on a TV. All
+  six long-press menus are `combinedClickable` (conversation rows, message bubbles), so a remote
+  reaches them. Pinned by `TvRemoteInteractionTest.holdingOkIsALongPress`. The only
+  `detectTapGestures` users are the media viewer (double-tap resets a pinch zoom, which a TV
+  cannot do) and the call self-view (tap/double-tap; A4's TV call layout decides).
+- **Step 3, sheets: done.** `components/container/JamiModalSheet`: Material's
+  `ModalBottomSheet` on a phone (unchanged), a centred dialog on a TV (≤ 640 dp wide, ≤ 85 %
+  high, Back closes). All 10 `ModalBottomSheet`s now use it (home account picker,
+  conversation-details QR, account settings QR and link-device, contact picker, and the call
+  screen's audio output, DTMF, chat, participants and transfer). None animated its
+  `sheetState`, so nothing was lost. Tests: `TvRemoteInteractionTest` (dialog on a TV, Back
+  dismisses; sheet on a phone).
+- **Step 4, focus across navigation: mechanism done, applied to the home list.**
+  `theme/TvFocusMemory.kt`: `rememberTvFocusMemory()` (saved with the screen's state) and
+  `Modifier.tvFocusRestorable(memory, key, initial)`. On a TV the first row takes focus when the
+  screen opens, and the opened row takes it back after Back; a phone gets nothing. Navigation
+  Compose disposes the list while another screen shows, which is why Compose's own
+  `focusRestorer` cannot do this. On `HomeScreen`'s conversation rows
+  (`ConversationListItem` gained a `modifier`). Tests: `TvFocusMemoryTest` (navigation
+  modelled with a `SaveableStateHolder`, as `NavHost` does). Known gap: if the remembered
+  conversation was deleted meanwhile, nothing takes focus on return.
+- Build note: on this 8 GB Mac the Kotlin compile daemon (capped at 2 GB in
+  `~/.gradle/gradle.properties`) twice ran out of memory on a large recompile (`GC overhead
+  limit exceeded`); after `./gradlew --stop` the same build passed. It is not a code problem.
+- Still open in A2: the per-screen walk (step 4) for the other screens (pending requests,
+  search, chat, conversation details, settings lists, onboarding): initial focus, focus
+  restore, D-pad order and Back. Any new `indication = null` needs `tvFocusHighlight`.
 
 Order: shared components first, then screens in the order a TV user meets them.
 1. **Components** (`ui/components/`): a `Modifier.tvFocusHighlight()` (focus border + scale,

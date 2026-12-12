@@ -62,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import androidx.compose.material.icons.filled.Phone
@@ -97,9 +98,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -673,10 +672,8 @@ private fun CallScreenContent(
 
     // Audio route picker — only offered once a headset makes a plain toggle ambiguous.
     if (state.isAudioOutputPickerVisible) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = onDismissAudioOutputPicker,
-            sheetState = sheetState,
         ) {
             AudioOutputPicker(
                 outputs = state.audioOutputs,
@@ -689,10 +686,8 @@ private fun CallScreenContent(
 
     // DTMF dialpad bottom sheet
     if (showDtmfSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showDtmfSheet = false },
-            sheetState = sheetState,
         ) {
             DtmfDialpad(onKey = onSendDtmf)
             Spacer(Modifier.height(JamiTheme.spacing.xl))
@@ -701,10 +696,8 @@ private fun CallScreenContent(
 
     // In-call chat bottom sheet
     if (showCallChatSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showCallChatSheet = false },
-            sheetState = sheetState,
         ) {
             InCallChatSheet(
                 messages = state.inCallMessages,
@@ -716,10 +709,8 @@ private fun CallScreenContent(
 
     // Conference participants bottom sheet
     if (showParticipantsSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showParticipantsSheet = false },
-            sheetState = sheetState,
         ) {
             ConferenceParticipantsSheet(
                 participants = state.participants,
@@ -739,11 +730,9 @@ private fun CallScreenContent(
 
     // Transfer bottom sheet
     if (showTransferSheet) {
-        val sheetState = rememberModalBottomSheetState()
         val otherActiveCalls = remember { onGetOtherActiveCalls() }
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showTransferSheet = false },
-            sheetState = sheetState,
         ) {
             TransferSheet(
                 onTransfer = { destination ->

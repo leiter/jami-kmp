@@ -38,9 +38,7 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +55,7 @@ import jami_kmp.shared.generated.resources.no_contact_to_add
 import jami_kmp.shared.generated.resources.picker_btn
 import jami_kmp.shared.generated.resources.picker_title
 import kotlinx.coroutines.launch
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.ui.components.actions.JamiButton
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.theme.JamiTheme
@@ -88,16 +87,15 @@ fun ContactPickerSheet(
     onCreated: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
     // Opened fresh each time, like a new fragment instance — but without clearing the search
     // screen underneath, which shares this ViewModel.
     LaunchedEffect(Unit) { viewModel.startGroupPicking() }
 
-    ModalBottomSheet(
+    JamiModalSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        skipPartiallyExpanded = true,
         containerColor = JamiTheme.colors.surface,
     ) {
         Column(modifier = Modifier.padding(bottom = JamiTheme.spacing.l)) {

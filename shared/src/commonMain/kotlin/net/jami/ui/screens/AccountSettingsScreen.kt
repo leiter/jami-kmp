@@ -74,7 +74,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextField
@@ -85,7 +84,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -190,6 +188,7 @@ import jami_kmp.shared.generated.resources.username_available
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.di.getViewModel
 import net.jami.model.settings.PresenceNote
 import net.jami.model.settings.PresenceNoteError
@@ -832,9 +831,9 @@ fun AccountSettingsScreen(
 
         // QR Code Bottom Sheet
         if (showQrSheet) {
-            ModalBottomSheet(
+            JamiModalSheet(
                 onDismissRequest = { showQrSheet = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
                 containerColor = JamiTheme.colors.surface,
             ) {
                 Column(
@@ -897,12 +896,12 @@ fun AccountSettingsScreen(
 
         // Link Device Bottom Sheet
         if (showLinkDeviceSheet) {
-            ModalBottomSheet(
+            JamiModalSheet(
                 onDismissRequest = {
                     showLinkDeviceSheet = false
                     viewModel.cancelLinkDevice()
                 },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
                 containerColor = JamiTheme.colors.surface,
             ) {
                 LinkDeviceSheetContent(
