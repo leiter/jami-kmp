@@ -97,7 +97,9 @@ import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.components.content.JamiBadge
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.components.notification.ConnectivityBannerStrip
+import androidx.compose.foundation.shape.CircleShape
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.tvFocusHighlight
 import net.jami.ui.components.actions.JamiFilterChip
 import net.jami.ui.components.notification.JamiAlertDialog
 import net.jami.ui.viewmodel.AccountItem
@@ -209,6 +211,9 @@ fun HomeScreen(
                     val selectAccountDesc = stringResource(Res.string.searchbar_navigation_account)
                     Box(
                         modifier = Modifier
+                            // No ripple on purpose (indication = null), so the app-wide TV
+                            // indication never reaches it: highlight it explicitly.
+                            .tvFocusHighlight(CircleShape)
                             .clickable(
                                 onClick = { showAccountPicker = true },
                                 indication = null,

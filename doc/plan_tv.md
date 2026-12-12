@@ -218,9 +218,32 @@ supports `uiMode` qualifiers.
   `ConversationRowSemanticsTest.theLongPressMenuIsReachableAsCustomActions`, predates this work:
   it expects 4 menu actions, and `179f758c` (2026-12-08) made the home menu 5 (remove
   conversation + delete contact). Not fixed here.
-- Follow-up found: `JamiToggle` gives a remote two stops (the row and its `Switch`). Make the row
-  `toggleable` with a non-focusable switch; this is also the standard accessibility pattern on phones.
-- Still to do in step 1: list rows, `JamiTopBar` actions, `JamiAccountSwitch`, avatar cards.
+- **App-wide TV feedback (second pass, same day).** A count showed that screens mostly bypass
+  the Jami components: about 67 Material `IconButton`s, 71 `TextButton`s, 45
+  `DropdownMenuItem`s, 55 `Modifier.clickable` rows and 8 `combinedClickable`. Instead of editing
+  each, `ProvideFormFactor` (used by `JamiApp`) installs two composition locals on a TV only:
+  - `LocalIndication` → `TvFocusIndication`: tint + 3 dp primary border on the focused element,
+    a stronger tint while pressed, no scale (rows are full width). It reaches every `clickable` /
+    `combinedClickable` / `toggleable` / `selectable` that does not pass its own indication;
+  - `LocalRippleConfiguration` → primary colour, focused alpha 0.32 (Material's default is 0.1),
+    for every Material component's state layer.
+  So `JamiTopBar` actions, list rows, menus and dialogs' text buttons are covered without edits.
+  Three call sites opt out with `indication = null` (counted): `JamiAccountSwitch` and the home
+  screen's account avatar now call `tvFocusHighlight` explicitly; the call screen's full-screen
+  tap area (show/hide controls) stays without one, and A4 replaces it with "any key shows the
+  controls".
+- **`JamiToggle` is one stop now:** the row is `toggleable` (`Role.Switch`), and the inner `Switch`
+  only shows the state (`onCheckedChange = null`). Before, a remote stopped twice and the row
+  announced no on/off state to a screen reader, so this also changes phones (an accessibility
+  improvement).
+- Tests (`TvFocusHighlightTest`, 6): highlight follows Tab; OK/Enter activate; the toggle is one
+  stop and OK toggles it; a focused plain `clickable` row gets the primary border (pixel
+  check); the TV installs the strong Material focus layer and a phone keeps Material's default;
+  a phone gets none of it. The Material state layer is checked through its configuration, not
+  its pixels: it fades in, and on a cold JVM it was sometimes undrawn at capture time.
+- Still open in A2: any new `indication = null` needs `tvFocusHighlight` (re-check while
+  walking the screens in step 4); initial focus and focus restore per screen; long-press
+  replacements (step 2); bottom sheets → dialogs (step 3).
 
 Order: shared components first, then screens in the order a TV user meets them.
 1. **Components** (`ui/components/`): a `Modifier.tvFocusHighlight()` (focus border + scale,

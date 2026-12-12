@@ -16,7 +16,7 @@
  */
 package net.jami.ui.components.content
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.theme.tvFocusHighlight
 
@@ -55,7 +56,16 @@ fun JamiToggle(
         modifier = modifier
             .tvFocusHighlight()
             .fillMaxWidth()
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            // The row is the switch: one focus stop for a remote and one node, with its on/off
+            // state, for a screen reader. The Switch below only shows the state (its
+            // onCheckedChange is null, so it is neither focusable nor clickable); before, the
+            // row and the Switch were two stops and the row announced no state.
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
             .padding(
                 horizontal = JamiTheme.spacing.l,
                 vertical = JamiTheme.spacing.m,
@@ -80,7 +90,7 @@ fun JamiToggle(
         }
         Switch(
             checked = checked,
-            onCheckedChange = if (enabled) onCheckedChange else null,
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = JamiTheme.colors.onPrimary,
