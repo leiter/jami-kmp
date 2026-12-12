@@ -67,7 +67,9 @@ import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.navigation.DeepLinkState
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
 import net.jami.ui.viewmodel.ContactItem
 import net.jami.ui.viewmodel.ConversationItem
 import net.jami.ui.viewmodel.NewConversationViewModel
@@ -95,6 +97,7 @@ fun SearchScreen(
 ) {
     val viewModel = getViewModel<NewConversationViewModel>()
     val state by viewModel.state.collectAsState()
+    val isTv = LocalFormFactor.current == FormFactor.Tv
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     var showGroupPicker by remember { mutableStateOf(false) }
@@ -151,7 +154,8 @@ fun SearchScreen(
                     ),
                 horizontalArrangement = Arrangement.spacedBy(JamiTheme.spacing.s),
             ) {
-                item {
+                // No QR scan on a TV (plan_tv A5): nothing to scan with.
+                if (!isTv) item {
                     JamiFilterChip(
                         text = stringResource(Res.string.action_qr_code),
                         onClick = onQrScanClick,

@@ -127,6 +127,16 @@
                 <data android:scheme="sip" />
                 <data android:scheme="tel" />
             </intent-filter>
+            <!-- An account archive (.jac) opened from a file manager: the import screen, with the
+                 file pre-filled (MainActivity.handleArchiveIntent; reference
+                 ImportArchiveReceiverActivity). The type is generic, so the name is checked in
+                 code. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
         </activity>
 
         <!-- FileProvider for sharing camera captures and other files -->

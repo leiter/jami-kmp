@@ -207,6 +207,10 @@ ships).
     key without that key acting; the volume keys change the call volume (or, if the TV sends
     them to the HDMI/CEC amplifier, note that); Home during a call goes to picture-in-picture
     or, if the TV has no PiP, the call keeps running.
+11. **Account archive from a file manager** (A5, **phones too**): opening a `.jac` file offers
+    Jami, and the import screen opens with the file filled in. That covers no account
+    (onboarding) and an existing one (adds a second, returns home). Another file type is
+    ignored. On a TV, linking a device asks for the code only.
 
 ---
 

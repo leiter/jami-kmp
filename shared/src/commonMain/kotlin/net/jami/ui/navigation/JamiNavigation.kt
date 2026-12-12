@@ -136,6 +136,7 @@ private fun LoadingScreen() {
 @Composable
 private fun OnboardingNavigation(appViewModel: AppViewModel) {
     val navController = rememberNavController()
+    OpenImportOnArchive(navController)
 
     NavHost(
         navController = navController,
@@ -293,6 +294,8 @@ private fun MainNavigation(needsMigration: Boolean) {
         }
     }
 
+    OpenImportOnArchive(navController)
+
     // Navigate when a notification tap (VIEW_CALL / ACCEPT from notification) requests it.
     val pendingCallNavId by callService.pendingCallNavId.collectAsState()
     LaunchedEffect(pendingCallNavId) {
@@ -383,6 +386,19 @@ private fun MainNavigation(needsMigration: Boolean) {
         }
 
         // ==================== Add Account (from account picker) ====================
+
+        // An archive opened from outside while an account exists adds a second one, as the
+        // reference's ImportArchiveReceiverActivity does through its account wizard.
+        screen(Screen.ImportAccount.route) {
+            ImportAccountScreen(
+                onBack = { navController.popBackStack() },
+                onImported = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+            )
+        }
 
         screen(Screen.CreateAccount.route) {
             CreateAccountScreen(
@@ -754,5 +770,15 @@ private fun MainNavigation(needsMigration: Boolean) {
                 onBack = { navController.popBackStack() },
             )
         }
+    }
+}
+
+/** Opens the import screen while an archive from outside is waiting ([ImportArchiveState]). */
+@Composable
+private fun OpenImportOnArchive(navController: androidx.navigation.NavHostController) {
+    val pendingArchive by ImportArchiveState.pendingPath.collectAsState()
+    LaunchedEffect(pendingArchive) {
+        if (pendingArchive == null) return@LaunchedEffect
+        navController.navigate(Screen.ImportAccount.route) { launchSingleTop = true }
     }
 }

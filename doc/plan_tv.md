@@ -456,6 +456,30 @@ Order: shared components first, then screens in the order a TV user meets them.
   camera, so linking a device uses the PIN/code path only.
 - `.jac` import from a file `VIEW`/`SEND` intent, plus the TV launcher entry.
 
+**A5 progress (2026-12-12):**
+- **Settings: plan changed, no TV subset list.** Every settings screen works with the remote
+  since A2: focus on open, focus returning to the row, toggles as one stop. A second, TV-only
+  list would need maintaining beside the full one. The full graph is reachable either way, which
+  was the plan's parity requirement. Not done: limiting the resolution choices to the camera's
+  maximum. On a camera-less TV the video settings do nothing either way.
+- **Onboarding / linking without a camera:** on a TV the link-device sheet opens on the code
+  entry and does not offer the QR scanner. Search shows no "QR code" chip.
+- **`.jac` import from outside, on phones too** (the reference's `ImportArchiveReceiverActivity`,
+  which this app lacked):
+  - `MainActivity` takes a `VIEW` of a `content:` URI (`application/octet-stream`, as the
+    reference's filter). It checks the display name for `.jac`, copies the file to the cache,
+    and hands it to `ImportArchiveState`. That runs before the deep-link handler, which used
+    to take any VIEW URI as a contact to search.
+  - Both navigation graphs open the import screen while an archive waits. The main graph got
+    its own `ImportAccount` route: with an account, the import adds a second one and returns
+    home.
+  - The import screen pre-fills the path, even if it was already open.
+  - The reference's separate TV launcher entry for import is not copied: the onboarding
+    Welcome screen already offers "Import account".
+- Tests: `ImportArchiveStateTest` (2). Desktop suite 1230/1231 (the old
+  `ConversationRowSemanticsTest`). Compiles: `:android-app` (`MainActivity`), shared Android,
+  iOS simulator.
+
 ### A6 — home-screen channel
 
 - `androidx.tvprovider`: a preview channel "Conversations" (`navigation_item_conversation`), one

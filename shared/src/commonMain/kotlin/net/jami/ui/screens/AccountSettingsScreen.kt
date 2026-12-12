@@ -203,7 +203,9 @@ import net.jami.ui.platform.FilePickerEffect
 import net.jami.ui.theme.JamiColors
 import net.jami.ui.viewmodel.AccountStatus
 import net.jami.ui.navigation.Screen
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
 import net.jami.ui.theme.TvFocusMemory
 import net.jami.ui.theme.rememberTvFocusMemory
 import net.jami.ui.theme.tvFocusRestorable
@@ -1101,7 +1103,10 @@ private fun LinkDeviceSheetContent(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    var manualEntry by remember { mutableStateOf(false) }
+    // TV (plan_tv A5): the code path only, as the reference's TV link flow; a TV has no camera to
+    // scan with, so the QR scanner is neither shown first nor offered.
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    var manualEntry by remember { mutableStateOf(isTv) }
     var uri by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
@@ -1160,8 +1165,10 @@ private fun LinkDeviceSheetContent(
                         }),
                     )
                     Spacer(Modifier.height(JamiTheme.spacing.s))
-                    TextButton(onClick = { manualEntry = false; uri = "" }) {
-                        Text(stringResource(Res.string.export_side_step1_switch_to_qr))
+                    if (!isTv) {
+                        TextButton(onClick = { manualEntry = false; uri = "" }) {
+                            Text(stringResource(Res.string.export_side_step1_switch_to_qr))
+                        }
                     }
                     Spacer(Modifier.height(JamiTheme.spacing.m))
                     Row(
