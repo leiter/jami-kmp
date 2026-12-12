@@ -427,6 +427,26 @@ Order: shared components first, then screens in the order a TV user meets them.
 - Hide audio-route and dial-pad controls on TV.
 - Volume keys control the call stream (`volumeControlStream = STREAM_VOICE_CALL`).
 
+**A4 progress (2026-12-12):**
+- **Controls for a remote** (`CallScreenContent`):
+  - On a TV the controls start focused.
+  - They hide after 5 s while there is a remote picture (the existing phone timer). Every
+    key press restarts the timer.
+  - While hidden, the screen itself holds focus (its `clickable`, no outline), so the next key
+    arrives. That first key only shows the controls, and its key-up is swallowed too, so it
+    does not also press the button it lands on. Back keeps its meaning.
+  - Focus requests are retried per frame (`TV_FOCUS_ATTEMPTS`), as in A2.
+- **Hidden on a TV:** the audio-route button (main row) and the dial pad (More).
+- **Volume: nothing to add.** During a call `HardwareService` sets `MODE_IN_COMMUNICATION`, and
+  in that mode Android sends the volume keys to the voice-call stream.
+- **PiP: nothing to add.** `MainActivity.onUserLeaveHint` already enters PiP during a call.
+  Whether the TV allows PiP is for the device (many Android TV models do not support it).
+- **Show-when-locked:** already in `MainActivity`.
+- Tests: `TvCallScreenTest` (2). Controls focused at start, hidden after the timeout, and OK
+  shows them without muting. No dial pad on a TV. `CallScreenContent` became `internal` for
+  this. Desktop suite 1228/1229 (the old `ConversationRowSemanticsTest`); Android and iOS
+  simulator compile green.
+
 ### A5 — settings and account flows on TV
 
 - Settings: one TV list with the reference subset (auto-answer, rendezvous, video hw encoding,

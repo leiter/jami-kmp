@@ -203,6 +203,10 @@ ships).
 9. **Dictation:** the voice button in a chat starts the TV's recogniser; the spoken text lands
    in the message field. If the button is missing, the TV has no app for
    `RecognizerIntent.ACTION_RECOGNIZE_SPEECH`.
+10. **Call screen** (A4): the controls hide during a video call and come back on any remote
+    key without that key acting; the volume keys change the call volume (or, if the TV sends
+    them to the HDMI/CEC amplifier, note that); Home during a call goes to picture-in-picture
+    or, if the TV has no PiP, the call keeps running.
 
 ---
 

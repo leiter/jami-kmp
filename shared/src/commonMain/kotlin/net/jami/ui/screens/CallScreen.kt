@@ -16,6 +16,17 @@
  */
 package net.jami.ui.screens
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -137,7 +148,10 @@ import net.jami.ui.components.video.VideoParticipant
 import net.jami.ui.composables.VideoRenderer
 import net.jami.ui.theme.JamiColors
 import net.jami.utils.Log
+import net.jami.ui.theme.FormFactor
+import net.jami.ui.theme.TV_FOCUS_ATTEMPTS
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
 import net.jami.ui.viewmodel.CallMode
 import net.jami.ui.viewmodel.CallPickerItem
 import net.jami.ui.viewmodel.CallState
@@ -418,7 +432,7 @@ fun IncomingCallScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CallScreenContent(
+internal fun CallScreenContent(
     state: CallState,
     micLevel: (() -> Float)? = null,
     onAcceptAudio: () -> Unit,
@@ -493,8 +507,30 @@ private fun CallScreenContent(
     }
     var showControls by remember { mutableStateOf(true) }
 
+    // TV (plan_tv A4, reference `handleVisibilityTimer`): a remote has no tap, so any key brings
+    // the controls back, and every key press restarts the hide timer below.
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    var keyPresses by remember { mutableIntStateOf(0) }
+    var swallowKeyUp by remember { mutableStateOf(false) }
+    val screenFocus = remember { FocusRequester() }
+    val controlsFocus = remember { FocusRequester() }
+    var controlsHaveFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(isTv, showControls) {
+        if (!isTv) return@LaunchedEffect
+        // Hidden controls take their focus with them; the screen itself holds it then, so the
+        // next key still arrives. Shown again, focus goes into them.
+        // Retried per frame: right after the controls appear a request can fail silently (the
+        // same as tvFocusRestorable).
+        repeat(TV_FOCUS_ATTEMPTS + 2) {
+            withFrameNanos { }
+            if (showControls && controlsHaveFocus) return@LaunchedEffect
+            runCatching { if (showControls) controlsFocus.requestFocus() else screenFocus.requestFocus() }
+            if (!showControls) return@LaunchedEffect
+        }
+    }
+
     // Controls get out of the way only while there is a remote picture worth seeing.
-    LaunchedEffect(showControls, state.hasRemoteVideo) {
+    LaunchedEffect(showControls, state.hasRemoteVideo, keyPresses) {
         if (showControls && state.hasRemoteVideo && state.callMode is CallMode.OnGoing) {
             kotlinx.coroutines.delay(5000)
             showControls = false
@@ -513,6 +549,31 @@ private fun CallScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .then(
+                if (!isTv) Modifier
+                else Modifier
+                    .focusRequester(screenFocus)
+                    .onPreviewKeyEvent { event ->
+                        when {
+                            event.type == KeyEventType.KeyUp && swallowKeyUp -> {
+                                swallowKeyUp = false
+                                true
+                            }
+                            event.type != KeyEventType.KeyDown -> false
+                            // The first key only wakes the controls: it must not also press
+                            // whatever it lands on. Back keeps its meaning.
+                            !showControls && event.key != Key.Back && !state.videoLoss.isVideoLost -> {
+                                showControls = true
+                                swallowKeyUp = true
+                                true
+                            }
+                            else -> {
+                                keyPresses++
+                                false
+                            }
+                        }
+                    }
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -631,7 +692,11 @@ private fun CallScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = JamiTheme.spacing.xxxl),
+                        .padding(bottom = JamiTheme.spacing.xxxl)
+                        // TV: where focus goes when the controls show (see screenFocus).
+                        .focusRequester(controlsFocus)
+                        .onFocusChanged { controlsHaveFocus = it.hasFocus }
+                        .focusGroup(),
                 ) {
                     when (state.callMode) {
                         is CallMode.Incoming -> IncomingControls(
@@ -1172,6 +1237,7 @@ private fun OnGoingControls(
     onOpenTransfer: () -> Unit,
     onToggleRecording: () -> Unit,
 ) {
+    val isTv = LocalFormFactor.current == FormFactor.Tv
     // Eight buttons used to sit in one row (about 47 pt each on a 375 pt iPhone, under the
     // 44 pt touch target once spaced) with a hold row and a conference row stacked on top.
     // Now: the five things used during most calls, labelled, as on Android's call screen,
@@ -1205,7 +1271,9 @@ private fun OnGoingControls(
                 onClick = onToggleScreenShare,
             )
         )
-        add(
+        // No dial pad on a TV (plan_tv A4): DTMF serves SIP menus, and the reference's TV call
+        // screen has none.
+        if (!isTv) add(
             CallAction(
                 icon = Icons.Default.Dialpad,
                 label = stringResource(Res.string.bottomSheet_dialpad_btn),
@@ -1323,7 +1391,7 @@ private fun OnGoingControls(
             }
         }
 
-        val main = listOf(
+        val main = listOfNotNull(
             CallAction(
                 icon = if (state.isAudioMuted) Icons.Default.MicOff else Icons.Default.Mic,
                 label = stringResource(if (state.isAudioMuted) Res.string.action_call_unmute else Res.string.action_call_mute),
@@ -1336,7 +1404,8 @@ private fun OnGoingControls(
                 // as "you are not being heard" twice over.
                 level = micLevel.takeUnless { state.isAudioMuted },
             ),
-            CallAction(
+            // No audio route on a TV (plan_tv A4): the sound goes where the TV sends it.
+            if (isTv) null else CallAction(
                 icon = audioOutputIcon(state.audioOutput),
                 label = audioOutputLabel(state.audioOutput),
                 contentDescription = stringResource(
