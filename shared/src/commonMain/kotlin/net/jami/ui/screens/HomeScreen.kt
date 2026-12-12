@@ -146,6 +146,7 @@ fun HomeScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     // TV: the conversation a remote user opened gets focus back on return (doc/plan_tv.md, A2).
     val focusMemory = rememberTvFocusMemory()
+    val requestFocusMemory = rememberTvFocusMemory()
     var showAccountPicker by remember { mutableStateOf(false) }
     // Destructive row actions (swipe or long-press menu) route through a confirm dialog.
     var pendingDelete by remember { mutableStateOf<ConversationItem?>(null) }
@@ -403,6 +404,11 @@ fun HomeScreen(
                         items(state.pendingRequestItems, key = { it.conversationUri.uri }) { item ->
                             PendingRequestRow(
                                 item = item,
+                                modifier = Modifier.tvFocusRestorable(
+                                    requestFocusMemory,
+                                    item.conversationUri.uri,
+                                    initial = item == state.pendingRequestItems.firstOrNull(),
+                                ),
                                 onAccept = {
                                     viewModel.acceptRequest(item)
                                     onConversationClick(item.conversationUri.rawRingId)

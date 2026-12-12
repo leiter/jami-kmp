@@ -202,6 +202,9 @@ import net.jami.ui.platform.FilePickerEffect
 import net.jami.ui.theme.JamiColors
 import net.jami.ui.viewmodel.AccountStatus
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.TvFocusMemory
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.viewmodel.AccountSettingsViewModel
 import net.jami.ui.viewmodel.AddDeviceExportState
 import net.jami.ui.viewmodel.DeviceItem
@@ -235,6 +238,7 @@ fun AccountSettingsScreen(
 ) {
     val viewModel = getViewModel<AccountSettingsViewModel>()
     val state by viewModel.state.collectAsState()
+    val settingsFocusMemory = rememberTvFocusMemory()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showQrSheet by remember { mutableStateOf(false) }
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -788,6 +792,7 @@ fun AccountSettingsScreen(
 
             AccountCard {
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.navigation_item_account),
                     icon = Icons.Outlined.AccountCircle,
                     onClick = onAccount,
@@ -808,18 +813,21 @@ fun AccountSettingsScreen(
 //                )
                 HorizontalDivider(color = JamiTheme.colors.background)
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.account_preferences_media_tab),
                     icon = Icons.Outlined.PermMedia,
                     onClick = onMedia,
                 )
                 HorizontalDivider(color = JamiTheme.colors.background)
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.pref_category_messages),
                     icon = Icons.Outlined.ChatBubbleOutline,
                     onClick = onMessages,
                 )
                 HorizontalDivider(color = JamiTheme.colors.background)
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.account_preferences_advanced_tab),
                     icon = Icons.Outlined.ManageAccounts,
                     onClick = onAdvanced,
@@ -980,9 +988,12 @@ private fun SettingsCardRow(
     onClick: () -> Unit,
     tint: Color = JamiTheme.colors.onSurfaceVariant,
     labelColor: Color = JamiTheme.colors.onSurface,
+    /** TV: this screen's focus memory, so focus returns to the row after Back (plan_tv A2). */
+    focusMemory: TvFocusMemory? = null,
 ) {
     Row(
         modifier = Modifier
+            .then(if (focusMemory != null) Modifier.tvFocusRestorable(focusMemory, label) else Modifier)
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = JamiTheme.spacing.m, vertical = JamiTheme.spacing.m),

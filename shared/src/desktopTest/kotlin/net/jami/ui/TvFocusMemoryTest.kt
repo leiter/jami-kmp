@@ -17,11 +17,13 @@
 package net.jami.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -104,6 +106,24 @@ class TvFocusMemoryTest {
         waitForIdle()
         onNodeWithTag("b").assertIsFocused()
         onNodeWithTag("a").assertIsNotFocused()
+    }
+
+    /** A row that is not focusable itself (a contact request: Accept, Decline, Block). */
+    @Test
+    fun aRowOfButtonsStartsOnItsFirstButton() = runComposeUiTest {
+        setContent {
+            JamiTheme(darkTheme = false) {
+                ProvideFormFactor(FormFactor.Tv) {
+                    val memory = rememberTvFocusMemory()
+                    Row(Modifier.tvFocusRestorable(memory, "request", initial = true)) {
+                        TextButton({}, Modifier.testTag("accept")) { Text("accept") }
+                        TextButton({}, Modifier.testTag("decline")) { Text("decline") }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("accept").assertIsFocused()
     }
 
     @Test

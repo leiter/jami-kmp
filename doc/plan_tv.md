@@ -266,9 +266,37 @@ supports `uiMode` qualifiers.
 - Build note: on this 8 GB Mac the Kotlin compile daemon (capped at 2 GB in
   `~/.gradle/gradle.properties`) twice ran out of memory on a large recompile (`GC overhead
   limit exceeded`); after `./gradlew --stop` the same build passed. It is not a code problem.
-- Still open in A2: the per-screen walk (step 4) for the other screens (pending requests,
-  search, chat, conversation details, settings lists, onboarding): initial focus, focus
-  restore, D-pad order and Back. Any new `indication = null` needs `tvFocusHighlight`.
+- **Step 4, per-screen walk (2026-12-12):**
+  - *Every screen:* `navigation/NavScreen.kt` `screen(...)` replaces `composable(...)` for all 34
+    destinations and wraps each in `theme/TvScreenFocus`: on a TV, if nothing on the screen has
+    focus once it is shown, its first focusable gets it. That is usually the top bar's back
+    arrow: a fallback so no screen opens without a selection. All 26 top bars are Material
+    `TopAppBar`s with their own back `IconButton`, so a generic rule cannot skip them; screens
+    whose content matters set a start explicitly (below).
+  - *Contact requests* (home tab and `PendingRequestsScreen`): start on the first request's
+    Accept. `tvFocusRestorable` now wraps its item in a focus group, so it also works on a row
+    of buttons (focus enters the first). Accepting opens the conversation and removes the row,
+    so there is nothing to return to.
+  - *Search:* unchanged. It already focuses its field on open (the Leanback convention) and
+    clears its results on return.
+  - *Chat:* start on the newest message, and return to the message a picture or file was opened
+    from. Not the text field: focusing it opens the on-screen keyboard at once.
+  - *Conversation details:* start on Video call (reference TV contact screen); both call buttons
+    remember focus.
+  - *Account settings* (`SettingsCardRow`) and *app settings* (`NavigationRow`): rows that open
+    sub-screens get focus back after Back (keyed by label). Their start is the fallback.
+  - *Welcome:* unchanged; it has no top bar, so the fallback starts on "Create account".
+  - Timing (found in tests): right after an item appears, a focus request on its group can fail
+    silently. `tvFocusRestorable` retries once per frame for 3 frames, and stops when focus has
+    arrived anywhere; `TvScreenFocus` waits 5 frames, so explicit items always go first.
+  - Tests: `TvScreenFocusTest` (3), and `TvFocusMemoryTest` gained the row-of-buttons case. All
+    15 TV tests pass; the desktop suite is 1223/1224 (the old `ConversationRowSemanticsTest`).
+- Still open in A2: D-pad order and Back on the remaining screens (onboarding forms, the other
+  settings sub-screens, media, call) can only be judged on a screen, so it goes to the device
+  session with the Philips TV. Any new `indication = null` needs `tvFocusHighlight`.
+- Build note: when the Kotlin daemon runs out of memory, add
+  `-Pkotlin.compiler.execution.strategy=in-process`; the compile then uses the Gradle daemon's
+  6 GB.
 
 Order: shared components first, then screens in the order a TV user meets them.
 1. **Components** (`ui/components/`): a `Modifier.tvFocusHighlight()` (focus border + scale,

@@ -109,6 +109,8 @@ import net.jami.ui.platform.FilePickerEffect
 import net.jami.ui.platform.ImageCaptureEffect
 import net.jami.ui.platform.PermissionRequesterEffect
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -147,6 +149,7 @@ fun ConversationDetailsScreen(
     val viewModel = getViewModel<ContactDetailsViewModel>()
     val documentsViewModel = getViewModel<net.jami.ui.viewmodel.CollabDocumentsViewModel>()
     val state by viewModel.state.collectAsState()
+    val detailsFocusMemory = rememberTvFocusMemory()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showQrSheet by remember { mutableStateOf(false) }
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -536,11 +539,14 @@ fun ConversationDetailsScreen(
                     icon = Icons.Default.Call,
                     label = stringResource(Res.string.action_audio),
                     onClick = { onCallClick(false) },
+                    modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "audio"),
                 )
                 CallActionButton(
                     icon = Icons.Default.Videocam,
                     label = stringResource(Res.string.action_video),
                     onClick = { onCallClick(true) },
+                    // TV: start on Video call, as the reference's TV contact screen (doc/plan_tv.md, A2).
+                    modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "video", initial = true),
                 )
             }
 
@@ -1137,8 +1143,9 @@ private fun CallActionButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         FilledTonalIconButton(
             onClick = onClick,
             modifier = Modifier.size(56.dp),

@@ -42,6 +42,8 @@ import net.jami.di.getViewModel
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.viewmodel.PendingRequestItem
 import net.jami.ui.viewmodel.PendingRequestsViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -54,6 +56,8 @@ fun PendingRequestsScreen(
 ) {
     val viewModel = getViewModel<PendingRequestsViewModel>()
     val state by viewModel.state.collectAsState()
+    // TV: start on the first request's Accept (doc/plan_tv.md, A2).
+    val requestFocusMemory = rememberTvFocusMemory()
 
     Scaffold(
         topBar = {
@@ -103,6 +107,11 @@ fun PendingRequestsScreen(
                 items(state.requests, key = { it.conversationUri.uri }) { item ->
                     PendingRequestRow(
                         item = item,
+                        modifier = Modifier.tvFocusRestorable(
+                            requestFocusMemory,
+                            item.conversationUri.uri,
+                            initial = item == state.requests.firstOrNull(),
+                        ),
                         onAccept = {
                             viewModel.accept(item)
                             onConversationOpened(item.conversationUri.rawRingId)
@@ -123,9 +132,10 @@ internal fun PendingRequestRow(
     onAccept: () -> Unit,
     onRefuse: () -> Unit,
     onBlock: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = JamiTheme.spacing.l, vertical = JamiTheme.spacing.m),
         verticalAlignment = Alignment.CenterVertically,

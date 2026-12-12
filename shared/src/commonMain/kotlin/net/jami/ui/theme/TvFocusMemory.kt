@@ -16,12 +16,14 @@
  */
 package net.jami.ui.theme
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
@@ -55,7 +57,8 @@ fun rememberTvFocusMemory(): TvFocusMemory =
  * the item marked [initial] (usually the first of the screen's main list) takes focus, so a
  * remote user does not start on an unfocused screen. Does nothing on a phone.
  *
- * Put it before the item's clickable, so the requester reaches that focus target.
+ * Put it before the item's clickable. It wraps the item in a focus group, so it also works on a
+ * container that is not focusable itself (a row of buttons): focus then enters the first one.
  */
 fun Modifier.tvFocusRestorable(
     memory: TvFocusMemory,
@@ -66,10 +69,16 @@ fun Modifier.tvFocusRestorable(
     val requester = remember { FocusRequester() }
     LaunchedEffect(memory, key) {
         val wanted = memory.lastKey?.let { it == key } ?: initial
-        if (wanted && !memory.placed) {
-            // The node may not be attached yet on the first frame of a lazy list; a failed
-            // request leaves `placed` false so the item retries when it is composed again.
-            if (runCatching { requester.requestFocus() }.isSuccess) memory.placed = true
+        if (!wanted) return@LaunchedEffect
+        // Right after an item appears, a request on its focus group can fail without an error
+        // (seen for a row of buttons: nothing focused after one frame, focused after two). So
+        // try once per frame until focus has arrived. `placed` is set only by onFocusChanged
+        // below, when focus really arrived on this item or any other, which also stops the
+        // loop when the user moved first. TvScreenFocus waits longer than this loop.
+        repeat(TV_FOCUS_ATTEMPTS) {
+            withFrameNanos { }
+            if (memory.placed) return@LaunchedEffect
+            runCatching { requester.requestFocus() }
         }
     }
     Modifier
@@ -80,4 +89,8 @@ fun Modifier.tvFocusRestorable(
                 memory.placed = true
             }
         }
+        .focusGroup()
 }
+
+/** Frames an explicit item keeps trying for focus; [TvScreenFocus] waits longer than this. */
+internal const val TV_FOCUS_ATTEMPTS = 3

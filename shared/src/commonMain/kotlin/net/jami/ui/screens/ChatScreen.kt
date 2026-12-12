@@ -237,6 +237,8 @@ import net.jami.ui.components.inputs.EmojiCatalog
 import net.jami.ui.components.inputs.EmojiPickerDialog
 import net.jami.ui.components.inputs.RecentEmoji
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.components.notification.ConnectivityBannerStrip
 import net.jami.ui.viewmodel.ConnectivityBanner
 import net.jami.ui.navigation.pagedImagePaths
@@ -355,6 +357,7 @@ fun ChatScreen(
     var showNewDocumentDialog by remember { mutableStateOf(false) }
     val isRecordingAudio by viewModel.isRecordingAudio.collectAsState()
     val listState = rememberLazyListState()
+    val chatFocusMemory = rememberTvFocusMemory()
     val searchFocusRequester = remember { FocusRequester() }
     val inputFocusRequester = remember { FocusRequester() }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -834,6 +837,14 @@ fun ChatScreen(
                                 // fully formed, and a send that resolves into its real bubble
                                 // does not make the column jump.
                                 .animateItem()
+                                // TV: start on the newest message; after Back from a picture or file,
+                                // the message it came from (doc/plan_tv.md, A2). Not the text field:
+                                // focusing it would open the on-screen keyboard straight away.
+                                .tvFocusRestorable(
+                                    chatFocusMemory,
+                                    message.id,
+                                    initial = message.id == state.messages.lastOrNull()?.id,
+                                )
                                 .swipeToReply(enabled = canReply) { startReply(message.id) }
                                 .then(
                                     if (!announces) Modifier

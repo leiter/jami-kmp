@@ -73,6 +73,9 @@ import net.jami.ui.components.actions.JamiFilterChip
 import net.jami.ui.components.content.JamiSectionTitle
 import net.jami.ui.components.content.JamiToggle
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.TvFocusMemory
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.viewmodel.AppSettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -99,6 +102,7 @@ fun AppSettingsScreen(
 ) {
     val viewModel = getViewModel<AppSettingsViewModel>()
     val state by viewModel.state.collectAsState()
+    val settingsFocusMemory = rememberTvFocusMemory()
 
     var showRingtonePicker by remember { mutableStateOf(false) }
     RingtoneLauncherEffect(
@@ -212,6 +216,7 @@ fun AppSettingsScreen(
             }
 
             NavigationRow(
+                focusMemory = settingsFocusMemory,
                 label = stringResource(Res.string.pref_language_title),
                 description = if (state.language.isEmpty())
                     stringResource(Res.string.pref_language_system_default)
@@ -561,6 +566,7 @@ fun AppSettingsScreen(
             )
             if (battery.isSupported) {
                 NavigationRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.pref_batteryOptimization_title),
                     description = stringResource(
                         if (battery.isExempt) Res.string.pref_batteryOptimization_summary_granted
@@ -641,12 +647,14 @@ fun AppSettingsScreen(
             }
 
             NavigationRow(
+                focusMemory = settingsFocusMemory,
                 label = stringResource(Res.string.pref_recordings_title),
                 description = stringResource(Res.string.pref_recordings_summary),
                 onClick = onNavigateToRecordings,
             )
 
             NavigationRow(
+                focusMemory = settingsFocusMemory,
                 label = stringResource(Res.string.pref_debugLogs_title),
                 description = stringResource(Res.string.pref_debugLogs_summary),
                 onClick = onNavigateToDebugLogs,
@@ -680,9 +688,12 @@ private fun NavigationRow(
     label: String,
     description: String,
     onClick: () -> Unit,
+    /** TV: this screen's focus memory, so focus returns to the row after Back (plan_tv A2). */
+    focusMemory: TvFocusMemory? = null,
 ) {
     Row(
         modifier = Modifier
+            .then(if (focusMemory != null) Modifier.tvFocusRestorable(focusMemory, label) else Modifier)
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = JamiTheme.spacing.l, vertical = JamiTheme.spacing.m),
