@@ -378,6 +378,46 @@ Order: shared components first, then screens in the order a TV user meets them.
   `LocalFormFactor` at their top, and the ViewModels are unchanged.
 - **Search:** existing `SearchScreen` with a TV layout (results row, conversations row).
 
+**A3 progress (2026-12-12):**
+- **Home, done.** `screens/tv/TvHomeScreen.kt` and `TvCards.kt` (contact card, icon card, titled
+  card row). `HomeScreen` hands over to it on a TV, with the same `ConversationsViewModel` state
+  and actions. Layout:
+  - Title bar: avatar, account name, Search, Settings.
+  - Connectivity strip.
+  - Rows: Contacts ("Add contact" first, which opens search; then every conversation, with
+    unread badges); Contact requests when there are any (a card opens an Accept / Decline /
+    Block dialog); Account (Edit profile, Link account to other devices, Share my account).
+  - Static gradient background instead of the blurred camera.
+  - Focus starts on the newest conversation, or on "Add contact" when there is none, and
+    returns to the card that was opened.
+  - "Link" and "Share" open account settings with that sheet already showing: an optional
+    `open` argument on `Screen.AccountSettings` (pattern `account_settings?open={open}`; the
+    plain route still matches). The two sheet flags are `rememberSaveable`, so coming back
+    from a sub-screen does not reopen the sheet.
+- **Every TV dialog** (`JamiModalSheet` on a TV) now starts with its first control focused. A
+  dialog window opened with nothing focused, which left a remote user stuck.
+- **Conversation: changed plan.** No `TvConversationScreen`. `ChatScreen` already has what the
+  reference's TV conversation offers: text, audio recording, media, calls in the top bar,
+  details. Since A2 it also has remote focus (newest message first, focus memory). A TV copy
+  of a 3,000-line screen would have to follow every phone fix by hand. The one thing a TV
+  lacked was a way to write without a keyboard: **dictation**. `ui/platform/SpeechToText`
+  (`rememberSpeechToText`, an `expect`) launches the system recogniser (`RecognizerIntent`) on
+  Android, with a `<queries>` entry so it can be found on API 30+. It is null on every other
+  platform. The chat input shows a voice button on a TV only, and appends the result to the
+  field. The reference uses `SpeechRecognizer` with its own dialog; the system activity needs
+  no RECORD_AUDIO grant and brings its own listening UI.
+  Not done from the list above: the reference's send-audio confirmation (the phone flow is
+  kept); a TV header layout for the chat (the phone top bar has the same actions).
+- **Search: unchanged.** Its list already works with the remote. Card rows would change only
+  the look.
+- **Peer services: not started** (out of A3's critical path, as planned; a phone gap too).
+- Tests: `TvHomeScreenTest` (3): starts on the newest conversation; Right / OK opens one; Left
+  reaches "Add contact"; with no conversations it starts on "Add contact"; Down reaches a
+  request, whose dialog starts on Accept and accepts. **Finding:** desktop Compose does not
+  move focus on the arrow keys (only Tab), so the test calls `FocusManager.moveFocus`, which
+  is what Android does for DPAD_*. OK (Enter) is a real key event. Desktop suite 1226/1227
+  (the old `ConversationRowSemanticsTest`). Android and iOS simulator compile green.
+
 ### A4 — TV calls
 
 - The call screen from A1's direct launch. Show-when-locked / turn-screen-on are already in

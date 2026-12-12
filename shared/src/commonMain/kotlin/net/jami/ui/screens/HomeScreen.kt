@@ -97,7 +97,11 @@ import net.jami.ui.components.content.JamiBadge
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.components.notification.ConnectivityBannerStrip
 import androidx.compose.foundation.shape.CircleShape
+import net.jami.ui.navigation.Screen
+import net.jami.ui.screens.tv.TvHomeScreen
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
 import net.jami.ui.theme.rememberTvFocusMemory
 import net.jami.ui.theme.tvFocusHighlight
 import net.jami.ui.theme.tvFocusRestorable
@@ -140,9 +144,29 @@ fun HomeScreen(
     onNewConversation: () -> Unit,
     onRequestsClick: () -> Unit = {},
     onAddAccount: () -> Unit = {},
+    /** TV account cards: open account settings with this sheet ([Screen.AccountSettings]). */
+    onAccountSheet: (String) -> Unit = {},
 ) {
     val viewModel = getViewModel<ConversationsViewModel>()
     val state by viewModel.state.collectAsState()
+    if (LocalFormFactor.current == FormFactor.Tv) {
+        TvHomeScreen(
+            state = state,
+            onConversationClick = onConversationClick,
+            onSearchClick = onSearchClick,
+            onAppSettingsClick = onAppSettingsClick,
+            onEditProfile = onSettingsClick,
+            onLinkDevice = { onAccountSheet(Screen.AccountSettings.OPEN_LINK_DEVICE) },
+            onShareAccount = { onAccountSheet(Screen.AccountSettings.OPEN_SHARE) },
+            onAcceptRequest = { item ->
+                viewModel.acceptRequest(item)
+                onConversationClick(item.conversationUri.rawRingId)
+            },
+            onDeclineRequest = viewModel::discardRequest,
+            onBlockRequest = viewModel::blockRequest,
+        )
+        return
+    }
     var menuExpanded by remember { mutableStateOf(false) }
     // TV: the conversation a remote user opened gets focus back on return (doc/plan_tv.md, A2).
     val focusMemory = rememberTvFocusMemory()

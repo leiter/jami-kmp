@@ -64,6 +64,14 @@
     <!-- USE_FINGERPRINT comes from androidx.biometric (merged manifest) and implies a reader. -->
     <uses-feature android:name="android.hardware.fingerprint" android:required="false" />
 
+    <!-- Package visibility (API 30+): the speech recogniser the TV chat input starts
+         (ui/platform/SpeechToText.android.kt). Without it resolveActivity finds none. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:name=".JamiApplication"
         android:allowBackup="true"

@@ -376,6 +376,9 @@ private fun MainNavigation(needsMigration: Boolean) {
                 onAddAccount = {
                     navController.navigate(Screen.CreateAccount.route)
                 },
+                onAccountSheet = { sheet ->
+                    navController.navigate(Screen.AccountSettings.createRoute(sheet))
+                },
             )
         }
 
@@ -626,8 +629,13 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Settings ====================
 
-        screen(Screen.AccountSettings.route) {
+        // The pattern also matches the plain route; `open` is for the TV home cards.
+        screen(
+            Screen.AccountSettings.PATTERN,
+            arguments = listOf(navArgument("open") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { entry ->
             AccountSettingsScreen(
+                initialSheet = entry.extractArg("open").ifEmpty { null },
                 onBack = { navController.popBackStack() },
                 onBlockedContacts = {
                     navController.navigate(Screen.BlockedContacts.route)

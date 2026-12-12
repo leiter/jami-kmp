@@ -90,6 +90,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -201,6 +202,7 @@ import net.jami.ui.components.content.JamiSectionTitle
 import net.jami.ui.platform.FilePickerEffect
 import net.jami.ui.theme.JamiColors
 import net.jami.ui.viewmodel.AccountStatus
+import net.jami.ui.navigation.Screen
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.theme.TvFocusMemory
 import net.jami.ui.theme.rememberTvFocusMemory
@@ -235,15 +237,18 @@ fun AccountSettingsScreen(
     onMedia: () -> Unit = {},
     onMessages: () -> Unit = {},
     onAdvanced: () -> Unit = {},
+    /** [Screen.AccountSettings.OPEN_SHARE] or [Screen.AccountSettings.OPEN_LINK_DEVICE]: shown at once. */
+    initialSheet: String? = null,
 ) {
     val viewModel = getViewModel<AccountSettingsViewModel>()
     val state by viewModel.state.collectAsState()
     val settingsFocusMemory = rememberTvFocusMemory()
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showQrSheet by remember { mutableStateOf(false) }
+    // Saveable: a plain remember would reopen the sheet on every return from a sub-screen.
+    var showQrSheet by rememberSaveable { mutableStateOf(initialSheet == Screen.AccountSettings.OPEN_SHARE) }
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showRenameDeviceDialog by remember { mutableStateOf(false) }
-    var showLinkDeviceSheet by remember { mutableStateOf(false) }
+    var showLinkDeviceSheet by rememberSaveable { mutableStateOf(initialSheet == Screen.AccountSettings.OPEN_LINK_DEVICE) }
     var showPhotoPicker by remember { mutableStateOf(false) }
     var showPhotoMenu by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }

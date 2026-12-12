@@ -39,6 +39,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.LocalFormFactor
+import net.jami.ui.theme.TvScreenFocus
 
 /** Test tag of the TV variant's dialog surface. */
 const val JAMI_MODAL_SHEET_TV_TAG = "JamiModalSheet.tv"
@@ -83,7 +84,9 @@ fun JamiModalSheet(
                 shape = RoundedCornerShape(28.dp),
                 color = containerColor,
             ) {
-                Column(Modifier.padding(vertical = 24.dp), content = content)
+                // A dialog window starts with nothing focused, which leaves a remote user nowhere;
+                // its first control gets focus, as a screen's does (A3).
+                TvScreenFocus { Column(Modifier.padding(vertical = 24.dp), content = content) }
             }
         }
     }

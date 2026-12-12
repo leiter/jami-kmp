@@ -198,6 +198,11 @@ ships).
 7. **Video resolution (phones too):** the setting now reaches the camera
    (`HardwareService.getCameraInfo`), and only at camera registration, i.e. after an app restart.
    Check the sent resolution in the call statistics after changing it and restarting.
+8. **TV home** (A3): the rows, the cards' look at 10 feet, D-pad between rows, the request
+   dialog, "Link account" and "Share my account" opening their sheets.
+9. **Dictation:** the voice button in a chat starts the TV's recogniser; the spoken text lands
+   in the message field. If the button is missing, the TV has no app for
+   `RecognizerIntent.ACTION_RECOGNIZE_SPEECH`.
 
 ---
 

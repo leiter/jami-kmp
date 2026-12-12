@@ -99,6 +99,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.KeyboardVoice
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Photo
@@ -236,7 +237,10 @@ import net.jami.ui.platform.PermissionRequesterEffect
 import net.jami.ui.components.inputs.EmojiCatalog
 import net.jami.ui.components.inputs.EmojiPickerDialog
 import net.jami.ui.components.inputs.RecentEmoji
+import net.jami.ui.platform.rememberSpeechToText
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
 import net.jami.ui.theme.rememberTvFocusMemory
 import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.components.notification.ConnectivityBannerStrip
@@ -358,6 +362,12 @@ fun ChatScreen(
     val isRecordingAudio by viewModel.isRecordingAudio.collectAsState()
     val listState = rememberLazyListState()
     val chatFocusMemory = rememberTvFocusMemory()
+    // TV: dictation into the message field, appended to what is already there (plan_tv A3).
+    val speechPrompt = stringResource(Res.string.conversation_input_speech_hint)
+    val speechToText = rememberSpeechToText(speechPrompt) { spoken ->
+        viewModel.updateInput(listOf(state.inputText, spoken).filter { it.isNotBlank() }.joinToString(" "))
+    }
+    val dictate = if (LocalFormFactor.current == FormFactor.Tv) speechToText else null
     val searchFocusRequester = remember { FocusRequester() }
     val inputFocusRequester = remember { FocusRequester() }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -1151,6 +1161,7 @@ fun ChatScreen(
                 MessageInputBar(
                     value = state.inputText,
                     onValueChange = { viewModel.updateInput(it) },
+                    onDictate = dictate,
                     focusRequester = inputFocusRequester,
                     onSend = {
                         val editId = editingMessageId
@@ -2355,6 +2366,8 @@ private fun MessageInputBar(
     onNewDocument: () -> Unit = {},
     /** Files pasted with ⌘V / Ctrl+V (see [clipboardFilesForPaste]); only when [canSendFile]. */
     onPasteFiles: (List<String>) -> Unit = {},
+    /** Starts speech-to-text; null hides the button (see [rememberSpeechToText]). */
+    onDictate: (() -> Unit)? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -2525,6 +2538,19 @@ private fun MessageInputBar(
                         Icon(
                             imageVector = Icons.Default.PhotoCamera,
                             contentDescription = stringResource(Res.string.content_desc_take_photo),
+                            tint = JamiTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                // Dictation (TV only, plan_tv A3): speaking into the remote instead of typing on an
+                // on-screen keyboard. Null on a phone and where there is no recogniser.
+                if (onDictate != null && canSendText) {
+                    IconButton(onClick = onDictate, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardVoice,
+                            contentDescription = stringResource(Res.string.conversation_input_speech_hint),
                             tint = JamiTheme.colors.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
