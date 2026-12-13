@@ -292,25 +292,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		EE7A1E5B0E7A1E5B0E7A1E5B /* Embed Jami extensions */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Embed Jami extensions";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Bundled Jami extensions (doc/plan_plugin_system.md, iOS section): the code goes to Frameworks/, the\n# manifest and data to JamiExtensions/, where the patched daemon looks for them. Built and\n# committed by scripts/build_ios_extensions.sh; the slice follows the platform being built.\nSRC=\"$SRCROOT/extensions\"\nDEST_FW=\"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\nDEST_EXT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/JamiExtensions\"\nmkdir -p \"$DEST_FW\" \"$DEST_EXT\"\nfor fw in \"$SRC/frameworks/$PLATFORM_NAME\"/*.framework; do\n  [ -d \"$fw\" ] || continue\n  id=$(basename \"$fw\" .framework)\n  rsync -a --delete \"$fw\" \"$DEST_FW/\"\n  rsync -a --delete \"$SRC/$id\" \"$DEST_EXT/\"\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$DEST_FW/$id.framework\" || exit 1\ndone\n";
-		};
 		8B53F767A44AD799311BDD71 /* Embed App Extensions (simulator only) */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -347,6 +328,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "export JAVA_HOME=\"/Users/Marco/android-studio-jbr/Contents/Home\"\nexport PATH=\"$JAVA_HOME/bin:$PATH\"\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+		};
+		EE7A1E5B0E7A1E5B0E7A1E5B /* Embed Jami extensions */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Jami extensions";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Bundled Jami extensions (doc/plan_plugin_system.md, iOS section): the code goes to Frameworks/, the\n# manifest and data to JamiExtensions/, where the patched daemon looks for them. Built and\n# committed by scripts/build_ios_extensions.sh; the slice follows the platform being built.\nSRC=\"$SRCROOT/extensions\"\nDEST_FW=\"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\nDEST_EXT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/JamiExtensions\"\nmkdir -p \"$DEST_FW\" \"$DEST_EXT\"\nfor fw in \"$SRC/frameworks/$PLATFORM_NAME\"/*.framework; do\n  [ -d \"$fw\" ] || continue\n  id=$(basename \"$fw\" .framework)\n  rsync -a --delete \"$fw\" \"$DEST_FW/\"\n  rsync -a --delete \"$SRC/$id\" \"$DEST_EXT/\"\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$DEST_FW/$id.framework\" || exit 1\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -424,7 +424,7 @@
 				CODE_SIGN_ENTITLEMENTS = jamiShareExtension/jamiShareExtension.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = jamiShareExtension/Info.plist;
@@ -451,7 +451,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphoneos*]" = NO;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = jamiNotificationExtension/Info.plist;
@@ -479,7 +479,7 @@
 				CODE_SIGN_ENTITLEMENTS = jamiShareExtension/jamiShareExtension.entitlements;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = jamiShareExtension/Info.plist;
@@ -507,7 +507,7 @@
 				"CODE_SIGNING_ALLOWED[sdk=iphoneos*]" = NO;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = jamiNotificationExtension/Info.plist;
@@ -655,7 +655,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_REQUIRED = NO;
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				DEVELOPMENT_TEAM = "";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -842,7 +842,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 56;
+				CURRENT_PROJECT_VERSION = 57;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = K4K982LMZ9;
 				FRAMEWORK_SEARCH_PATHS = (
