@@ -408,6 +408,20 @@ fun ChatScreen(
         viewModel.clearConversationError()
     }
 
+    // Chat extensions (reference: ConversationFragment's "chat_extensions" item, shown only when
+    // extensions are on and some extension has a chat handler). The daemon keys a handler's state
+    // by the bare conversation id.
+    val extensionsViewModel = getViewModel<net.jami.ui.viewmodel.ExtensionsViewModel>()
+    val extensionsState by extensionsViewModel.state.collectAsState()
+    val extensionsConversationId = conversationId.removePrefix("swarm:")
+    LaunchedEffect(extensionsConversationId, extensionsState.enabled) {
+        if (extensionsState.supported && extensionsState.enabled) extensionsViewModel.loadChatHandlers(extensionsConversationId)
+    }
+    var showChatExtensions by remember { mutableStateOf(false) }
+    if (showChatExtensions) {
+        ChatExtensionsSheet(extensionsViewModel, extensionsConversationId) { showChatExtensions = false }
+    }
+
     // Link preview setting
     val settingsRepository: net.jami.repository.SettingsRepository = org.koin.compose.koinInject()
     val privacySettings by settingsRepository.privacySettings.collectAsState()
@@ -1194,11 +1208,8 @@ fun ChatScreen(
                         if (viewModel.hasCameraPermission()) showVideoCapture = true
                         else requestVideoCameraPermission = true
                     },
-                    onChatExtensionsUnsupported = {
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar(getString(Res.string.chat_extensions_unsupported))
-                        }
-                    },
+                    chatExtensionsAvailable = extensionsState.enabled && extensionsState.chatHandlers.isNotEmpty(),
+                    onChatExtensions = { showChatExtensions = true },
                 )
             } // end !isSearchActive && !isLegacy
         }
@@ -2333,7 +2344,9 @@ private fun MessageInputBar(
     onShareLocation: () -> Unit = {},
     onStartAudioRecording: () -> Unit = {},
     onRecordVideo: () -> Unit = {},
-    onChatExtensionsUnsupported: () -> Unit = {},
+    /** Some switched-on extension has a chat handler; the overflow item shows only then. */
+    chatExtensionsAvailable: Boolean = false,
+    onChatExtensions: () -> Unit = {},
     focusRequester: FocusRequester = remember { FocusRequester() },
     /** The daemon's text grant: false leaves the field and send button inert. */
     canSendText: Boolean = true,
@@ -2488,19 +2501,21 @@ private fun MessageInputBar(
                         }
 
                         // Chat extensions
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.chat_extensions)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Extension,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onChatExtensionsUnsupported()
-                            },
-                        )
+                        if (chatExtensionsAvailable) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.chat_extensions)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Extension,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onChatExtensions()
+                                },
+                            )
+                        }
                     }
                 }
 

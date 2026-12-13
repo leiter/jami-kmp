@@ -178,6 +178,7 @@
 				E1E2E3E4E5E6E7E8E9E0EEEA /* Sources */,
 				E1E2E3E4E5E6E7E8E9E0EEEB /* Frameworks */,
 				E1E2E3E4E5E6E7E8E9E0EEEC /* Resources */,
+				EE7A1E5B0E7A1E5B0E7A1E5B /* Embed Jami extensions */,
 				8B53F767A44AD799311BDD71 /* Embed App Extensions (simulator only) */,
 			);
 			buildRules = (
@@ -291,6 +292,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		EE7A1E5B0E7A1E5B0E7A1E5B /* Embed Jami extensions */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed Jami extensions";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Bundled Jami extensions (doc/plan_plugin_system.md, iOS section): the code goes to Frameworks/, the\n# manifest and data to JamiExtensions/, where the patched daemon looks for them. Built and\n# committed by scripts/build_ios_extensions.sh; the slice follows the platform being built.\nSRC=\"$SRCROOT/extensions\"\nDEST_FW=\"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\nDEST_EXT=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/JamiExtensions\"\nmkdir -p \"$DEST_FW\" \"$DEST_EXT\"\nfor fw in \"$SRC/frameworks/$PLATFORM_NAME\"/*.framework; do\n  [ -d \"$fw\" ] || continue\n  id=$(basename \"$fw\" .framework)\n  rsync -a --delete \"$fw\" \"$DEST_FW/\"\n  rsync -a --delete \"$SRC/$id\" \"$DEST_EXT/\"\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" --timestamp=none \"$DEST_FW/$id.framework\" || exit 1\ndone\n";
+		};
 		8B53F767A44AD799311BDD71 /* Embed App Extensions (simulator only) */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -723,6 +743,7 @@
 					"-lyuv",
 					"-largon2",
 					"-lgit2",
+					"-lminizip",
 					"-lsqlite3",
 					"-liconv",
 					"-lc++",
@@ -787,6 +808,7 @@
 					"-lyuv",
 					"-largon2",
 					"-lgit2",
+					"-lminizip",
 					"-lsqlite3",
 					"-liconv",
 					"-lc++",
@@ -905,6 +927,7 @@
 					"-lyuv",
 					"-largon2",
 					"-lgit2",
+					"-lminizip",
 					"-lsqlite3",
 					"-liconv",
 					"-lc++",

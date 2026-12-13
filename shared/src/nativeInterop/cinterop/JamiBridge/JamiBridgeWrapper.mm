@@ -191,6 +191,7 @@ static void fileLogDaemonLine(const std::string& message) {
 #include "datatransfer_interface.h"
 #include "videomanager_interface.h"
 #include "account_const.h"
+#include "plugin_manager_interface.h"
 
 using namespace libjami;
 
@@ -3570,6 +3571,56 @@ static inline std::vector<uint8_t> toCppBytes(NSData* data) {
 - (NSDictionary<NSString *, NSString *> *)getCodecDetails:(NSString *)accountId codecId:(uint32_t)codecId {
     auto details = libjami::getCodecDetails(toCppString(accountId), codecId);
     return toNSDictionary(details);
+}
+
+// =========================================================================
+// Extensions
+// =========================================================================
+
+- (BOOL)getPluginsEnabled { return libjami::getPluginsEnabled(); }
+- (void)setPluginsEnabled:(BOOL)enabled { libjami::setPluginsEnabled(enabled); }
+- (NSArray<NSString *> *)getInstalledPlugins { return toNSArray(libjami::getInstalledPlugins()); }
+- (NSArray<NSString *> *)getLoadedPlugins { return toNSArray(libjami::getLoadedPlugins()); }
+- (BOOL)loadPlugin:(NSString *)path { return libjami::loadPlugin(toCppString(path)); }
+- (BOOL)unloadPlugin:(NSString *)path { return libjami::unloadPlugin(toCppString(path)); }
+
+- (NSDictionary<NSString *, NSString *> *)getPluginDetails:(NSString *)path {
+    return toNSDictionary(libjami::getPluginDetails(toCppString(path)));
+}
+
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)getPluginPreferences:(NSString *)path accountId:(NSString *)accountId {
+    return toNSArrayOfDictionaries(libjami::getPluginPreferences(toCppString(path), toCppString(accountId)));
+}
+
+- (NSDictionary<NSString *, NSString *> *)getPluginPreferencesValues:(NSString *)path accountId:(NSString *)accountId {
+    return toNSDictionary(libjami::getPluginPreferencesValues(toCppString(path), toCppString(accountId)));
+}
+
+- (BOOL)setPluginPreference:(NSString *)path accountId:(NSString *)accountId key:(NSString *)key value:(NSString *)value {
+    return libjami::setPluginPreference(toCppString(path), toCppString(accountId), toCppString(key), toCppString(value));
+}
+
+- (BOOL)resetPluginPreferencesValues:(NSString *)path accountId:(NSString *)accountId {
+    return libjami::resetPluginPreferencesValues(toCppString(path), toCppString(accountId));
+}
+
+- (int32_t)installPlugin:(NSString *)jplPath force:(BOOL)force {
+    return libjami::installPlugin(toCppString(jplPath), force);
+}
+
+- (int32_t)uninstallPlugin:(NSString *)path { return libjami::uninstallPlugin(toCppString(path)); }
+- (NSArray<NSString *> *)getChatHandlers { return toNSArray(libjami::getChatHandlers()); }
+
+- (NSDictionary<NSString *, NSString *> *)getChatHandlerDetails:(NSString *)handlerId {
+    return toNSDictionary(libjami::getChatHandlerDetails(toCppString(handlerId)));
+}
+
+- (NSArray<NSString *> *)getChatHandlerStatus:(NSString *)accountId peerId:(NSString *)peerId {
+    return toNSArray(libjami::getChatHandlerStatus(toCppString(accountId), toCppString(peerId)));
+}
+
+- (void)toggleChatHandler:(NSString *)handlerId accountId:(NSString *)accountId peerId:(NSString *)peerId enabled:(BOOL)enabled {
+    libjami::toggleChatHandler(toCppString(handlerId), toCppString(accountId), toCppString(peerId), enabled);
 }
 
 // =========================================================================

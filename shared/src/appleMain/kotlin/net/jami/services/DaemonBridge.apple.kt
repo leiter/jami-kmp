@@ -466,6 +466,51 @@ actual class DaemonBridge() : DaemonBridgeApi, IOSVideoFrameBridge {
         bridge.setParticipantModerator(accountId, conferenceId = confId, participantUri = peerUri, moderator = state)
     }
 
+    // ==================== Extensions ====================
+    // iOS only: its daemon is built with plugin support and the app bundles the extensions
+    // (doc/plan_plugin_system.md, "iOS"). The macOS daemon has none, and an older wrapper
+    // archive lacks these methods, so both are checked rather than assumed.
+
+    @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+    override val supportsExtensions: Boolean by lazy {
+        kotlin.native.Platform.osFamily == kotlin.native.OsFamily.IOS &&
+            bridge.respondsToSelector(platform.objc.sel_registerName("getPluginsEnabled"))
+    }
+
+    override fun getPluginsEnabled(): Boolean = supportsExtensions && bridge.getPluginsEnabled()
+    override fun setPluginsEnabled(enabled: Boolean) {
+        if (supportsExtensions) bridge.setPluginsEnabled(enabled)
+    }
+    override fun getInstalledPlugins(): List<String> =
+        if (supportsExtensions) bridge.getInstalledPlugins().toKotlinList() else emptyList()
+    override fun getLoadedPlugins(): List<String> =
+        if (supportsExtensions) bridge.getLoadedPlugins().toKotlinList() else emptyList()
+    override fun loadPlugin(path: String): Boolean = supportsExtensions && bridge.loadPlugin(path)
+    override fun unloadPlugin(path: String): Boolean = supportsExtensions && bridge.unloadPlugin(path)
+    override fun getPluginDetails(path: String): Map<String, String> =
+        if (supportsExtensions) bridge.getPluginDetails(path).toKotlinMap() else emptyMap()
+    override fun getPluginPreferences(path: String, accountId: String): List<Map<String, String>> =
+        if (supportsExtensions) bridge.getPluginPreferences(path, accountId = accountId).toKotlinMapList() else emptyList()
+    override fun getPluginPreferencesValues(path: String, accountId: String): Map<String, String> =
+        if (supportsExtensions) bridge.getPluginPreferencesValues(path, accountId = accountId).toKotlinMap() else emptyMap()
+    override fun setPluginPreference(path: String, accountId: String, key: String, value: String): Boolean =
+        supportsExtensions && bridge.setPluginPreference(path, accountId = accountId, key = key, value = value)
+    override fun resetPluginPreferencesValues(path: String, accountId: String): Boolean =
+        supportsExtensions && bridge.resetPluginPreferencesValues(path, accountId = accountId)
+    override fun installPlugin(jplPath: String, force: Boolean): Int =
+        if (supportsExtensions) bridge.installPlugin(jplPath, force = force) else -1
+    override fun uninstallPlugin(path: String): Int =
+        if (supportsExtensions) bridge.uninstallPlugin(path) else -1
+    override fun getChatHandlers(): List<String> =
+        if (supportsExtensions) bridge.getChatHandlers().toKotlinList() else emptyList()
+    override fun getChatHandlerDetails(handlerId: String): Map<String, String> =
+        if (supportsExtensions) bridge.getChatHandlerDetails(handlerId).toKotlinMap() else emptyMap()
+    override fun getChatHandlerStatus(accountId: String, peerId: String): List<String> =
+        if (supportsExtensions) bridge.getChatHandlerStatus(accountId, peerId = peerId).toKotlinList() else emptyList()
+    override fun toggleChatHandler(handlerId: String, accountId: String, peerId: String, enabled: Boolean) {
+        if (supportsExtensions) bridge.toggleChatHandler(handlerId, accountId = accountId, peerId = peerId, enabled = enabled)
+    }
+
     // ==================== Conversation Operations ====================
 
     override fun getConversations(accountId: String): List<String> {

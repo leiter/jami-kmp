@@ -143,3 +143,104 @@ into app-private storage.
 - It sets no estimate. Phase 3's dynamic preference form and Phase 2's per-platform file story are
   both unknown-shaped until the daemon metadata is inspected, and a number invented now would only
   be quoted back later.
+
+---
+
+## iOS spike — bundled extensions (2026-12-13)
+
+**Question:** can iOS have Jami extensions at all? A downloaded `.jpl` cannot work there: the
+device runs only code signed with the app, so the daemon's `dlopen` of an unpacked `.dylib`
+fails, even under TestFlight. The alternative tested here is extensions **built into the app**.
+
+**Result: it works on the arm64 simulator.** Everything lives outside jami-kmp and outside the
+app's daemon:
+
+- Worktree `~/Projects/jami-daemon-ios-plugins` at `f3ad801b2`, the commit the app uses, which
+  is detached. Build products are in its `spike/` folder.
+- The existing simulator contrib (`jami-client-ios/daemon/contrib/arm64-iPhoneSimulator`) is
+  reused read-only. Only minizip-ng 4.0.7 is added, from contrib's own tarball. The daemon
+  needs it on Apple for `JAMI_PLUGIN=ON`. It was built with zlib and iconv only (no
+  bzip2/lzma/zstd/crypto) into `spike/prefix-sim`.
+- The daemon configures and builds with `-DJAMI_PLUGIN=ON`. It also needs
+  `-I<prefix>/include`, because the code includes `<minizip/mz.h>`. The static
+  `libjami-core.a` grows from 21.1 to 22.2 MB, plus 0.13 MB of minizip. The test program also
+  needed `-lbz2`, which the app's link line does not have yet.
+- AutoAnswer (jami-plugins `master`, only `AutoAnswer/` and `lib/` fetched) compiles for the
+  simulator with plain `clang++`. It needs `-DMSGPACK_NO_BOOST`, and links contrib's
+  yaml-cpp. The binary is **105 KB**.
+- A C++ test program (`doc/patches/ios-extension-spike-main.cpp`), run with `simctl spawn`,
+  shows:
+  - `setPluginsEnabled(true)` and `loadPlugin(<folder>)`: true, with no `.jpl` and no install
+    step. Only the certificate is missing, which leaves `author` empty.
+  - `getLoadedPlugins`: lists the folder. `getChatHandlers`: "Bot", with icon and data path.
+  - `setPluginPreference`: true. `unloadPlugin`: true.
+  - A second process on the same data folder: the daemon reloads the plugin at start by itself.
+
+**App Store layout.** Code must be a `.framework` in `App.app/Frameworks`, but the daemon only
+looks for `<root>/lib<id>.dylib`. The patch `doc/patches/daemon-ios-bundled-extensions.patch`
+(iOS only, 25 lines) changes two places:
+- `getPluginDetails`: if the dylib is missing, the daemon uses
+  `<root>/../../Frameworks/<id>.framework/<id>`.
+- `getRootPathFromSoPath`: maps such a framework back to `App.app/JamiExtensions/<id>`.
+  Without this, the plugin looked for its data next to its code.
+
+With the patch, the layout below loads, and the data, icon and settings paths point to
+`JamiExtensions/AutoAnswer/data`. The framework was signed ad hoc.
+```
+App.app/Frameworks/AutoAnswer.framework/{AutoAnswer, Info.plist}
+App.app/JamiExtensions/AutoAnswer/{manifest.json, data/}
+```
+
+**Not shown by the spike:**
+- A device run, where code signing is really enforced. The framework layout is the standard
+  one for signed code, but it has not been run.
+- App Store validation of an app with such frameworks.
+- The bot actually answering a message, which needs two accounts.
+- Account-level settings. `getPluginPreferencesValues(root, "")` was empty, and AutoAnswer's
+  settings are all per account.
+- Restarting the daemon inside one process (`fini` then `init`) hung. Apps never do that, so
+  the restart was checked with two processes instead.
+
+**What app integration needs** (not started):
+1. A real daemon build with plugins for all three slices: minizip into contrib, or
+   `--disable-plugin` dropped for minizip only. Then `-DJAMI_PLUGIN=ON` plus the patch, and
+   `-lminizip -lbz2` in `OTHER_LDFLAGS`.
+2. The plugin functions in `JamiBridgeWrapper` (none there today), which means rebuilding the
+   tracked `.a` files. Then the Kotlin bridge.
+3. In Xcode: build each bundled extension as a framework target (embed and sign), and copy
+   its manifest and data to `JamiExtensions/`.
+4. At first start the app calls `loadPlugin` for each bundled folder. There is no install
+   from file on iOS.
+
+## iOS integration (branch `ios-extensions`, 2026-12-13)
+
+Bundled AutoAnswer ships in the iOS app. What is where:
+
+- **Daemon.** Built with `JAMI_PLUGIN=ON` plus the three-file patch in
+  `doc/patches/daemon-ios-bundled-extensions.patch`, in a separate worktree
+  (`~/Projects/jami-daemon-ios-plugins`, detached at `f3ad801b2`, the jami-client-ios pin) with
+  `scripts/compile_ios_daemon_extensions.sh` run from its `ios-top/` folder
+  (`DAEMON_DIR=<worktree> ... --platform=all --release`). jami-client-ios is untouched.
+- **Linking.** `lib/` and `lib-sim/` point into that worktree:
+  `JAMI_XCFRAMEWORK=<worktree>/ios-top/xcframework python3 scripts/make_sim_links.py` and
+  `JAMI_DEPS_LIB=<worktree>/ios-top/DEPS/arm64-iPhoneOS/lib python3 scripts/make_device_links.py`.
+  The app links `-lminizip` (all three `OTHER_LDFLAGS` lists), so **relinking to a plain
+  jami-client-ios daemon now fails at link time** (no `libminizip.a`). Remove `-lminizip` too if
+  you go back.
+- **Extension code.** `scripts/build_ios_extensions.sh` builds AutoAnswer at jami-plugins
+  `121c93a8` into `ios-app/extensions/frameworks/{iphoneos,iphonesimulator}/AutoAnswer.framework`
+  and copies its manifest and data to `ios-app/extensions/AutoAnswer/`. Both are committed
+  (~1.2 MB), like the wrapper archives.
+- **Embedding.** The iosApp build phase "Embed Jami extensions" copies the platform's frameworks
+  into `Frameworks/`, the data into `JamiExtensions/`, and signs each framework.
+- **App.** `ExtensionsService` (common) + `IOSBundledExtensions` list the bundle's extensions;
+  `start()` moves a loaded bundle path to the current container path after an update (the app
+  container path changes on reinstall). UI: Settings → Extensions (master switch, list, details
+  with general and per-account preferences), chat input menu → "Chat extensions" sheet. Shown
+  only when the daemon supports plugins (`DaemonBridgeApi.supportsExtensions`; Android: true,
+  untested on hardware).
+
+Verified on two simulators (iPhone 17 "Alice", iPhone Air "Bob"): extension listed, loaded,
+account preferences shown and saved, bot switched on for one chat, Alice's "Hi" answered by Bob's
+bot, a changed answer used at once, everything survives a relaunch. Not verified: a device run and
+App Store processing of an embedded third-party framework.

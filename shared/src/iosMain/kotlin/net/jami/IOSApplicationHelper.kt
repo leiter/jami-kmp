@@ -48,6 +48,7 @@ private object JamiLifecycle : KoinComponent {
     private val shortcutPublisher: net.jami.services.ConversationShortcutPublisher by inject()
     private val callService: net.jami.services.CallService by inject()
     private val conversationFacade: net.jami.services.ConversationFacade by inject()
+    private val extensions: net.jami.services.ExtensionsService by inject()
 
     fun start() {
         try {
@@ -68,6 +69,11 @@ private object JamiLifecycle : KoinComponent {
                     hardwareService.startConnectivityMonitoring()
                     CoroutineScope(Dispatchers.Default).launch {
                         hardwareService.initVideo()
+                    }
+                    // The bundled extensions move with every install; carry the daemon's
+                    // remembered state over to this install's paths (ExtensionsService.start).
+                    CoroutineScope(Dispatchers.Default).launch {
+                        extensions.start()
                     }
                 } else {
                     Log.e(TAG, "Failed to start Jami daemon")

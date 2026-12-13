@@ -125,4 +125,15 @@ sealed class Screen(val route: String) {
     data object MediaViewer : Screen("media_viewer")
     data object VideoPlayer : Screen("video_player")
     data object SharePicker : Screen("share_picker")
+
+    /** Settings → Extensions (doc/plan_plugin_system.md). */
+    data object Extensions : Screen("extensions")
+
+    /**
+     * One extension's page. Its root path is a file path, slashes included, so it travels in
+     * [pendingRootPath] like [CollabEditor.pendingName] rather than through the route.
+     */
+    data object ExtensionDetails : Screen("extension_details") {
+        var pendingRootPath: String = ""
+    }
 }

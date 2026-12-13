@@ -96,9 +96,12 @@ fun AppSettingsScreen(
     onBack: () -> Unit,
     onNavigateToDebugLogs: () -> Unit = {},
     onNavigateToRecordings: () -> Unit = {},
+    onNavigateToExtensions: () -> Unit = {},
 ) {
     val viewModel = getViewModel<AppSettingsViewModel>()
     val state by viewModel.state.collectAsState()
+    val extensionsViewModel = getViewModel<net.jami.ui.viewmodel.ExtensionsViewModel>()
+    val extensionsState by extensionsViewModel.state.collectAsState()
 
     var showRingtonePicker by remember { mutableStateOf(false) }
     RingtoneLauncherEffect(
@@ -638,6 +641,28 @@ fun AppSettingsScreen(
                         onClick = { viewModel.setRingingTimeout(seconds) },
                     )
                 }
+            }
+
+            // ==================== Extensions ====================
+            // Only where the daemon runs extensions (Android; iOS with the bundled ones), as the
+            // reference's "Extensions" block in its settings: the switch, then the list once on.
+            if (extensionsState.supported) {
+                HorizontalDivider()
+                JamiSectionTitle(title = stringResource(Res.string.pref_category_extensions))
+                JamiToggle(
+                    label = stringResource(Res.string.pref_enable_extensions_title),
+                    description = stringResource(Res.string.pref_enable_extensions_summary),
+                    checked = extensionsState.enabled,
+                    onCheckedChange = { extensionsViewModel.setEnabled(it) },
+                )
+                if (extensionsState.enabled) {
+                    NavigationRow(
+                        label = stringResource(Res.string.pref_available_extensions_title),
+                        description = stringResource(Res.string.pref_available_extensions_summary),
+                        onClick = onNavigateToExtensions,
+                    )
+                }
+                HorizontalDivider()
             }
 
             NavigationRow(

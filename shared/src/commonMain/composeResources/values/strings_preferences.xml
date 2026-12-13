@@ -140,6 +140,10 @@
     <string name="extension_invalid_format">Invalid extension format: <b>%1$s</b></string>
     <string name="extension_force_install">force\ninstall</string>
     <string name="extension_path_image_add">Add new image</string>
+    <!-- KMP: extension page sections and empty list (no reference equivalent) -->
+    <string name="extension_general_settings">General settings</string>
+    <string name="extension_account_settings">Settings for this account</string>
+    <string name="extensions_list_empty">No extensions are installed.</string>
 
     <string name="default_emoji_1" translatable="false">👍</string>
     <string name="default_emoji_2" translatable="false">❤️</string>

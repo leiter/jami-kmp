@@ -1,0 +1,95 @@
+diff --git a/src/plugin/jamipluginmanager.cpp b/src/plugin/jamipluginmanager.cpp
+index f7198c00f..8f91d5167 100644
+--- a/src/plugin/jamipluginmanager.cpp
++++ b/src/plugin/jamipluginmanager.cpp
+@@ -28,6 +28,9 @@
+ 
+ #include <fstream>
+ #include <msgpack.hpp>
++#ifdef __APPLE__
++#include <TargetConditionals.h>
++#endif
+ 
+ #define FAILURE                         -1
+ #define SUCCESS                         0
+@@ -92,6 +95,18 @@ JamiPluginManager::getPluginDetails(const std::string& rootPath, bool reset)
+         itImage->second.insert(0, rootPath + DIR_SEPARATOR_CH + "data" + DIR_SEPARATOR_CH);
+ 
+         details["soPath"] = rootPath + DIR_SEPARATOR_CH + LIB_PREFIX + details["id"] + LIB_TYPE;
++#if defined(__APPLE__) && TARGET_OS_IOS
++        // jami-kmp: iOS loads only code signed with the app, and the App Store takes it
++        // only as a framework in App.app/Frameworks. A plugin bundled with the app therefore
++        // keeps its manifest and data in App.app/JamiExtensions/<id> and its code in
++        // App.app/Frameworks/<id>.framework/<id>.
++        if (!std::filesystem::exists(details["soPath"])) {
++            auto framework = std::filesystem::path(rootPath).parent_path().parent_path() / "Frameworks"
++                             / (details["id"] + ".framework") / details["id"];
++            if (std::filesystem::exists(framework))
++                details["soPath"] = framework.string();
++        }
++#endif
+         details["author"] = getPluginAuthor(rootPath, details["id"]);
+         detailsIt = pluginDetailsMap_.emplace(rootPath, std::move(details)).first;
+         return detailsIt->second;
+diff --git a/src/plugin/pluginpreferencesutils.cpp b/src/plugin/pluginpreferencesutils.cpp
+index 0f177a620..93933ca28 100644
+--- a/src/plugin/pluginpreferencesutils.cpp
++++ b/src/plugin/pluginpreferencesutils.cpp
+@@ -25,6 +25,9 @@
+ #include "logger.h"
+ #include "fileutils.h"
+ #include "string_utils.h"
++#ifdef __APPLE__
++#include <TargetConditionals.h>
++#endif
+ 
+ namespace jami {
+ 
+@@ -40,8 +43,18 @@ PluginPreferencesUtils::getPreferencesConfigFilePath(const std::filesystem::path
+ std::filesystem::path
+ PluginPreferencesUtils::valuesFilePath(const std::filesystem::path& rootPath, const std::string& accountId)
+ {
+-    if (accountId.empty() || accountId == "default")
++    if (accountId.empty() || accountId == "default") {
++#if defined(__APPLE__) && TARGET_OS_IOS
++        // jami-kmp: an extension bundled with the app lives in the read-only app bundle
++        // (App.app/JamiExtensions/<id>), so its global values go to the data folder instead.
++        if (rootPath.parent_path().filename() == "JamiExtensions") {
++            auto dir = fileutils::get_data_dir() / "plugins" / rootPath.filename();
++            dhtnet::fileutils::check_dir(dir);
++            return dir / "preferences.msgpack";
++        }
++#endif
+         return rootPath / "preferences.msgpack";
++    }
+     auto pluginName = rootPath.filename();
+     auto dir = fileutils::get_data_dir() / accountId / "plugins" / pluginName;
+     dhtnet::fileutils::check_dir(dir);
+diff --git a/src/plugin/pluginsutils.cpp b/src/plugin/pluginsutils.cpp
+index ddcc8a7ac..b9f927f18 100644
+--- a/src/plugin/pluginsutils.cpp
++++ b/src/plugin/pluginsutils.cpp
+@@ -25,6 +25,9 @@
+ 
+ #include <fstream>
+ #include <regex>
++#ifdef __APPLE__
++#include <TargetConditionals.h>
++#endif
+ 
+ #if defined(__APPLE__)
+ #if (defined(TARGET_OS_IOS) && TARGET_OS_IOS)
+@@ -88,6 +91,13 @@ getPlatformInfo()
+ std::filesystem::path
+ getRootPathFromSoPath(const std::filesystem::path& soPath)
+ {
++#if defined(__APPLE__) && TARGET_OS_IOS
++    // jami-kmp, counterpart of JamiPluginManager::getPluginDetails: code bundled as
++    // App.app/Frameworks/<id>.framework/<id> belongs to App.app/JamiExtensions/<id>.
++    auto framework = soPath.parent_path();
++    if (framework.extension() == ".framework" && framework.parent_path().filename() == "Frameworks")
++        return framework.parent_path().parent_path() / "JamiExtensions" / framework.stem();
++#endif
+     return soPath.parent_path();
+ }
+ 

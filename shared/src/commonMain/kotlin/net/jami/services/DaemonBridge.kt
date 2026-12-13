@@ -746,6 +746,52 @@ interface DaemonBridgeApi {
      * @param state true to promote to moderator, false to demote
      */
     fun setModerator(accountId: String, confId: String, peerUri: String, state: Boolean)
+
+    // ==================== Extensions (daemon "plugins") ====================
+    //
+    // libjami's plugin API (plugin_manager_interface.h), which the reference clients call
+    // "extensions". The defaults describe a platform without them, so only bridges whose
+    // daemon was built with plugin support override these (Android; iOS with the bundled
+    // extensions, doc/plan_plugin_system.md). `path` is always an extension's root folder.
+
+    /** Whether this platform's daemon and bridge can run extensions at all. */
+    val supportsExtensions: Boolean get() = false
+
+    fun getPluginsEnabled(): Boolean = false
+    fun setPluginsEnabled(enabled: Boolean) {}
+
+    /** Root folders the daemon knows as installed (its data folder plus any registered elsewhere). */
+    fun getInstalledPlugins(): List<String> = emptyList()
+    fun getLoadedPlugins(): List<String> = emptyList()
+    fun loadPlugin(path: String): Boolean = false
+    fun unloadPlugin(path: String): Boolean = false
+
+    /** Manifest values: `id`, `name`, `description`, `version`, `iconPath`, `soPath`, `author`, … */
+    fun getPluginDetails(path: String): Map<String, String> = emptyMap()
+
+    /** One map per preference: `key`, `type`, `title`, `summary`, `defaultValue`, `entries`, … */
+    fun getPluginPreferences(path: String, accountId: String): List<Map<String, String>> = emptyList()
+    fun getPluginPreferencesValues(path: String, accountId: String): Map<String, String> = emptyMap()
+    fun setPluginPreference(path: String, accountId: String, key: String, value: String): Boolean = false
+    fun resetPluginPreferencesValues(path: String, accountId: String): Boolean = false
+
+    /**
+     * Installs a `.jpl` archive. Returns the daemon's code: 0 success, 100 same version
+     * installed, 200 newer version installed, 300 bad signature, 400 bad certificate,
+     * 500 invalid archive, anything else failure.
+     */
+    fun installPlugin(jplPath: String, force: Boolean): Int = -1
+    fun uninstallPlugin(path: String): Int = -1
+
+    /** Chat handler ids of the loaded extensions. */
+    fun getChatHandlers(): List<String> = emptyList()
+
+    /** `name`, `iconPath` and `pluginId` (the extension's data folder) of a chat handler. */
+    fun getChatHandlerDetails(handlerId: String): Map<String, String> = emptyMap()
+
+    /** The chat handlers active in one conversation; `peerId` is the conversation id. */
+    fun getChatHandlerStatus(accountId: String, peerId: String): List<String> = emptyList()
+    fun toggleChatHandler(handlerId: String, accountId: String, peerId: String, enabled: Boolean) {}
 }
 
 /**
@@ -1578,4 +1624,63 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun hangupParticipant(accountId: String, confId: String, peerUri: String, deviceId: String) {}
     override fun raiseHand(accountId: String, confId: String, peerUri: String, deviceId: String, state: Boolean) {}
     override fun setModerator(accountId: String, confId: String, peerUri: String, state: Boolean) {}
+
+    // ==================== Extensions ====================
+    // A small in-memory daemon for tests: installed roots with their details and preferences,
+    // and one chat handler per loaded extension, named after it.
+
+    var extensionsSupported = false
+    override val supportsExtensions: Boolean get() = extensionsSupported
+    var fakePluginsEnabled = false
+    val fakeInstalledPlugins = mutableListOf<String>()
+    val fakeLoadedPlugins = mutableListOf<String>()
+    val pluginDetails = mutableMapOf<String, Map<String, String>>()
+    val pluginPreferences = mutableMapOf<String, List<Map<String, String>>>()
+
+    /** Values by "<path>|<accountId>". */
+    val pluginPreferenceValues = mutableMapOf<String, MutableMap<String, String>>()
+
+    /** Active chat handlers by "<accountId>|<peerId>". */
+    val chatHandlerStatus = mutableMapOf<String, MutableSet<String>>()
+
+    /** Paths whose load fails, as a broken library would. */
+    val failingPlugins = mutableSetOf<String>()
+
+    override fun getPluginsEnabled(): Boolean = fakePluginsEnabled
+    override fun setPluginsEnabled(enabled: Boolean) { fakePluginsEnabled = enabled }
+    override fun getInstalledPlugins(): List<String> = fakeInstalledPlugins.toList()
+    override fun getLoadedPlugins(): List<String> = fakeLoadedPlugins.toList()
+    override fun loadPlugin(path: String): Boolean {
+        if (path in failingPlugins || path !in pluginDetails) return false
+        if (path !in fakeLoadedPlugins) fakeLoadedPlugins += path
+        return true
+    }
+    override fun unloadPlugin(path: String): Boolean = fakeLoadedPlugins.remove(path)
+    override fun getPluginDetails(path: String): Map<String, String> = pluginDetails[path] ?: emptyMap()
+    override fun getPluginPreferences(path: String, accountId: String): List<Map<String, String>> =
+        pluginPreferences[path] ?: emptyList()
+    override fun getPluginPreferencesValues(path: String, accountId: String): Map<String, String> {
+        val defaults = getPluginPreferences(path, accountId).associate { (it["key"] ?: "") to (it["defaultValue"] ?: "") }
+        return defaults + (pluginPreferenceValues["$path|$accountId"] ?: emptyMap())
+    }
+    override fun setPluginPreference(path: String, accountId: String, key: String, value: String): Boolean {
+        pluginPreferenceValues.getOrPut("$path|$accountId") { mutableMapOf() }[key] = value
+        return true
+    }
+    override fun resetPluginPreferencesValues(path: String, accountId: String): Boolean {
+        pluginPreferenceValues.remove("$path|$accountId")
+        return true
+    }
+    override fun getChatHandlers(): List<String> = fakeLoadedPlugins.map { "handler:$it" }
+    override fun getChatHandlerDetails(handlerId: String): Map<String, String> {
+        val path = handlerId.removePrefix("handler:")
+        val details = pluginDetails[path] ?: return emptyMap()
+        return mapOf("name" to (details["name"] ?: ""), "pluginId" to "$path/data", "iconPath" to "$path/data/icon.png")
+    }
+    override fun getChatHandlerStatus(accountId: String, peerId: String): List<String> =
+        chatHandlerStatus["$accountId|$peerId"]?.toList() ?: emptyList()
+    override fun toggleChatHandler(handlerId: String, accountId: String, peerId: String, enabled: Boolean) {
+        val active = chatHandlerStatus.getOrPut("$accountId|$peerId") { mutableSetOf() }
+        if (enabled) active += handlerId else active -= handlerId
+    }
 }

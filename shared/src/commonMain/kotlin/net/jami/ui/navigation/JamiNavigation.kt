@@ -671,6 +671,25 @@ private fun MainNavigation(needsMigration: Boolean) {
                 onBack = { navController.popBackStack() },
                 onNavigateToDebugLogs = { navController.navigate(Screen.DebugLogs.route) },
                 onNavigateToRecordings = { navController.navigate(Screen.Recordings.route) },
+                onNavigateToExtensions = { navController.navigate(Screen.Extensions.route) },
+            )
+        }
+
+        composable(Screen.Extensions.route) {
+            ExtensionsScreen(
+                onBack = { navController.popBackStack() },
+                onOpenExtension = { rootPath ->
+                    Screen.ExtensionDetails.pendingRootPath = rootPath
+                    navController.navigate(Screen.ExtensionDetails.route)
+                },
+            )
+        }
+
+        composable(Screen.ExtensionDetails.route) {
+            val rootPath = remember { Screen.ExtensionDetails.pendingRootPath }
+            ExtensionDetailsScreen(
+                rootPath = rootPath,
+                onBack = { navController.popBackStack() },
             )
         }
 

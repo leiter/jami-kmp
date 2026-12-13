@@ -1061,6 +1061,29 @@ typedef NS_ENUM(NSInteger, JBMemberEventType) {
 - (NSDictionary<NSString *, NSString *> *)getCodecDetails:(NSString *)accountId codecId:(uint32_t)codecId;
 
 // =========================================================================
+// Extensions (libjami plugin_manager_interface.h)
+// =========================================================================
+// Present in every daemon build; without plugin support they return empty values.
+
+- (BOOL)getPluginsEnabled;
+- (void)setPluginsEnabled:(BOOL)enabled;
+- (NSArray<NSString *> *)getInstalledPlugins;
+- (NSArray<NSString *> *)getLoadedPlugins;
+- (BOOL)loadPlugin:(NSString *)path;
+- (BOOL)unloadPlugin:(NSString *)path;
+- (NSDictionary<NSString *, NSString *> *)getPluginDetails:(NSString *)path;
+- (NSArray<NSDictionary<NSString *, NSString *> *> *)getPluginPreferences:(NSString *)path accountId:(NSString *)accountId;
+- (NSDictionary<NSString *, NSString *> *)getPluginPreferencesValues:(NSString *)path accountId:(NSString *)accountId;
+- (BOOL)setPluginPreference:(NSString *)path accountId:(NSString *)accountId key:(NSString *)key value:(NSString *)value;
+- (BOOL)resetPluginPreferencesValues:(NSString *)path accountId:(NSString *)accountId;
+- (int32_t)installPlugin:(NSString *)jplPath force:(BOOL)force;
+- (int32_t)uninstallPlugin:(NSString *)path;
+- (NSArray<NSString *> *)getChatHandlers;
+- (NSDictionary<NSString *, NSString *> *)getChatHandlerDetails:(NSString *)handlerId;
+- (NSArray<NSString *> *)getChatHandlerStatus:(NSString *)accountId peerId:(NSString *)peerId;
+- (void)toggleChatHandler:(NSString *)handlerId accountId:(NSString *)accountId peerId:(NSString *)peerId enabled:(BOOL)enabled;
+
+// =========================================================================
 // Conversation History (2 methods)
 // =========================================================================
 

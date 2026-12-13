@@ -129,6 +129,9 @@ actual val platformModule: Module get() = try {
         net.jami.services.IOSConversationShortcuts()
     }
 
+    // Extensions shipped inside the app (App.app/JamiExtensions), the only kind iOS can run.
+    single<net.jami.services.BundledExtensions> { net.jami.services.IOSBundledExtensions }
+
     single<NotificationService> {
         IOSNotificationService(
             settingsRepository = get(),

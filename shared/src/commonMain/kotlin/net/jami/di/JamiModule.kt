@@ -280,6 +280,18 @@ val jamiModule = module {
     }
 
     /**
+     * Extensions (the daemon's plugins): settings and the chat handler list. Only the bridges
+     * that override DaemonBridgeApi.supportsExtensions have any; iOS also binds
+     * [net.jami.services.BundledExtensions] for the ones shipped inside the app.
+     */
+    single {
+        net.jami.services.ExtensionsService(
+            bridge = get(),
+            bundled = getOrNull<net.jami.services.BundledExtensions>() ?: net.jami.services.NoBundledExtensions,
+        )
+    }
+
+    /**
      * Picture-in-Picture manager for video call PiP support.
      */
     single {
@@ -304,6 +316,7 @@ val jamiModule = module {
     viewModelFactory { AboutViewModel() }
     viewModelFactory { DebugLogsViewModel(get(), get(), get(), get(), get()) }
     viewModelFactory { RecordingsViewModel(get()) }
+    viewModelFactory { ExtensionsViewModel(get(), get()) }
     viewModelFactory { CertificatesViewModel(get(), get()) }
     viewModelFactory { AppViewModel(get(), get()) }
     viewModelFactory { ProfileSetupViewModel(get()) }

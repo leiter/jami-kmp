@@ -1463,4 +1463,34 @@ actual class DaemonBridge(private val context: Context) : DaemonBridgeApi, KoinC
     override fun setModerator(accountId: String, confId: String, peerUri: String, state: Boolean) {
         JamiService.setModerator(accountId, confId, peerUri, state)
     }
+
+    // ==================== Extensions ====================
+    // The daemon in jniLibs is the official cx.ring one, built with plugin support like the
+    // reference client's, so the whole API is there.
+
+    override val supportsExtensions: Boolean get() = true
+    override fun getPluginsEnabled(): Boolean = JamiService.getPluginsEnabled()
+    override fun setPluginsEnabled(enabled: Boolean) = JamiService.setPluginsEnabled(enabled)
+    override fun getInstalledPlugins(): List<String> = JamiService.getInstalledPlugins().toList()
+    override fun getLoadedPlugins(): List<String> = JamiService.getLoadedPlugins().toList()
+    override fun loadPlugin(path: String): Boolean = JamiService.loadPlugin(path)
+    override fun unloadPlugin(path: String): Boolean = JamiService.unloadPlugin(path)
+    override fun getPluginDetails(path: String): Map<String, String> = JamiService.getPluginDetails(path).toNative()
+    override fun getPluginPreferences(path: String, accountId: String): List<Map<String, String>> =
+        JamiService.getPluginPreferences(path, accountId).toNative()
+    override fun getPluginPreferencesValues(path: String, accountId: String): Map<String, String> =
+        JamiService.getPluginPreferencesValues(path, accountId).toNative()
+    override fun setPluginPreference(path: String, accountId: String, key: String, value: String): Boolean =
+        JamiService.setPluginPreference(path, accountId, key, value)
+    override fun resetPluginPreferencesValues(path: String, accountId: String): Boolean =
+        JamiService.resetPluginPreferencesValues(path, accountId)
+    override fun installPlugin(jplPath: String, force: Boolean): Int = JamiService.installPlugin(jplPath, force)
+    override fun uninstallPlugin(path: String): Int = JamiService.uninstallPlugin(path)
+    override fun getChatHandlers(): List<String> = JamiService.getChatHandlers().toList()
+    override fun getChatHandlerDetails(handlerId: String): Map<String, String> =
+        JamiService.getChatHandlerDetails(handlerId).toNative()
+    override fun getChatHandlerStatus(accountId: String, peerId: String): List<String> =
+        JamiService.getChatHandlerStatus(accountId, peerId).toList()
+    override fun toggleChatHandler(handlerId: String, accountId: String, peerId: String, enabled: Boolean) =
+        JamiService.toggleChatHandler(handlerId, accountId, peerId, enabled)
 }
