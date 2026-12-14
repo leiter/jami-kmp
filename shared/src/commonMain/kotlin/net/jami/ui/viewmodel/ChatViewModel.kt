@@ -660,6 +660,9 @@ class ChatViewModel(
                 // Mirrors Android ConversationPresenter.resume().
                 if (conversation != null) {
                     conversation.isVisible = true
+                    // Before the history load too: it waits for the daemon without a timeout,
+                    // and a load that never finished left the unread counter standing.
+                    conversationFacade.readMessages(account, conversation, cancelNotification = true)
                     conversationFacade.loadConversationHistory(conversation)
                     conversationFacade.readMessages(account, conversation, cancelNotification = true)
                 }

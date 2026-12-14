@@ -132,4 +132,87 @@ class ConversationUnreadTest {
 
         assertEquals(1, conv.unreadMessageCount())
     }
+
+    // ---- Opening the chat clears the count ----
+
+    private val me = Contact(Uri.fromString("me00000000000000000000000000000000000001"), true)
+
+    private fun group(): Conversation =
+        Conversation("acc", Uri(Uri.SWARM_SCHEME, "conv1"), Conversation.Mode.InvitesOnly).apply {
+            addContact(me, MemberRole.ADMIN)
+            addContact(peer, MemberRole.MEMBER)
+        }
+
+    private fun Interaction.swarm(id: String, parent: String?) = apply { setSwarmInfo("conv1", id, parent) }
+
+    private fun ours(body: String) = TextMessage(me.uri.uri, "acc", null, null, body).apply { contact = me }
+
+    /**
+     * Member events, calls and files are created already read. One of them at the bottom used to
+     * make readMessages() stop at once, so the texts above it stayed unread however often the
+     * chat was opened. Groups see member events all the time.
+     */
+    @Test
+    fun openingAChatThatEndsInAMemberEventClearsTheCount() = runTest {
+        val conv = group()
+        conv.addSwarmElement(incoming("one").swarm("a", null), true)
+        conv.addSwarmElement(incoming("two").swarm("b", "a"), true)
+        conv.addSwarmElement(ContactEvent("acc", peer).swarm("joined", "b"), true)
+        assertEquals(2, conv.unreadMessageCount())
+
+        conv.readMessages()
+
+        assertEquals(0, conv.unreadMessageCount())
+        assertEquals("b", conv.lastRead, "the read position is the newest message, not the event")
+        assertEquals("joined", conv.lastEvent?.messageId, "the list preview must not move back")
+    }
+
+    @Test
+    fun openingAChatThatEndsInOurReplyClearsTheCount() = runTest {
+        val conv = group()
+        conv.addSwarmElement(incoming("one").swarm("a", null), true)
+        conv.addSwarmElement(ours("reply from another device").swarm("b", "a"), true)
+
+        conv.readMessages()
+
+        assertEquals(0, conv.unreadMessageCount())
+    }
+
+    /** After a restart only the daemon's position is left, and it can be our own message. */
+    @Test
+    fun aRestoredPositionOnOurOwnMessageEndsTheWalk() = runTest {
+        val conv = group()
+        conv.setLastMessageRead("b")
+        conv.addSwarmElement(incoming("read").swarm("a", null), false)
+        conv.addSwarmElement(ours("reply").swarm("b", "a"), false)
+        conv.addSwarmElement(incoming("new").swarm("c", "b"), false)
+
+        assertEquals(1, conv.unreadMessageCount())
+    }
+
+    @Test
+    fun readingOnAnotherDeviceClearsTheCountUpToThatMessage() = runTest {
+        val conv = group()
+        conv.addSwarmElement(incoming("one").swarm("a", null), true)
+        conv.addSwarmElement(incoming("two").swarm("b", "a"), true)
+        conv.addSwarmElement(incoming("three").swarm("c", "b"), true)
+
+        conv.updateSwarmInteraction("b", me.uri, Interaction.MessageStates.DISPLAYED)
+        assertEquals(1, conv.unreadMessageCount())
+
+        // A late, older position does not move it back.
+        conv.updateSwarmInteraction("a", me.uri, Interaction.MessageStates.DISPLAYED)
+        assertEquals("b", conv.lastRead)
+        assertEquals(1, conv.unreadMessageCount())
+    }
+
+    @Test
+    fun aPeerReadingDoesNotClearOurCount() = runTest {
+        val conv = group()
+        conv.addSwarmElement(incoming("one").swarm("a", null), true)
+
+        conv.updateSwarmInteraction("a", peer.uri, Interaction.MessageStates.DISPLAYED)
+
+        assertEquals(1, conv.unreadMessageCount())
+    }
 }
