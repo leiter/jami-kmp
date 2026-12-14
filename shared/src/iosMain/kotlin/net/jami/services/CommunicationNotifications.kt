@@ -179,21 +179,6 @@ internal class CommunicationNotifications(
     }
 }
 
-/**
- * Who sent [conversation]'s last message: the interaction's own contact, else the member
- * matching its author, else — in a 1:1 — the peer. Never `Conversation.contact`, which throws
- * for a group by design.
- */
-internal fun messageSender(conversation: Conversation): Contact? {
-    val last = conversation.lastEventFlow.value
-    last?.contact?.let { return it }
-    last?.author?.takeIf { it.isNotBlank() }?.let { author ->
-        conversation.contacts.firstOrNull { it.uri.rawRingId == Uri.fromString(author).rawRingId }
-            ?.let { return it }
-    }
-    return conversation.contactOrNull
-}
-
 private fun ByteArray.toNSData(): NSData =
     if (isEmpty()) NSData() // addressOf(0) throws on an empty array
     else usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = size.toULong()) }

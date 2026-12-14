@@ -39,8 +39,9 @@ private fun Call.getDaemonIdString(): String =
 private fun Conference.getDisplayName(): String =
     firstCall?.getDisplayName() ?: id
 
+// contactOrNull: Conversation.contact throws for a group.
 private fun Conversation.getDisplayName(): String =
-    contact?.displayName ?: profileFlow.value.displayName?.takeIf { it.isNotEmpty() } ?: uri.uri
+    if (isGroup) title else contactOrNull?.displayName ?: profileFlow.value.displayName?.takeIf { it.isNotEmpty() } ?: uri.uri
 
 private fun Conversation.getLastMessage(): String? =
     lastEventFlow.value?.body
