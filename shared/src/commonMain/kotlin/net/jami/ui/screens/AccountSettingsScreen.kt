@@ -74,7 +74,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextField
@@ -85,13 +84,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -190,6 +189,7 @@ import jami_kmp.shared.generated.resources.username_available
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.di.getViewModel
 import net.jami.model.settings.PresenceNote
 import net.jami.model.settings.PresenceNoteError
@@ -202,7 +202,13 @@ import net.jami.ui.components.content.JamiSectionTitle
 import net.jami.ui.platform.FilePickerEffect
 import net.jami.ui.theme.JamiColors
 import net.jami.ui.viewmodel.AccountStatus
+import net.jami.ui.navigation.Screen
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
+import net.jami.ui.theme.TvFocusMemory
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.viewmodel.AccountSettingsViewModel
 import net.jami.ui.viewmodel.AddDeviceExportState
 import net.jami.ui.viewmodel.DeviceItem
@@ -233,14 +239,18 @@ fun AccountSettingsScreen(
     onMedia: () -> Unit = {},
     onMessages: () -> Unit = {},
     onAdvanced: () -> Unit = {},
+    /** [Screen.AccountSettings.OPEN_SHARE] or [Screen.AccountSettings.OPEN_LINK_DEVICE]: shown at once. */
+    initialSheet: String? = null,
 ) {
     val viewModel = getViewModel<AccountSettingsViewModel>()
     val state by viewModel.state.collectAsState()
+    val settingsFocusMemory = rememberTvFocusMemory()
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showQrSheet by remember { mutableStateOf(false) }
+    // Saveable: a plain remember would reopen the sheet on every return from a sub-screen.
+    var showQrSheet by rememberSaveable { mutableStateOf(initialSheet == Screen.AccountSettings.OPEN_SHARE) }
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showRenameDeviceDialog by remember { mutableStateOf(false) }
-    var showLinkDeviceSheet by remember { mutableStateOf(false) }
+    var showLinkDeviceSheet by rememberSaveable { mutableStateOf(initialSheet == Screen.AccountSettings.OPEN_LINK_DEVICE) }
     var showPhotoPicker by remember { mutableStateOf(false) }
     var showPhotoMenu by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -789,6 +799,7 @@ fun AccountSettingsScreen(
 
             AccountCard {
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.navigation_item_account),
                     icon = Icons.Outlined.AccountCircle,
                     onClick = onAccount,
@@ -809,18 +820,21 @@ fun AccountSettingsScreen(
 //                )
                 HorizontalDivider(color = JamiTheme.colors.background)
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.account_preferences_media_tab),
                     icon = Icons.Outlined.PermMedia,
                     onClick = onMedia,
                 )
                 HorizontalDivider(color = JamiTheme.colors.background)
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.pref_category_messages),
                     icon = Icons.Outlined.ChatBubbleOutline,
                     onClick = onMessages,
                 )
                 HorizontalDivider(color = JamiTheme.colors.background)
                 SettingsCardRow(
+                    focusMemory = settingsFocusMemory,
                     label = stringResource(Res.string.account_preferences_advanced_tab),
                     icon = Icons.Outlined.ManageAccounts,
                     onClick = onAdvanced,
@@ -832,9 +846,9 @@ fun AccountSettingsScreen(
 
         // QR Code Bottom Sheet
         if (showQrSheet) {
-            ModalBottomSheet(
+            JamiModalSheet(
                 onDismissRequest = { showQrSheet = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
                 containerColor = JamiTheme.colors.surface,
             ) {
                 Column(
@@ -897,12 +911,12 @@ fun AccountSettingsScreen(
 
         // Link Device Bottom Sheet
         if (showLinkDeviceSheet) {
-            ModalBottomSheet(
+            JamiModalSheet(
                 onDismissRequest = {
                     showLinkDeviceSheet = false
                     viewModel.cancelLinkDevice()
                 },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
                 containerColor = JamiTheme.colors.surface,
             ) {
                 LinkDeviceSheetContent(
@@ -981,9 +995,12 @@ private fun SettingsCardRow(
     onClick: () -> Unit,
     tint: Color = JamiTheme.colors.onSurfaceVariant,
     labelColor: Color = JamiTheme.colors.onSurface,
+    /** TV: this screen's focus memory, so focus returns to the row after Back (plan_tv A2). */
+    focusMemory: TvFocusMemory? = null,
 ) {
     Row(
         modifier = Modifier
+            .then(if (focusMemory != null) Modifier.tvFocusRestorable(focusMemory, label) else Modifier)
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = JamiTheme.spacing.m, vertical = JamiTheme.spacing.m),
@@ -1086,7 +1103,10 @@ private fun LinkDeviceSheetContent(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    var manualEntry by remember { mutableStateOf(false) }
+    // TV (plan_tv A5): the code path only, as the reference's TV link flow; a TV has no camera to
+    // scan with, so the QR scanner is neither shown first nor offered.
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    var manualEntry by remember { mutableStateOf(isTv) }
     var uri by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
@@ -1145,8 +1165,10 @@ private fun LinkDeviceSheetContent(
                         }),
                     )
                     Spacer(Modifier.height(JamiTheme.spacing.s))
-                    TextButton(onClick = { manualEntry = false; uri = "" }) {
-                        Text(stringResource(Res.string.export_side_step1_switch_to_qr))
+                    if (!isTv) {
+                        TextButton(onClick = { manualEntry = false; uri = "" }) {
+                            Text(stringResource(Res.string.export_side_step1_switch_to_qr))
+                        }
                     }
                     Spacer(Modifier.height(JamiTheme.spacing.m))
                     Row(

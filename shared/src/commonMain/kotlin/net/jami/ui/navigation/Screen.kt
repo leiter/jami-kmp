@@ -84,7 +84,13 @@ sealed class Screen(val route: String) {
 
     data object ContactPicker : Screen("contact_picker")
     data object NewConversation : Screen("new_conversation")
-    data object AccountSettings : Screen("account_settings")
+    data object AccountSettings : Screen("account_settings") {
+        /** Optional `open` argument: a sheet to show at once (TV home cards, plan_tv A3). */
+        const val OPEN_SHARE = "share"
+        const val OPEN_LINK_DEVICE = "link_device"
+        const val PATTERN = "account_settings?open={open}"
+        fun createRoute(open: String) = "account_settings?open=$open"
+    }
     data object AccountSettingsMedia : Screen("account_settings_media")
     data object AccountSettingsMessages : Screen("account_settings_messages")
     data object AccountSettingsAdvanced : Screen("account_settings_advanced")

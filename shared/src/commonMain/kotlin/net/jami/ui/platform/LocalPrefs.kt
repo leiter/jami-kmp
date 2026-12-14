@@ -56,6 +56,12 @@ object LocalPrefKeys {
     const val NOTIFICATION_VISIBILITY = "local_notification_visibility"
     const val VIDEO_BITRATE = "local_video_bitrate"
     const val VIDEO_RESOLUTION = "local_video_resolution"
+    /** Video resolution (height) when none was chosen; reference `video_resolution_default`. */
+    const val VIDEO_RESOLUTION_DEFAULT = 480
+    /** On a TV, reference `video_resolution_default_tv` (doc/plan_tv.md, A1). */
+    const val VIDEO_RESOLUTION_DEFAULT_TV = 720
+    fun videoResolutionDefault(isTv: Boolean): Int =
+        if (isTv) VIDEO_RESOLUTION_DEFAULT_TV else VIDEO_RESOLUTION_DEFAULT
     const val PLACE_SYSTEM_CALLS = "local_place_system_calls"
     const val SYSTEM_CONTACTS_SYNC = "local_system_contacts_sync"
     const val LAST_APPLIED_RINGTONE = "local_last_applied_ringtone"

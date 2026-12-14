@@ -97,6 +97,12 @@ class AndroidNotificationService(
     /** The last fully-built call notification, reused by the call foreground service. */
     private var lastCallNotification: android.app.Notification? = null
 
+    /** TV: calls go to the call screen, not to notifications (doc/plan_tv.md, A1). */
+    private val isTv: Boolean by lazy { isAndroidTv(context) }
+
+    /** TV: conferences whose call screen was already opened, so each opens it once. */
+    private val tvCallScreensOpened = mutableSetOf<String>()
+
     private val notificationManager: NotificationManager by lazy {
         context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     }
@@ -426,7 +432,21 @@ class AndroidNotificationService(
         startScreenshare: Boolean
     ) {
         if (remove) {
+            tvCallScreensOpened.remove(conference.id)
             cancelCallNotification()
+            return
+        }
+
+        // TV (doc/plan_tv.md, A1), as the reference's manageCallNotification: no call
+        // notification and no call foreground service, the call screen itself instead. A TV
+        // shows no heads-up with Answer/Decline, and a remote cannot reach the shade. Before
+        // the notification setting on purpose: that setting hides notifications, not calls.
+        // Incoming calls only, once per call: an outgoing call is placed from the app, which
+        // already shows its screen, and the reference reopens on every update.
+        if (isTv) {
+            val ringingIn = conference.state == Call.CallStatus.RINGING &&
+                conference.firstCall?.isIncoming == true
+            if (ringingIn && tvCallScreensOpened.add(conference.id)) openCallScreen(conference)
             return
         }
 
@@ -950,6 +970,8 @@ class AndroidNotificationService(
         conversation: Conversation,
         remove: Boolean
     ) {
+        // TV: no transfer progress notifications, as the reference (doc/plan_tv.md, A1).
+        if (isTv) return
         val fileId = transfer.fileId ?: transfer.id.toString()
 
         if (remove) {
@@ -1117,6 +1139,26 @@ class AndroidNotificationService(
 
         // LED color is handled differently - it's set on notification directly, not builder
         // Android handles LED through notification channels for API 26+
+    }
+
+    /**
+     * TV: brings the call screen up directly, with the same intent the full-screen
+     * notification carries on a phone. Starting an activity from the background needs the
+     * app to be allowed to; that has to be watched on a TV (doc/verification-queue.md).
+     */
+    private fun openCallScreen(conference: Conference) {
+        try {
+            val intent = Intent(context, Class.forName("net.jami.android.MainActivity")).apply {
+                action = ACTION_VIEW_CALL
+                putExtra(KEY_CALL_ID, conference.firstCall?.daemonId ?: conference.id)
+                putExtra(KEY_ACCOUNT_ID, conference.accountId)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            context.startActivity(intent)
+            Log.d(TAG, "TV: opened the call screen for conference ${conference.id}")
+        } catch (e: Exception) {
+            Log.e(TAG, "TV: could not open the call screen: ${e.message}")
+        }
     }
 
     private fun createCallActionPendingIntent(

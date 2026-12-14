@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.tvFocusHighlight
 
 /**
  * Style variants for [JamiButton].
@@ -79,7 +80,7 @@ fun JamiButton(
         JamiButtonStyle.Primary -> {
             Button(
                 onClick = onClick,
-                modifier = modifier.heightIn(min = JamiTheme.sizes.minTouchTarget),
+                modifier = modifier.tvFocusHighlight(shape).heightIn(min = JamiTheme.sizes.minTouchTarget),
                 enabled = effectiveEnabled,
                 shape = shape,
                 colors = ButtonDefaults.buttonColors(
@@ -106,7 +107,7 @@ fun JamiButton(
         JamiButtonStyle.Secondary -> {
             OutlinedButton(
                 onClick = onClick,
-                modifier = modifier.heightIn(min = JamiTheme.sizes.minTouchTarget),
+                modifier = modifier.tvFocusHighlight(shape).heightIn(min = JamiTheme.sizes.minTouchTarget),
                 enabled = effectiveEnabled,
                 shape = shape,
                 border = BorderStroke(
@@ -136,7 +137,7 @@ fun JamiButton(
         JamiButtonStyle.Destructive -> {
             Button(
                 onClick = onClick,
-                modifier = modifier.heightIn(min = JamiTheme.sizes.minTouchTarget),
+                modifier = modifier.tvFocusHighlight(shape).heightIn(min = JamiTheme.sizes.minTouchTarget),
                 enabled = effectiveEnabled,
                 shape = shape,
                 colors = ButtonDefaults.buttonColors(

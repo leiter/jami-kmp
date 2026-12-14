@@ -56,13 +56,11 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import jami_kmp.shared.generated.resources.Res
 import jami_kmp.shared.generated.resources.*
 import androidx.compose.ui.platform.testTag
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.ui.TestTags
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -97,7 +96,15 @@ import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.components.content.JamiBadge
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.components.notification.ConnectivityBannerStrip
+import androidx.compose.foundation.shape.CircleShape
+import net.jami.ui.navigation.Screen
+import net.jami.ui.screens.tv.TvHomeScreen
+import net.jami.ui.theme.FormFactor
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusHighlight
+import net.jami.ui.theme.tvFocusRestorable
 import net.jami.ui.components.actions.JamiFilterChip
 import net.jami.ui.components.notification.JamiAlertDialog
 import net.jami.ui.viewmodel.AccountItem
@@ -137,10 +144,33 @@ fun HomeScreen(
     onNewConversation: () -> Unit,
     onRequestsClick: () -> Unit = {},
     onAddAccount: () -> Unit = {},
+    /** TV account cards: open account settings with this sheet ([Screen.AccountSettings]). */
+    onAccountSheet: (String) -> Unit = {},
 ) {
     val viewModel = getViewModel<ConversationsViewModel>()
     val state by viewModel.state.collectAsState()
+    if (LocalFormFactor.current == FormFactor.Tv) {
+        TvHomeScreen(
+            state = state,
+            onConversationClick = onConversationClick,
+            onSearchClick = onSearchClick,
+            onAppSettingsClick = onAppSettingsClick,
+            onEditProfile = onSettingsClick,
+            onLinkDevice = { onAccountSheet(Screen.AccountSettings.OPEN_LINK_DEVICE) },
+            onShareAccount = { onAccountSheet(Screen.AccountSettings.OPEN_SHARE) },
+            onAcceptRequest = { item ->
+                viewModel.acceptRequest(item)
+                onConversationClick(item.conversationUri.rawRingId)
+            },
+            onDeclineRequest = viewModel::discardRequest,
+            onBlockRequest = viewModel::blockRequest,
+        )
+        return
+    }
     var menuExpanded by remember { mutableStateOf(false) }
+    // TV: the conversation a remote user opened gets focus back on return (doc/plan_tv.md, A2).
+    val focusMemory = rememberTvFocusMemory()
+    val requestFocusMemory = rememberTvFocusMemory()
     var showAccountPicker by remember { mutableStateOf(false) }
     // Destructive row actions (swipe or long-press menu) route through a confirm dialog.
     var pendingDelete by remember { mutableStateOf<ConversationItem?>(null) }
@@ -209,6 +239,9 @@ fun HomeScreen(
                     val selectAccountDesc = stringResource(Res.string.searchbar_navigation_account)
                     Box(
                         modifier = Modifier
+                            // No ripple on purpose (indication = null), so the app-wide TV
+                            // indication never reaches it: highlight it explicitly.
+                            .tvFocusHighlight(CircleShape)
                             .clickable(
                                 onClick = { showAccountPicker = true },
                                 indication = null,
@@ -395,6 +428,11 @@ fun HomeScreen(
                         items(state.pendingRequestItems, key = { it.conversationUri.uri }) { item ->
                             PendingRequestRow(
                                 item = item,
+                                modifier = Modifier.tvFocusRestorable(
+                                    requestFocusMemory,
+                                    item.conversationUri.uri,
+                                    initial = item == state.pendingRequestItems.firstOrNull(),
+                                ),
                                 onAccept = {
                                     viewModel.acceptRequest(item)
                                     onConversationClick(item.conversationUri.rawRingId)
@@ -497,6 +535,11 @@ fun HomeScreen(
                             Surface(color = JamiTheme.colors.surface) {
                                 ConversationListItem(
                                     conversation = conversation,
+                                    modifier = Modifier.tvFocusRestorable(
+                                        focusMemory,
+                                        conversation.id,
+                                        initial = conversation.id == state.conversations.firstOrNull()?.id,
+                                    ),
                                     compact = state.isCompactMode,
                                     onClick = { onConversationClick(conversation.id) },
                                     onTogglePin = { viewModel.toggleConversationPin(conversation.id) },
@@ -515,9 +558,9 @@ fun HomeScreen(
 
     // Account picker bottom sheet
     if (showAccountPicker) {
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showAccountPicker = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            skipPartiallyExpanded = true,
             containerColor = JamiTheme.colors.surface,
         ) {
             AccountPickerSheet(
@@ -738,6 +781,7 @@ internal fun ConversationListItem(
     onDelete: () -> Unit = {},
     /** 1:1 only: delete the contact, the one action that does not come back. */
     onDeleteContact: () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     // Long-press opens a per-row action menu (pin / mute / block / delete, plus delete-contact
     // on a 1:1).
@@ -781,7 +825,7 @@ internal fun ConversationListItem(
 
     Box {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,

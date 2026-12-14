@@ -122,7 +122,9 @@ class AppSettingsViewModel(
     private val accountService: AccountService,
     private val contactService: ContactService,
     private val systemContactsSyncService: SystemContactsSyncService,
-    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** Picks the video resolution default: 720 on a TV, 480 elsewhere (plan_tv A1). */
+    private val isTv: Boolean = false,
 ) : ViewModel() {
     private val scope = scope
 
@@ -144,7 +146,9 @@ class AppSettingsViewModel(
             ) { ConnectivityMode.LOCAL_NODE },
             notificationVisibility = LocalPrefs.getInt(LocalPrefKeys.NOTIFICATION_VISIBILITY, NotificationVisibility.PRIVATE),
             videoBitrate = LocalPrefs.getInt(LocalPrefKeys.VIDEO_BITRATE, 0),
-            videoResolution = LocalPrefs.getInt(LocalPrefKeys.VIDEO_RESOLUTION, 480),
+            videoResolution = LocalPrefs.getInt(
+                LocalPrefKeys.VIDEO_RESOLUTION, LocalPrefKeys.videoResolutionDefault(isTv),
+            ),
             // Daemon-global, so read from the daemon rather than from preferences.
             historyLimitDays = runCatching { accountService.getHistoryLimit() }.getOrDefault(0),
             ringingTimeoutSeconds = runCatching { accountService.getRingingTimeout() }.getOrDefault(30),

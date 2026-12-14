@@ -106,6 +106,12 @@ interface DeviceRuntimeService {
      * Used to seed the account device name when it has not been set.
      */
     fun getLocalDeviceName(): String
+
+    /**
+     * True on a television (Android TV / Google TV), where the app is driven by a remote and the
+     * TV layouts apply. Reference: `DeviceUtils.isTv`. Only Android can be a TV today.
+     */
+    val isTv: Boolean get() = false
 }
 
 /**

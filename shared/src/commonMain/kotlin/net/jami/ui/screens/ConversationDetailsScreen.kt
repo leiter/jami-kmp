@@ -57,7 +57,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -65,7 +64,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -99,6 +97,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.di.getViewModel
 import net.jami.model.MemberRole
 import net.jami.ui.components.actions.JamiIconButton
@@ -110,6 +109,8 @@ import net.jami.ui.platform.FilePickerEffect
 import net.jami.ui.platform.ImageCaptureEffect
 import net.jami.ui.platform.PermissionRequesterEffect
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.rememberTvFocusMemory
+import net.jami.ui.theme.tvFocusRestorable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -148,6 +149,7 @@ fun ConversationDetailsScreen(
     val viewModel = getViewModel<ContactDetailsViewModel>()
     val documentsViewModel = getViewModel<net.jami.ui.viewmodel.CollabDocumentsViewModel>()
     val state by viewModel.state.collectAsState()
+    val detailsFocusMemory = rememberTvFocusMemory()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showQrSheet by remember { mutableStateOf(false) }
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -537,11 +539,14 @@ fun ConversationDetailsScreen(
                     icon = Icons.Default.Call,
                     label = stringResource(Res.string.action_audio),
                     onClick = { onCallClick(false) },
+                    modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "audio"),
                 )
                 CallActionButton(
                     icon = Icons.Default.Videocam,
                     label = stringResource(Res.string.action_video),
                     onClick = { onCallClick(true) },
+                    // TV: start on Video call, as the reference's TV contact screen (doc/plan_tv.md, A2).
+                    modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "video", initial = true),
                 )
             }
 
@@ -600,9 +605,9 @@ fun ConversationDetailsScreen(
 
         // QR Code Bottom Sheet
         if (showQrSheet) {
-            ModalBottomSheet(
+            JamiModalSheet(
                 onDismissRequest = { showQrSheet = false },
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                skipPartiallyExpanded = true,
                 containerColor = JamiTheme.colors.surface,
             ) {
                 Column(
@@ -1138,8 +1143,9 @@ private fun CallActionButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         FilledTonalIconButton(
             onClick = onClick,
             modifier = Modifier.size(56.dp),

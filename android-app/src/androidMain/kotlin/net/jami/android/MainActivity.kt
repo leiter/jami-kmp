@@ -5,6 +5,7 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +27,7 @@ import net.jami.services.AndroidConversationShortcuts
 import net.jami.ui.navigation.OpenConversationState
 import net.jami.ui.platform.AppLanguage
 import net.jami.ui.navigation.DeepLinkState
+import net.jami.ui.navigation.ImportArchiveState
 import net.jami.ui.navigation.ShareState
 import net.jami.utils.Log
 import org.koin.android.ext.android.inject
@@ -61,7 +63,7 @@ class MainActivity : FragmentActivity() {
         }
         handleCallIntent(intent)
         handleShareIntent(intent)
-        handleDeepLinkIntent(intent)
+        if (!handleArchiveIntent(intent)) handleDeepLinkIntent(intent)
         lifecycleScope.launch {
             hardwareService.screenShareRequest.collect {
                 requestScreenSharePermission()
@@ -73,7 +75,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         handleCallIntent(intent)
         handleShareIntent(intent)
-        handleDeepLinkIntent(intent)
+        if (!handleArchiveIntent(intent)) handleDeepLinkIntent(intent)
     }
 
     override fun onDestroy() {
@@ -234,6 +236,44 @@ class MainActivity : FragmentActivity() {
         Log.d(TAG, "Deep link received: scheme=${data.scheme} query=$query")
         DeepLinkState.request(query)
     }
+
+    /**
+     * An account archive opened from outside (a VIEW of a `.jac` content URI): copied into the
+     * cache, then the import screen opens with it ([ImportArchiveState]). Mirrors the reference's
+     * ImportArchiveReceiverActivity, which also checks the display name because the MIME type
+     * (application/octet-stream) says nothing. Returns true when the intent was such a VIEW, so
+     * the deep-link handler does not take the content URI for a contact to search.
+     */
+    private fun handleArchiveIntent(intent: Intent?): Boolean {
+        if (intent?.action != Intent.ACTION_VIEW) return false
+        val uri = intent.data ?: return false
+        if (uri.scheme != "content" && uri.scheme != "file") return false
+        lifecycleScope.launch(Dispatchers.IO) {
+            val name = displayName(uri)
+            if (name?.endsWith(".jac", ignoreCase = true) != true) {
+                Log.w(TAG, "Not an account archive, ignored: $name")
+                return@launch
+            }
+            try {
+                val target = File(cacheDir, "import_${System.currentTimeMillis()}.jac")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                } ?: return@launch
+                ImportArchiveState.offer(target.absolutePath)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not read the account archive: $e")
+            }
+        }
+        return true
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        if (uri.scheme == "file") return@runCatching uri.lastPathSegment
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            val index = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (index >= 0 && c.moveToFirst()) c.getString(index) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment
 
     private fun copyUriToCache(uri: Uri, mimeType: String): String? {
         return try {

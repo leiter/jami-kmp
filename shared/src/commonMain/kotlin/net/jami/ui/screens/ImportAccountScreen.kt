@@ -59,6 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 import net.jami.di.getViewModel
 import net.jami.ui.components.actions.JamiButton
 import net.jami.ui.platform.FilePickerEffect
+import net.jami.ui.navigation.ImportArchiveState
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.viewmodel.ImportAccountViewModel
 import net.jami.utils.clearFocusOnTap
@@ -81,6 +82,13 @@ fun ImportAccountScreen(
     val viewModel = getViewModel<ImportAccountViewModel>()
     val state by viewModel.state.collectAsState()
     var showFilePicker by remember { mutableStateOf(false) }
+
+    // An archive opened from outside the app (a .jac file, ImportArchiveState): pre-filled, also
+    // when one arrives while this screen is already open.
+    val offeredArchive by ImportArchiveState.pendingPath.collectAsState()
+    LaunchedEffect(offeredArchive) {
+        if (offeredArchive != null) ImportArchiveState.consume()?.let(viewModel::setArchivePath)
+    }
 
     // Navigate when import completes
     LaunchedEffect(state.isImported) {
