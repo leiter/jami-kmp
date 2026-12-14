@@ -730,6 +730,20 @@ class AndroidNotificationService(
             smallIcon, markReadLabel, markReadPendingIntent
         ).build()
 
+        // Tapping opens the conversation, through the intent the launcher shortcuts use. The
+        // data URI keeps two conversations' intents apart; extras alone would not.
+        val openIntent = Intent(Intent.ACTION_VIEW).apply {
+            setClassName(context.packageName, "net.jami.android.MainActivity")
+            data = android.net.Uri.parse("jami:${conversation.uri.rawRingId}")
+            putExtra(AndroidConversationShortcuts.EXTRA_CONVERSATION_ID, conversation.uri.rawRingId)
+            putExtra(AndroidConversationShortcuts.EXTRA_ACCOUNT_ID, conversation.accountId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context, notifId, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         // Build the individual message notification
         val builder = NotificationCompat.Builder(context, messagesChannel())
             .setSmallIcon(smallIcon)
@@ -737,6 +751,7 @@ class AndroidNotificationService(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
+            .setContentIntent(openPendingIntent)
             .setGroup(groupKey) // Assign to conversation group
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN) // Children notifications can alert
             .addAction(replyAction)
@@ -786,6 +801,7 @@ class AndroidNotificationService(
                 if (notificationGuard.shouldShowNames()) senderName
                 else runBlocking { getString(Res.string.notif_hidden_message_title) }
             )
+            .setContentIntent(openPendingIntent)
             .setGroup(groupKey)
             .setGroupSummary(true) // This is the group summary
             .setAutoCancel(true)

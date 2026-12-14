@@ -1830,7 +1830,9 @@ class ConversationFacade(
         }
         _conversationEvents.emit(ConversationEvent.MessageReceived(accountId, conversationId, message))
 
-        if (isIncoming) {
+        // Here rather than in each platform's service, so muting holds everywhere. It was only
+        // ever shown in the conversation list and silenced nothing.
+        if (isIncoming && !settingsRepository.isConversationMuted(conversationId)) {
             notificationService.showTextNotification(conversation!!)
         }
     }

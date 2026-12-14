@@ -31,13 +31,20 @@ object OpenConversationState {
     /** Non-null while a conversation is waiting to be opened. */
     val conversationId: StateFlow<String?> = _conversationId.asStateFlow()
 
+    /** The account the waiting conversation belongs to; null when the caller did not say. */
+    var accountId: String? = null
+        private set
+
     /** Called by the platform layer with a conversation id from a shortcut or notification. */
-    fun request(conversationId: String) {
-        if (conversationId.isNotBlank()) _conversationId.value = conversationId
+    fun request(conversationId: String, accountId: String? = null) {
+        if (conversationId.isBlank()) return
+        this.accountId = accountId?.takeIf { it.isNotBlank() }
+        _conversationId.value = conversationId
     }
 
     /** Consumed by JamiNavigation once it has navigated. */
     fun consume() {
+        accountId = null
         _conversationId.value = null
     }
 }

@@ -24,6 +24,7 @@ import net.jami.model.Conversation
 import net.jami.model.Profile
 import net.jami.model.TextMessage
 import net.jami.robolectricApplication
+import net.jami.services.AndroidConversationShortcuts
 import net.jami.services.AndroidNotificationService
 import net.jami.services.JamiTelecomManager
 import net.jami.services.NotificationGuard
@@ -105,6 +106,20 @@ class GroupMessageNotificationTest {
         group.lastEvent = TextMessage("peer1", group.accountId, "m1", null, "hi")
 
         assertEquals(group.title, style(group).conversationTitle.toString())
+    }
+
+    /** The notification had no tap action at all, so tapping it did nothing. */
+    @Test
+    fun tappingOpensTheConversationInItsAccount() {
+        val group = groupConversation(memberCount = 4)
+        group.lastEvent = TextMessage("peer1", group.accountId, "m1", null, "hi")
+        service().showTextNotification(group)
+
+        val tap = assertNotNull(posted()?.contentIntent, "the notification has no tap action")
+        val intent = shadowOf(tap).savedIntent
+        assertEquals("net.jami.android.MainActivity", intent.component?.className)
+        assertEquals(group.uri.rawRingId, intent.getStringExtra(AndroidConversationShortcuts.EXTRA_CONVERSATION_ID))
+        assertEquals(group.accountId, intent.getStringExtra(AndroidConversationShortcuts.EXTRA_ACCOUNT_ID))
     }
 
     @Test

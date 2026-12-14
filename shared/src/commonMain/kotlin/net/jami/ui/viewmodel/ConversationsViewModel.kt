@@ -519,8 +519,8 @@ class ConversationsViewModel(
     }
 
     /**
-     * Toggle the muted state of a conversation. Muting suppresses notifications via
-     * NotificationGuard / SettingsRepository.isConversationMuted.
+     * Toggle the muted state of a conversation. ConversationFacade posts no message
+     * notification for a muted conversation; calls still ring.
      */
     fun toggleConversationMute(conversationId: String) {
         if (settingsRepository.isConversationMuted(conversationId)) {
