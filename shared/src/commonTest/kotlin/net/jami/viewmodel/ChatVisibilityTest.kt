@@ -45,6 +45,7 @@ class ChatVisibilityTest {
         val conversation: Conversation
             get() = stack.accountService.getAccount(ACC)!!.getSwarm(CONV)!!
         val displayed: List<String> get() = stack.stub.displayedMessages
+        val notified: List<String> get() = stack.notificationService.shownMessages
     }
 
     private fun text(id: String, parent: String = "") = SwarmMessage(
@@ -135,6 +136,19 @@ class ChatVisibilityTest {
 
         assertEquals(1, env.conversation.unreadMessageCount())
         assertEquals(emptyList(), env.displayed)
+    }
+
+    /** The user is looking at the message already; once they leave, it must notify again. */
+    @Test
+    fun onlyAChatThatIsNotOnScreenIsNotified() = runTest {
+        val env = chat()
+        open(env)
+        receive(env, text("m1"))
+        assertEquals(emptyList(), env.notified)
+
+        env.vm.onLeave()
+        receive(env, text("m2", "m1"))
+        assertEquals(listOf(CONV), env.notified)
     }
 
     @Test
