@@ -551,28 +551,36 @@ class Conversation(
 
     // ==================== History Operations ====================
 
+    /**
+     * Mark the loaded history as read. For a swarm, [lastRead] moves to the newest message.
+     *
+     * Diverges from libjamiclient, which only looks at the newest interaction: member events,
+     * calls and files are created already read, so one of them at the bottom ended the walk
+     * before it began and the texts above it stayed unread for good.
+     *
+     * @return the interactions that were unread, newest first.
+     */
     suspend fun readMessages(): List<Interaction> {
         val interactions = mutableListOf<Interaction>()
         if (isSwarm) {
-            if (aggregateHistory.isNotEmpty()) {
-                var n = aggregateHistory.size
-                do {
-                    if (n == 0) break
-                    val i = aggregateHistory[--n]
-                    if (!i.isRead) {
-                        i.read()
-                        interactions.add(i)
-                        lastRead = i.messageId
-                    }
-                } while (i.type == Interaction.InteractionType.INVALID)
+            for (i in aggregateHistory.asReversed()) {
+                if (i.isRead) continue
+                i.read()
+                interactions.add(i)
             }
-        } else {
-            for (e in rawHistory.values.reversed()) {
-                if (e.type != Interaction.InteractionType.TEXT) continue
-                if (e.isRead) break
-                e.read()
-                interactions.add(e)
+            // Not a member event: peers draw our "read by" marker on this message.
+            val newest = aggregateHistory.lastOrNull {
+                it.messageId != null && it.type != Interaction.InteractionType.INVALID && it !is ContactEvent
             }
+            if (newest != null) lastRead = newest.messageId
+            aggregateHistory.lastOrNull { it.type != Interaction.InteractionType.INVALID }?.let { lastEvent = it }
+            return interactions
+        }
+        for (e in rawHistory.values.reversed()) {
+            if (e.type != Interaction.InteractionType.TEXT) continue
+            if (e.isRead) break
+            e.read()
+            interactions.add(e)
         }
         interactions.firstOrNull { it.type != Interaction.InteractionType.INVALID }?.let {
             lastEvent = it
@@ -595,14 +603,12 @@ class Conversation(
     fun unreadMessageCount(): Int {
         var count = 0
         for (interaction in aggregateHistory.asReversed()) {
+            // The read position can be any commit: our own message, a call, a reaction. Checked
+            // before anything is skipped, or the walk runs past it and re-counts read messages.
+            if (lastRead != null && interaction.messageId == lastRead) break
             val isOutgoing = interaction.author == null || interaction.contact?.isUser == true
             if (isOutgoing) continue
-            if (interaction.type != Interaction.InteractionType.TEXT) {
-                // The read position restored from the daemon's lastDisplayed can be any commit,
-                // a reaction or an edit included; it still ends the walk.
-                if (lastRead != null && interaction.messageId == lastRead) break
-                continue
-            }
+            if (interaction.type != Interaction.InteractionType.TEXT) continue
             if (interaction.isRead || interaction.isNotified) break
             count++
         }
@@ -781,7 +787,14 @@ class Conversation(
         val interaction = messages[messageId] ?: return
         if (newStatus == Interaction.MessageStates.DISPLAYED) {
             findContact(contactUri)?.let { contact ->
-                if (!contact.isUser) setLastMessageDisplayed(contactUri.host, messageId)
+                if (!contact.isUser) {
+                    setLastMessageDisplayed(contactUri.host, messageId)
+                } else {
+                    // Our own read position, also reported when another linked device read it.
+                    interaction.read()
+                    val current = lastRead?.let { getMessage(it) }
+                    if (current == null || isAfter(current, interaction)) lastRead = messageId
+                }
             }
         } else if (newStatus != Interaction.MessageStates.SENDING) {
             interaction.status = Interaction.InteractionStatus.SENDING

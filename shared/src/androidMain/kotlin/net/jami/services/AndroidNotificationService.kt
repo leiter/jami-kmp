@@ -58,8 +58,10 @@ private fun Conference.getBestName(): String = firstCall?.getBestName() ?: id
 private fun Call.getDaemonIdString(): String =
     daemonId ?: ""
 
+// contactOrNull, not contact: that one throws for a group, so no group message was ever notified.
 private fun Conversation.getBestName(): String =
-    contact?.let { c ->
+    if (isGroup) title.ifBlank { uri.rawRingId.take(12) }
+    else contactOrNull?.let { c ->
         c.displayName?.takeIf { it.isNotBlank() }
             ?: c.username?.takeIf { it.isNotBlank() }
     } ?: profileFlow.value.displayName?.takeIf { it.isNotEmpty() }
@@ -748,6 +750,20 @@ class AndroidNotificationService(
             smallIcon, markReadLabel, markReadPendingIntent
         ).build()
 
+        // Tapping opens the conversation, through the intent the launcher shortcuts use. The
+        // data URI keeps two conversations' intents apart; extras alone would not.
+        val openIntent = Intent(Intent.ACTION_VIEW).apply {
+            setClassName(context.packageName, "net.jami.android.MainActivity")
+            data = android.net.Uri.parse("jami:${conversation.uri.rawRingId}")
+            putExtra(AndroidConversationShortcuts.EXTRA_CONVERSATION_ID, conversation.uri.rawRingId)
+            putExtra(AndroidConversationShortcuts.EXTRA_ACCOUNT_ID, conversation.accountId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context, notifId, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         // Build the individual message notification
         val builder = NotificationCompat.Builder(context, messagesChannel())
             .setSmallIcon(smallIcon)
@@ -755,6 +771,7 @@ class AndroidNotificationService(
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
+            .setContentIntent(openPendingIntent)
             .setGroup(groupKey) // Assign to conversation group
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN) // Children notifications can alert
             .addAction(replyAction)
@@ -763,12 +780,18 @@ class AndroidNotificationService(
         if (notificationGuard.shouldShowNames()) {
             // The sender carries their avatar, so the shade shows the contact's picture
             // instead of the generic placeholder. Same resolution path as a call's caller.
-            val sender = conversation.contact
-                ?.let { callerPerson(conversation.accountId, it.uri, senderName) }
+            // In a group that is the member who wrote, not the group; a member without a name
+            // falls back to the short id, as the group's name would misattribute the message.
+            val sender = messageSender(conversation)
+                ?.let {
+                    val fallback = if (conversation.isGroup) it.uri.rawRingId.take(12) else senderName
+                    callerPerson(conversation.accountId, it.uri, fallback)
+                }
                 ?: Person.Builder().setName(senderName).build()
             builder.setStyle(
                 NotificationCompat.MessagingStyle(selfUser)
-                    .setConversationTitle(senderName) // Or conversation.displayName for groups
+                    .setConversationTitle(senderName)
+                    .setGroupConversation(conversation.isGroup)
                     .addMessage(
                         lastMessage,
                         System.currentTimeMillis(),
@@ -798,6 +821,7 @@ class AndroidNotificationService(
                 if (notificationGuard.shouldShowNames()) senderName
                 else runBlocking { getString(Res.string.notif_hidden_message_title) }
             )
+            .setContentIntent(openPendingIntent)
             .setGroup(groupKey)
             .setGroupSummary(true) // This is the group summary
             .setAutoCancel(true)

@@ -218,14 +218,17 @@ class MainActivity : FragmentActivity() {
      */
     private fun handleDeepLinkIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW && intent?.action != Intent.ACTION_DIAL) return
-        // A launcher shortcut carries the conversation id as an extra. Unlike an external
+        // A launcher shortcut or message notification carries the conversation id as an extra. Unlike an external
         // link, it names a conversation the user is already in, so it opens the chat instead
         // of pre-filling the search box.
         val shortcutConversation =
             intent.getStringExtra(AndroidConversationShortcuts.EXTRA_CONVERSATION_ID)
         if (!shortcutConversation.isNullOrBlank()) {
-            Log.d(TAG, "Shortcut opened conversation $shortcutConversation")
-            OpenConversationState.request(shortcutConversation)
+            Log.d(TAG, "Shortcut or notification opened conversation $shortcutConversation")
+            OpenConversationState.request(
+                shortcutConversation,
+                intent.getStringExtra(AndroidConversationShortcuts.EXTRA_ACCOUNT_ID),
+            )
             return
         }
         val data = intent.data ?: return

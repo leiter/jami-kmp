@@ -41,8 +41,10 @@ import androidx.navigation.navArgument
 import net.jami.ui.components.LocalNavAnimatedVisibilityScope
 import net.jami.di.getViewModel
 import net.jami.model.Call
+import net.jami.model.Uri
 import net.jami.services.AccountService
 import net.jami.services.CallService
+import net.jami.services.NotificationService
 import net.jami.ui.screens.*
 import net.jami.ui.viewmodel.AppState
 import net.jami.ui.viewmodel.AppViewModel
@@ -233,6 +235,7 @@ private fun MainNavigation(needsMigration: Boolean) {
     val navController = rememberNavController()
     val callService: CallService = koinInject()
     val accountService: AccountService = koinInject()
+    val notificationService: NotificationService = koinInject()
 
     // Track whether the migration dialog has been dismissed this session
     var migrationDismissed by remember { mutableStateOf(false) }
@@ -321,7 +324,16 @@ private fun MainNavigation(needsMigration: Boolean) {
     val openConversationId by OpenConversationState.conversationId.collectAsState()
     LaunchedEffect(openConversationId) {
         val id = openConversationId ?: return@LaunchedEffect
+        val accountId = OpenConversationState.accountId
         OpenConversationState.consume()
+        if (accountId != null) {
+            // The chat screen reads the current account, and a notification can be for another.
+            if (accountId != accountService.currentAccount.value?.accountId) {
+                accountService.setCurrentAccountById(accountId)
+            }
+            // Opening a chat clears its notification only when something in it was unread.
+            notificationService.cancelTextNotification(accountId, Uri(Uri.SWARM_SCHEME, id))
+        }
         navController.navigate(Screen.Chat(id).route) {
             launchSingleTop = true
         }

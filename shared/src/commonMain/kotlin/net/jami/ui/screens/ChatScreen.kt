@@ -152,7 +152,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -209,6 +208,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.text.font.FontWeight
@@ -489,9 +489,12 @@ fun ChatScreen(
         }
     }
 
-    // Mark conversation as no longer visible when leaving the screen
-    DisposableEffect(conversationId) {
-        onDispose { viewModel.onLeave() }
+    // On screen only while the app is in the foreground, too. Leaving the app with a chat open
+    // used to keep it "visible": messages arriving there were marked read, unseen, and the
+    // sender could get a read receipt. Start/stop, like the reference's ConversationFragment.
+    LifecycleStartEffect(conversationId) {
+        viewModel.onEnter(conversationId)
+        onStopOrDispose { viewModel.onLeave() }
     }
 
     // Scroll to bottom when a new message is appended (newest ID changes), not when older

@@ -160,10 +160,11 @@ class IOSNotificationDelegate : NSObject(), UNUserNotificationCenterDelegateProt
             conversationFacade.acceptRequest(conversation)
         }
 
-        override fun openConversation(conversationId: String) {
+        override fun openConversation(accountId: String, conversationId: String) {
             Log.d(TAG, "Notification opened conversation $conversationId")
             net.jami.ui.navigation.OpenConversationState.request(
-                net.jami.model.Uri.fromString(conversationId).rawRingId
+                net.jami.model.Uri.fromString(conversationId).rawRingId,
+                accountId,
             )
         }
 
@@ -192,7 +193,7 @@ internal interface NotificationActions {
     suspend fun acceptRequest(accountId: String, conversationId: String)
     suspend fun declineRequest(accountId: String, conversationId: String)
     /** Opens the chat; tapping a message notification. */
-    fun openConversation(conversationId: String)
+    fun openConversation(accountId: String, conversationId: String)
 }
 
 /**
@@ -256,7 +257,7 @@ internal suspend fun dispatchNotificationAction(
             // just the app. Only messages: a call is CallKit's to present, and a request's
             // conversation does not exist until it is accepted.
             if (categoryIdentifier == NOTIFICATION_CATEGORY_MESSAGE && conversationId != null) {
-                actions.openConversation(conversationId)
+                actions.openConversation(accountId, conversationId)
             }
             false // the system removes a tapped notification itself
         }

@@ -453,6 +453,17 @@ class ChatViewModel(
     val state: StateFlow<ChatState> = _state.asStateFlow()
 
     private var currentConversationId: String? = null
+
+    /**
+     * Whether the user can see this chat: false while another screen covers it or the app is in
+     * the background. An arriving message counts as read only while true. See [onEnter], [onLeave].
+     */
+    @kotlin.concurrent.Volatile
+    private var isOnScreen = true
+
+    /** The conversation whose [Conversation.isVisible] this screen drives. */
+    @kotlin.concurrent.Volatile
+    private var shownConversation: Conversation? = null
     private var currentAccountId: String? = null
     private var searchJob: kotlinx.coroutines.Job? = null
     private var presenceJob: kotlinx.coroutines.Job? = null
@@ -659,9 +670,15 @@ class ChatViewModel(
                 // Mark conversation as visible and read all pending messages.
                 // Mirrors Android ConversationPresenter.resume().
                 if (conversation != null) {
-                    conversation.isVisible = true
+                    if (shownConversation !== conversation) shownConversation?.isVisible = false
+                    shownConversation = conversation
+                    conversation.isVisible = isOnScreen
+                    // Before the history load too: it waits for the daemon without a timeout,
+                    // and a load that never finished left the unread counter standing.
+                    // Not when the user left meanwhile; onEnter() reads it on return.
+                    if (isOnScreen) conversationFacade.readMessages(account, conversation, cancelNotification = true)
                     conversationFacade.loadConversationHistory(conversation)
-                    conversationFacade.readMessages(account, conversation, cancelNotification = true)
+                    if (isOnScreen) conversationFacade.readMessages(account, conversation, cancelNotification = true)
                 }
 
                 // Load saved draft for this conversation
@@ -1908,18 +1925,32 @@ class ChatViewModel(
     }
 
     /**
-     * Called when the user leaves the chat screen (navigates back).
-     * Mirrors Android ConversationPresenter.pause().
+     * The chat came on screen, or the app returned to the foreground with it open: what arrived
+     * meanwhile is read now. Mirrors Android ConversationPresenter.resume().
+     *
+     * On first entry nothing is loaded yet and [loadConversation] does the reading.
+     */
+    fun onEnter(conversationId: String) {
+        isOnScreen = true
+        val conversation = shownConversation ?: return
+        // The screen was handed another conversation; loadConversation() is about to switch.
+        if (conversation.uri.rawRingId != Uri.fromString(conversationId).rawRingId) return
+        conversation.isVisible = true
+        scope.launch {
+            val account = accountService.getAccount(conversation.accountId) ?: return@launch
+            conversationFacade.readMessages(account, conversation, cancelNotification = true)
+        }
+    }
+
+    /**
+     * The chat is no longer on screen: the user navigated away, or the app went to the
+     * background. Mirrors Android ConversationPresenter.pause().
+     *
+     * Not in a coroutine: [onCleared] cancels the scope right after, which could drop it.
      */
     fun onLeave() {
-        val accountId = currentAccountId ?: return
-        val conversationId = currentConversationId ?: return
-        scope.launch {
-            val account = accountService.currentAccount.value ?: return@launch
-            val conversationUri = Uri(Uri.SWARM_SCHEME, conversationId)
-            val conversation = conversationFacade.getConversation(accountId, conversationUri)
-            conversation?.isVisible = false
-        }
+        isOnScreen = false
+        shownConversation?.isVisible = false
     }
 
     /**

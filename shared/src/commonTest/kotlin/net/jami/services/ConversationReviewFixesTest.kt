@@ -178,6 +178,22 @@ class ConversationReviewFixesTest {
         assertTrue(Triple(CONV, "m2", "f2") in stack.stub.downloadedFiles)
     }
 
+    /** Muting used to change the list row only; every message was still notified. */
+    @Test
+    fun aMutedConversationPostsNoMessageNotification() = runTest {
+        val stack = setUp()
+        stack.settingsRepository.muteConversation(CONV)
+        stack.conversationFacade.onMessageReceived(ACC, CONV, textMessage("n1", BOB))
+        settle()
+        assertEquals(emptyList(), stack.notificationService.shownMessages)
+        assertTrue(stack.conversation().getMessage("n1") != null, "the message itself still arrives")
+
+        stack.settingsRepository.unmuteConversation(CONV)
+        stack.conversationFacade.onMessageReceived(ACC, CONV, textMessage("n2", BOB))
+        settle()
+        assertEquals(listOf(CONV), stack.notificationService.shownMessages)
+    }
+
     @Test
     fun ownFileMessageIsNotDownloaded() = runTest {
         val stack = setUp()
