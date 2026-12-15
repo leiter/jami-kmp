@@ -16,6 +16,17 @@
  */
 package net.jami.ui.screens
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,6 +73,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import net.jami.ui.components.container.JamiModalSheet
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import androidx.compose.material.icons.filled.Phone
@@ -97,9 +109,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -138,11 +148,15 @@ import net.jami.ui.components.video.VideoParticipant
 import net.jami.ui.composables.VideoRenderer
 import net.jami.ui.theme.JamiColors
 import net.jami.utils.Log
+import net.jami.ui.theme.FormFactor
+import net.jami.ui.theme.TV_FOCUS_ATTEMPTS
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.LocalFormFactor
 import net.jami.ui.viewmodel.CallMode
 import net.jami.ui.viewmodel.CallPickerItem
 import net.jami.ui.viewmodel.CallState
 import net.jami.ui.viewmodel.CallViewModel
+import net.jami.ui.viewmodel.MissingInput
 import net.jami.ui.viewmodel.ParticipantUi
 import net.jami.ui.viewmodel.InCallMessageUi
 import net.jami.ui.viewmodel.CallStats
@@ -188,7 +202,7 @@ fun CallScreen(
 
     // Request camera permission if this is a video call and permission is not yet granted
     LaunchedEffect(isVideo) {
-        if (isVideo && !viewModel.hasCameraPermission()) requestCameraPermission = true
+        if (isVideo && !viewModel.hasCameraPermission() && viewModel.hasCamera()) requestCameraPermission = true
     }
     // Also handle ViewModel-driven requests (e.g., toggling video mid-call without permission)
     LaunchedEffect(Unit) {
@@ -338,7 +352,7 @@ fun IncomingCallScreen(
     // Request mic permission when the ringing screen appears; if denied the user is shown
     // a warning and can still answer (to hear the caller) but their audio won't be sent.
     LaunchedEffect(Unit) {
-        if (!viewModel.hasMicrophonePermission()) requestMicPermission = true
+        if (!viewModel.hasMicrophonePermission() && viewModel.hasMicrophone()) requestMicPermission = true
         viewModel.micPermissionRequest.collect { requestMicPermission = true }
     }
     PermissionRequesterEffect(
@@ -418,7 +432,7 @@ fun IncomingCallScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CallScreenContent(
+internal fun CallScreenContent(
     state: CallState,
     micLevel: (() -> Float)? = null,
     onAcceptAudio: () -> Unit,
@@ -493,8 +507,30 @@ private fun CallScreenContent(
     }
     var showControls by remember { mutableStateOf(true) }
 
+    // TV (plan_tv A4, reference `handleVisibilityTimer`): a remote has no tap, so any key brings
+    // the controls back, and every key press restarts the hide timer below.
+    val isTv = LocalFormFactor.current == FormFactor.Tv
+    var keyPresses by remember { mutableIntStateOf(0) }
+    var swallowKeyUp by remember { mutableStateOf(false) }
+    val screenFocus = remember { FocusRequester() }
+    val controlsFocus = remember { FocusRequester() }
+    var controlsHaveFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(isTv, showControls) {
+        if (!isTv) return@LaunchedEffect
+        // Hidden controls take their focus with them; the screen itself holds it then, so the
+        // next key still arrives. Shown again, focus goes into them.
+        // Retried per frame: right after the controls appear a request can fail silently (the
+        // same as tvFocusRestorable).
+        repeat(TV_FOCUS_ATTEMPTS + 2) {
+            withFrameNanos { }
+            if (showControls && controlsHaveFocus) return@LaunchedEffect
+            runCatching { if (showControls) controlsFocus.requestFocus() else screenFocus.requestFocus() }
+            if (!showControls) return@LaunchedEffect
+        }
+    }
+
     // Controls get out of the way only while there is a remote picture worth seeing.
-    LaunchedEffect(showControls, state.hasRemoteVideo) {
+    LaunchedEffect(showControls, state.hasRemoteVideo, keyPresses) {
         if (showControls && state.hasRemoteVideo && state.callMode is CallMode.OnGoing) {
             kotlinx.coroutines.delay(5000)
             showControls = false
@@ -513,6 +549,31 @@ private fun CallScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .then(
+                if (!isTv) Modifier
+                else Modifier
+                    .focusRequester(screenFocus)
+                    .onPreviewKeyEvent { event ->
+                        when {
+                            event.type == KeyEventType.KeyUp && swallowKeyUp -> {
+                                swallowKeyUp = false
+                                true
+                            }
+                            event.type != KeyEventType.KeyDown -> false
+                            // The first key only wakes the controls: it must not also press
+                            // whatever it lands on. Back keeps its meaning.
+                            !showControls && event.key != Key.Back && !state.videoLoss.isVideoLost -> {
+                                showControls = true
+                                swallowKeyUp = true
+                                true
+                            }
+                            else -> {
+                                keyPresses++
+                                false
+                            }
+                        }
+                    }
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -631,7 +692,11 @@ private fun CallScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = JamiTheme.spacing.xxxl),
+                        .padding(bottom = JamiTheme.spacing.xxxl)
+                        // TV: where focus goes when the controls show (see screenFocus).
+                        .focusRequester(controlsFocus)
+                        .onFocusChanged { controlsHaveFocus = it.hasFocus }
+                        .focusGroup(),
                 ) {
                     when (state.callMode) {
                         is CallMode.Incoming -> IncomingControls(
@@ -673,10 +738,8 @@ private fun CallScreenContent(
 
     // Audio route picker — only offered once a headset makes a plain toggle ambiguous.
     if (state.isAudioOutputPickerVisible) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = onDismissAudioOutputPicker,
-            sheetState = sheetState,
         ) {
             AudioOutputPicker(
                 outputs = state.audioOutputs,
@@ -689,10 +752,8 @@ private fun CallScreenContent(
 
     // DTMF dialpad bottom sheet
     if (showDtmfSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showDtmfSheet = false },
-            sheetState = sheetState,
         ) {
             DtmfDialpad(onKey = onSendDtmf)
             Spacer(Modifier.height(JamiTheme.spacing.xl))
@@ -701,10 +762,8 @@ private fun CallScreenContent(
 
     // In-call chat bottom sheet
     if (showCallChatSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showCallChatSheet = false },
-            sheetState = sheetState,
         ) {
             InCallChatSheet(
                 messages = state.inCallMessages,
@@ -716,10 +775,8 @@ private fun CallScreenContent(
 
     // Conference participants bottom sheet
     if (showParticipantsSheet) {
-        val sheetState = rememberModalBottomSheetState()
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showParticipantsSheet = false },
-            sheetState = sheetState,
         ) {
             ConferenceParticipantsSheet(
                 participants = state.participants,
@@ -739,11 +796,9 @@ private fun CallScreenContent(
 
     // Transfer bottom sheet
     if (showTransferSheet) {
-        val sheetState = rememberModalBottomSheetState()
         val otherActiveCalls = remember { onGetOtherActiveCalls() }
-        ModalBottomSheet(
+        JamiModalSheet(
             onDismissRequest = { showTransferSheet = false },
-            sheetState = sheetState,
         ) {
             TransferSheet(
                 onTransfer = { destination ->
@@ -847,7 +902,13 @@ private fun AudioCallBackground(
                 is CallMode.OnGoing -> if (state.isConference)
                     "${state.participantCount} participants"
                 else stringResource(Res.string.call_human_state_current)
-                is CallMode.Ended -> stringResource(Res.string.call_human_state_over)
+                is CallMode.Ended -> stringResource(
+                    when (state.missingInput) {
+                        MissingInput.Microphone -> Res.string.call_error_no_microphone
+                        MissingInput.CameraAndMicrophone -> Res.string.call_error_no_camera_no_microphone
+                        null -> Res.string.call_human_state_over
+                    }
+                )
             }
             // For incoming video calls, show text + videocam icon side by side
             if (state.callMode is CallMode.Incoming && state.isVideo) {
@@ -1007,9 +1068,10 @@ private fun CallInfoOverlay(
                 )
             }
 
-            if (!state.hasMicPermission)
+            // No banner for hardware that is not there (a TV): granting could not help.
+            if (!state.hasMicPermission && state.hasMicHardware)
                 MicPermissionBanner(onClick = onRequestMicPermission)
-            if (!state.hasCamPermission && state.hasVideo)
+            if (!state.hasCamPermission && state.hasVideo && state.hasCamHardware)
                 CamPermissionBanner(onClick = onRequestCameraPermission)
         }
     }
@@ -1175,6 +1237,7 @@ private fun OnGoingControls(
     onOpenTransfer: () -> Unit,
     onToggleRecording: () -> Unit,
 ) {
+    val isTv = LocalFormFactor.current == FormFactor.Tv
     // Eight buttons used to sit in one row (about 47 pt each on a 375 pt iPhone, under the
     // 44 pt touch target once spaced) with a hold row and a conference row stacked on top.
     // Now: the five things used during most calls, labelled, as on Android's call screen,
@@ -1208,7 +1271,9 @@ private fun OnGoingControls(
                 onClick = onToggleScreenShare,
             )
         )
-        add(
+        // No dial pad on a TV (plan_tv A4): DTMF serves SIP menus, and the reference's TV call
+        // screen has none.
+        if (!isTv) add(
             CallAction(
                 icon = Icons.Default.Dialpad,
                 label = stringResource(Res.string.bottomSheet_dialpad_btn),
@@ -1326,7 +1391,7 @@ private fun OnGoingControls(
             }
         }
 
-        val main = listOf(
+        val main = listOfNotNull(
             CallAction(
                 icon = if (state.isAudioMuted) Icons.Default.MicOff else Icons.Default.Mic,
                 label = stringResource(if (state.isAudioMuted) Res.string.action_call_unmute else Res.string.action_call_mute),
@@ -1339,7 +1404,8 @@ private fun OnGoingControls(
                 // as "you are not being heard" twice over.
                 level = micLevel.takeUnless { state.isAudioMuted },
             ),
-            CallAction(
+            // No audio route on a TV (plan_tv A4): the sound goes where the TV sends it.
+            if (isTv) null else CallAction(
                 icon = audioOutputIcon(state.audioOutput),
                 label = audioOutputLabel(state.audioOutput),
                 contentDescription = stringResource(
@@ -1357,6 +1423,7 @@ private fun OnGoingControls(
                 ),
                 isActive = videoActive,
                 onClick = onToggleVideo,
+                enabled = state.hasCamHardware,
             ),
             if (canFlipCamera) {
                 CallAction(
@@ -1458,6 +1525,8 @@ private class CallAction(
     val isActive: Boolean = false,
     val badge: Int = 0,
     val level: (() -> Float)? = null,
+    /** False when the hardware is missing (a TV without a camera): shown, but not usable. */
+    val enabled: Boolean = true,
 )
 
 /**
@@ -1482,6 +1551,7 @@ private fun CallActionRow(actions: List<CallAction>) {
                         isActive = action.isActive,
                         onClick = action.onClick,
                         level = action.level,
+                        enabled = action.enabled,
                     )
                     if (action.badge > 0) {
                         Badge(modifier = Modifier.align(Alignment.TopEnd)) {
@@ -1780,10 +1850,12 @@ private fun CallControlButton(
      * taking it as a parameter would recompose this button (and its caller) at that rate.
      */
     level: (() -> Float)? = null,
+    enabled: Boolean = true,
 ) {
     val bg = if (isActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.12f)
     IconButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .size(56.dp)
             .then(
@@ -1804,7 +1876,10 @@ private fun CallControlButton(
             .clip(CircleShape)
             .background(bg)
             .semantics { this.contentDescription = contentDescription },
-        colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White),
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = Color.White,
+            disabledContentColor = Color.White.copy(alpha = 0.38f),
+        ),
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
     }

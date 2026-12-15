@@ -26,6 +26,7 @@ robolectric = "4.16.1"
 mockk = "1.13.13"
 androidx-lifecycle = "2.8.7"
 androidx-biometric = "1.2.0-alpha05"
+tvprovider = "1.1.0"
 firebase-messaging = "24.1.0"
 google-services = "4.4.2"
 
@@ -85,6 +86,7 @@ androidx-lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-kt
 androidx-lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "androidx-lifecycle" }
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidx-lifecycle" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidx-biometric" }
+androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "tvprovider" }
 
 # Firebase Cloud Messaging (push notifications; see doc/push-notifications.md)
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase-messaging" }

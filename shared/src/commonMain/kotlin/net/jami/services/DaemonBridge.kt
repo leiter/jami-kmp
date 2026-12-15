@@ -1437,7 +1437,12 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun setConversationPreferences(accountId: String, conversationId: String, prefs: Map<String, String>) {
         conversationPreferences["$accountId:$conversationId"] = prefs
     }
-    override fun setMessageDisplayed(accountId: String, conversationUri: String, messageId: String, status: Int) {}
+    /** Message ids reported as displayed: what moves the read position and sends receipts. */
+    val displayedMessages: MutableList<String> = mutableListOf()
+
+    override fun setMessageDisplayed(accountId: String, conversationUri: String, messageId: String, status: Int) {
+        displayedMessages += messageId
+    }
     override fun getActiveCalls(accountId: String, conversationId: String): List<Map<String, String>> = emptyList()
 
     /** What getCallList / getConferenceList / getConferenceInfos return, for tests. */

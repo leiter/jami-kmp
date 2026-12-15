@@ -3,6 +3,7 @@ package net.jami.services.expect
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
+import android.content.pm.PackageManager
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -34,6 +35,9 @@ import net.jami.repository.SettingsRepository
 import net.jami.services.NotificationGuard
 import net.jami.services.CameraService
 import net.jami.services.DaemonBridgeApi
+import net.jami.services.isAndroidTv
+import net.jami.ui.platform.LocalPrefKeys
+import net.jami.ui.platform.LocalPrefs
 import net.jami.utils.Log
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -481,7 +485,18 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
         _audioState.value = AudioState(AudioOutput(AudioOutputType.INTERNAL))
     }
 
-    actual fun hasMicrophone(): Boolean = true
+    /**
+     * Whether any microphone is there (doc/plan_tv.md, A1): a TV usually has none built in, but
+     * may have a USB webcam or a headset. The reference tries a test recording when the
+     * feature flag is missing; the input device list answers the same question without the
+     * RECORD_AUDIO permission and without touching the audio stack. TV tuner, HDMI and line
+     * inputs are audio inputs too, but not microphones, hence the explicit list of types.
+     */
+    actual fun hasMicrophone(): Boolean {
+        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        return audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS).any { it.type in MICROPHONE_TYPES }
+    }
 
     actual fun shouldPlaySpeaker(): Boolean = mShouldSpeakerphone
 
@@ -515,7 +530,14 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
 
     actual fun getCameraInfo(camId: String, formats: MutableList<Int>, sizes: MutableList<Int>, rates: MutableList<Int>) {
         Log.d(TAG, "getCameraInfo: $camId")
-        cameraService.getCameraInfo(camId, formats, sizes, rates, CameraService.VIDEO_SIZE_DEFAULT)
+        // The resolution setting, as the reference's HardwareServiceImpl.getCameraInfo. It used
+        // to be ignored (always 720×480). The daemon asks when a camera is registered, so a
+        // change applies from the next registration (app start), not to a running call.
+        val resolution = LocalPrefs.getInt(
+            LocalPrefKeys.VIDEO_RESOLUTION,
+            LocalPrefKeys.videoResolutionDefault(isAndroidTv(context)),
+        )
+        cameraService.getCameraInfo(camId, formats, sizes, rates, CameraService.sizeForResolution(resolution))
     }
 
     actual fun setParameters(camId: String, format: Int, width: Int, height: Int, rate: Int) {
@@ -936,6 +958,16 @@ actual class HardwareService(private val context: Context) : KoinComponent, OnAu
     actual fun saveLoggingState(enabled: Boolean) { logging = enabled }
 
     companion object {
+        /** Audio input types that are microphones; see [hasMicrophone]. */
+        private val MICROPHONE_TYPES = setOf(
+            AudioDeviceInfo.TYPE_BUILTIN_MIC,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_USB_ACCESSORY,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+        )
         private const val TAG = "HardwareService"
         private const val PROXIMITY_LOCK_TAG = "jami:callProximity"
 

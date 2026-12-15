@@ -36,14 +36,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavType
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import net.jami.ui.components.LocalNavAnimatedVisibilityScope
 import net.jami.di.getViewModel
 import net.jami.model.Call
+import net.jami.model.Uri
 import net.jami.services.AccountService
 import net.jami.services.CallService
+import net.jami.services.NotificationService
 import net.jami.ui.screens.*
 import net.jami.ui.viewmodel.AppState
 import net.jami.ui.viewmodel.AppViewModel
@@ -137,6 +138,7 @@ private fun LoadingScreen() {
 @Composable
 private fun OnboardingNavigation(appViewModel: AppViewModel) {
     val navController = rememberNavController()
+    OpenImportOnArchive(navController)
 
     NavHost(
         navController = navController,
@@ -146,7 +148,7 @@ private fun OnboardingNavigation(appViewModel: AppViewModel) {
         popEnterTransition = { navPopEnter() },
         popExitTransition = { navPopExit() },
     ) {
-        composable(Screen.Welcome.route) {
+        screen(Screen.Welcome.route) {
             WelcomeScreen(
                 onCreateAccount = {
                     appViewModel.startOnboarding()
@@ -163,7 +165,7 @@ private fun OnboardingNavigation(appViewModel: AppViewModel) {
             )
         }
 
-        composable(Screen.CreateAccount.route) {
+        screen(Screen.CreateAccount.route) {
             CreateAccountScreen(
                 onBack = {
                     appViewModel.finishOnboarding()
@@ -177,7 +179,7 @@ private fun OnboardingNavigation(appViewModel: AppViewModel) {
             )
         }
 
-        composable(Screen.ProfileSetup.route) {
+        screen(Screen.ProfileSetup.route) {
             ProfileSetupScreen(
                 onSkip = {
                     navController.navigate(Screen.AccountSummary.route) {
@@ -192,7 +194,7 @@ private fun OnboardingNavigation(appViewModel: AppViewModel) {
             )
         }
 
-        composable(Screen.AccountSummary.route) {
+        screen(Screen.AccountSummary.route) {
             AccountSummaryScreen(
                 onContinue = {
                     appViewModel.finishOnboarding()
@@ -200,7 +202,7 @@ private fun OnboardingNavigation(appViewModel: AppViewModel) {
             )
         }
 
-        composable(Screen.ImportAccount.route) {
+        screen(Screen.ImportAccount.route) {
             ImportAccountScreen(
                 onBack = {
                     appViewModel.finishOnboarding()
@@ -212,7 +214,7 @@ private fun OnboardingNavigation(appViewModel: AppViewModel) {
             )
         }
 
-        composable(Screen.LinkDeviceImport.route) {
+        screen(Screen.LinkDeviceImport.route) {
             LinkDeviceImportScreen(
                 onBack = {
                     appViewModel.finishOnboarding()
@@ -233,6 +235,7 @@ private fun MainNavigation(needsMigration: Boolean) {
     val navController = rememberNavController()
     val callService: CallService = koinInject()
     val accountService: AccountService = koinInject()
+    val notificationService: NotificationService = koinInject()
 
     // Track whether the migration dialog has been dismissed this session
     var migrationDismissed by remember { mutableStateOf(false) }
@@ -294,6 +297,8 @@ private fun MainNavigation(needsMigration: Boolean) {
         }
     }
 
+    OpenImportOnArchive(navController)
+
     // Navigate when a notification tap (VIEW_CALL / ACCEPT from notification) requests it.
     val pendingCallNavId by callService.pendingCallNavId.collectAsState()
     LaunchedEffect(pendingCallNavId) {
@@ -319,7 +324,16 @@ private fun MainNavigation(needsMigration: Boolean) {
     val openConversationId by OpenConversationState.conversationId.collectAsState()
     LaunchedEffect(openConversationId) {
         val id = openConversationId ?: return@LaunchedEffect
+        val accountId = OpenConversationState.accountId
         OpenConversationState.consume()
+        if (accountId != null) {
+            // The chat screen reads the current account, and a notification can be for another.
+            if (accountId != accountService.currentAccount.value?.accountId) {
+                accountService.setCurrentAccountById(accountId)
+            }
+            // Opening a chat clears its notification only when something in it was unread.
+            notificationService.cancelTextNotification(accountId, Uri(Uri.SWARM_SCHEME, id))
+        }
         navController.navigate(Screen.Chat(id).route) {
             launchSingleTop = true
         }
@@ -351,7 +365,7 @@ private fun MainNavigation(needsMigration: Boolean) {
     ) {
         // ==================== Main Screens ====================
 
-        composable(Screen.Home.route) {
+        screen(Screen.Home.route) {
             HomeScreen(
                 onConversationClick = { id ->
                     navController.navigate(Screen.Chat.createRoute(id))
@@ -377,12 +391,28 @@ private fun MainNavigation(needsMigration: Boolean) {
                 onAddAccount = {
                     navController.navigate(Screen.CreateAccount.route)
                 },
+                onAccountSheet = { sheet ->
+                    navController.navigate(Screen.AccountSettings.createRoute(sheet))
+                },
             )
         }
 
         // ==================== Add Account (from account picker) ====================
 
-        composable(Screen.CreateAccount.route) {
+        // An archive opened from outside while an account exists adds a second one, as the
+        // reference's ImportArchiveReceiverActivity does through its account wizard.
+        screen(Screen.ImportAccount.route) {
+            ImportAccountScreen(
+                onBack = { navController.popBackStack() },
+                onImported = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        screen(Screen.CreateAccount.route) {
             CreateAccountScreen(
                 onBack = { navController.popBackStack() },
                 onAccountCreated = {
@@ -393,7 +423,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.ProfileSetup.route) {
+        screen(Screen.ProfileSetup.route) {
             ProfileSetupScreen(
                 onComplete = {
                     navController.navigate(Screen.Home.route) {
@@ -408,7 +438,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.Search.route) {
+        screen(Screen.Search.route) {
             SearchScreen(
                 onBack = { navController.popBackStack() },
                 onConversationClick = { id ->
@@ -423,7 +453,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.QrScan.route) {
+        screen(Screen.QrScan.route) {
             QrScanScreen(
                 onBack = { navController.popBackStack() },
                 onConversationClick = { id ->
@@ -436,14 +466,14 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Chat & Conversation ====================
 
-        composable(
+        screen(
             route = Screen.Chat.ROUTE,
             arguments = listOf(
                 navArgument("conversationId") { type = NavType.StringType },
             ),
         ) { backStackEntry ->
             val conversationId = backStackEntry.extractArg("conversationId")
-            if (conversationId.isEmpty()) return@composable
+            if (conversationId.isEmpty()) return@screen
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
             ChatScreen(
                 conversationId = conversationId,
@@ -485,7 +515,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             }
         }
 
-        composable(
+        screen(
             route = Screen.CollabEditor.ROUTE,
             arguments = listOf(
                 navArgument("accountId") { type = NavType.StringType },
@@ -496,7 +526,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             val accountId = backStackEntry.extractArg("accountId")
             val conversationId = backStackEntry.extractArg("conversationId")
             val documentId = backStackEntry.extractArg("documentId")
-            if (accountId.isEmpty() || conversationId.isEmpty() || documentId.isEmpty()) return@composable
+            if (accountId.isEmpty() || conversationId.isEmpty() || documentId.isEmpty()) return@screen
             val initialName = androidx.compose.runtime.remember(documentId) {
                 Screen.CollabEditor.pendingName.also { Screen.CollabEditor.pendingName = "" }
             }
@@ -509,14 +539,14 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(
+        screen(
             route = Screen.MediaGallery.ROUTE,
             arguments = listOf(
                 navArgument("conversationId") { type = NavType.StringType },
             ),
         ) { backStackEntry ->
             val conversationId = backStackEntry.extractArg("conversationId")
-            if (conversationId.isEmpty()) return@composable
+            if (conversationId.isEmpty()) return@screen
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 MediaGalleryScreen(
                     conversationId = conversationId,
@@ -536,14 +566,14 @@ private fun MainNavigation(needsMigration: Boolean) {
             }
         }
 
-        composable(
+        screen(
             route = Screen.ConversationDetails.ROUTE,
             arguments = listOf(
                 navArgument("conversationId") { type = NavType.StringType },
             ),
         ) { backStackEntry ->
             val conversationId = backStackEntry.extractArg("conversationId")
-            if (conversationId.isEmpty()) return@composable
+            if (conversationId.isEmpty()) return@screen
             ConversationDetailsScreen(
                 conversationId = conversationId,
                 onBack = { navController.popBackStack() },
@@ -554,14 +584,14 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(
+        screen(
             route = Screen.LocationSharing.ROUTE,
             arguments = listOf(
                 navArgument("conversationId") { type = NavType.StringType },
             ),
         ) { backStackEntry ->
             val conversationId = backStackEntry.extractArg("conversationId")
-            if (conversationId.isEmpty()) return@composable
+            if (conversationId.isEmpty()) return@screen
             LocationSharingScreen(
                 conversationId = conversationId,
                 onBack = { navController.popBackStack() },
@@ -570,7 +600,7 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Call ====================
 
-        composable(
+        screen(
             route = Screen.Call.ROUTE,
             arguments = listOf(
                 navArgument("contactId") { type = NavType.StringType },
@@ -582,7 +612,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             ),
         ) { backStackEntry ->
             val contactId = backStackEntry.extractArg("contactId")
-            if (contactId.isEmpty()) return@composable
+            if (contactId.isEmpty()) return@screen
             val isVideo = backStackEntry.savedStateHandle.get<Boolean>("isVideo") ?: false
             CallScreen(
                 contactId = contactId,
@@ -593,12 +623,12 @@ private fun MainNavigation(needsMigration: Boolean) {
         }
 
         // View an existing in-progress call by daemon call ID (from notification)
-        composable(
+        screen(
             route = Screen.ViewCall.ROUTE,
             arguments = listOf(navArgument("callId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val callId = backStackEntry.extractArg("callId")
-            if (callId.isEmpty()) return@composable
+            if (callId.isEmpty()) return@screen
             IncomingCallScreen(
                 callId = callId,
                 onEnd = {
@@ -614,7 +644,7 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== New Conversation ====================
 
-        composable(Screen.NewConversation.route) {
+        screen(Screen.NewConversation.route) {
             NewConversationScreen(
                 onBack = { navController.popBackStack() },
                 onConversationCreated = { id ->
@@ -627,8 +657,13 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Settings ====================
 
-        composable(Screen.AccountSettings.route) {
+        // The pattern also matches the plain route; `open` is for the TV home cards.
+        screen(
+            Screen.AccountSettings.PATTERN,
+            arguments = listOf(navArgument("open") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { entry ->
             AccountSettingsScreen(
+                initialSheet = entry.extractArg("open").ifEmpty { null },
                 onBack = { navController.popBackStack() },
                 onBlockedContacts = {
                     navController.navigate(Screen.BlockedContacts.route)
@@ -640,33 +675,33 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.AccountSettingsMedia.route) {
+        screen(Screen.AccountSettingsMedia.route) {
             AccountMediaSettingsScreen(onBack = { navController.popBackStack() })
         }
 
-        composable(Screen.AccountSettingsMessages.route) {
+        screen(Screen.AccountSettingsMessages.route) {
             AccountMessagesSettingsScreen(onBack = { navController.popBackStack() })
         }
 
-        composable(Screen.AccountSettingsAdvanced.route) {
+        screen(Screen.AccountSettingsAdvanced.route) {
             AccountAdvancedSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onCertificates = { navController.navigate(Screen.AccountSettingsCertificates.route) },
             )
         }
 
-        composable(Screen.AccountSettingsCertificates.route) {
+        screen(Screen.AccountSettingsCertificates.route) {
             CertificatesScreen(onBack = { navController.popBackStack() })
         }
 
-        composable(Screen.AccountSettingsAccount.route) {
+        screen(Screen.AccountSettingsAccount.route) {
             AccountDetailsSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onBlockedContacts = { navController.navigate(Screen.BlockedContacts.route) },
             )
         }
 
-        composable(Screen.AppSettings.route) {
+        screen(Screen.AppSettings.route) {
             AppSettingsScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToDebugLogs = { navController.navigate(Screen.DebugLogs.route) },
@@ -693,24 +728,24 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.DebugLogs.route) {
+        screen(Screen.DebugLogs.route) {
             DebugLogsScreen(
                 onBack = { navController.popBackStack() },
             )
         }
-        composable(Screen.Recordings.route) {
+        screen(Screen.Recordings.route) {
             RecordingsScreen(
                 onBack = { navController.popBackStack() },
             )
         }
 
-        composable(Screen.BlockedContacts.route) {
+        screen(Screen.BlockedContacts.route) {
             BlockedContactsScreen(
                 onBack = { navController.popBackStack() },
             )
         }
 
-        composable(Screen.PendingRequests.route) {
+        screen(Screen.PendingRequests.route) {
             PendingRequestsScreen(
                 onBack = { navController.popBackStack() },
                 onConversationOpened = { conversationId ->
@@ -723,7 +758,7 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== About ====================
 
-        composable(Screen.About.route) {
+        screen(Screen.About.route) {
             AboutScreen(
                 onBack = { navController.popBackStack() },
             )
@@ -733,7 +768,7 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Share Picker ====================
 
-        composable(Screen.SharePicker.route) {
+        screen(Screen.SharePicker.route) {
             SharePickerScreen(
                 onConversationClick = { id ->
                     navController.navigate(Screen.Chat.createRoute(id)) {
@@ -747,7 +782,7 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Media Viewer ====================
 
-        composable(Screen.MediaViewer.route) {
+        screen(Screen.MediaViewer.route) {
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 MediaViewerScreen(
                     filePath = MediaNavigationState.filePath,
@@ -759,12 +794,22 @@ private fun MainNavigation(needsMigration: Boolean) {
 
         // ==================== Video Player ====================
 
-        composable(Screen.VideoPlayer.route) {
+        screen(Screen.VideoPlayer.route) {
             VideoPlayerScreen(
                 filePath = MediaNavigationState.filePath,
                 fileName = MediaNavigationState.fileName,
                 onBack = { navController.popBackStack() },
             )
         }
+    }
+}
+
+/** Opens the import screen while an archive from outside is waiting ([ImportArchiveState]). */
+@Composable
+private fun OpenImportOnArchive(navController: androidx.navigation.NavHostController) {
+    val pendingArchive by ImportArchiveState.pendingPath.collectAsState()
+    LaunchedEffect(pendingArchive) {
+        if (pendingArchive == null) return@LaunchedEffect
+        navController.navigate(Screen.ImportAccount.route) { launchSingleTop = true }
     }
 }

@@ -34,6 +34,8 @@ class AndroidDeviceRuntimeService(
     private val context: Context
 ) : DeviceRuntimeService {
 
+    override val isTv: Boolean by lazy { isAndroidTv(context) }
+
     private val conversationsDir: File by lazy {
         File(context.filesDir, "conversations").also { it.mkdirs() }
     }

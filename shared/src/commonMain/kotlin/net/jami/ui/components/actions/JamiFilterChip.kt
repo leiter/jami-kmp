@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import net.jami.ui.theme.JamiTheme
+import net.jami.ui.theme.tvFocusHighlight
 
 /**
  * Filter chip used on search and filter screens (e.g. "QR-Code", "New Group").
@@ -55,7 +56,7 @@ fun JamiFilterChip(
                 style = JamiTheme.typography.labelMedium,
             )
         },
-        modifier = modifier,
+        modifier = modifier.tvFocusHighlight(RoundedCornerShape(JamiTheme.radius.full)),
         leadingIcon = if (leadingIcon != null) {
             {
                 Icon(

@@ -479,19 +479,22 @@ class ConversationFacade(
     }
 
     private suspend fun readMessagesInternal(conversation: Conversation): String? {
+        val previous = conversation.lastRead
         val messages = conversation.readMessages()
+        if (conversation.isSwarm) {
+            // The position also moves without anything unread: a call or file is created read.
+            val position = conversation.lastRead ?: return null
+            if (messages.isEmpty() && position == previous) return null
+            historyService.setMessageNotified(conversation.accountId, conversation.uri, position)
+            return position
+        }
         var lastRead: String? = null
         for (message in messages) {
-            if (conversation.isSwarm) {
-                historyService.setMessageNotified(conversation.accountId, conversation.uri, message.messageId!!)
-                lastRead = message.messageId
-            } else {
-                val did = message.daemonId
-                if (lastRead == null && did != null && did != 0L) {
-                    lastRead = did.toString(16)
-                }
-                historyService.updateInteraction(message, conversation.accountId)
+            val did = message.daemonId
+            if (lastRead == null && did != null && did != 0L) {
+                lastRead = did.toString(16)
             }
+            historyService.updateInteraction(message, conversation.accountId)
         }
         return lastRead
     }
@@ -1827,8 +1830,13 @@ class ConversationFacade(
         }
         _conversationEvents.emit(ConversationEvent.MessageReceived(accountId, conversationId, message))
 
-        if (isIncoming) {
-            notificationService.showTextNotification(conversation!!)
+        // Here rather than in each platform's service, so muting holds everywhere. It was only
+        // ever shown in the conversation list and silenced nothing. Nor for the chat the user is
+        // looking at, as in the reference client.
+        if (isIncoming && conversation?.isVisible == false &&
+            !settingsRepository.isConversationMuted(conversationId)
+        ) {
+            notificationService.showTextNotification(conversation)
         }
     }
 

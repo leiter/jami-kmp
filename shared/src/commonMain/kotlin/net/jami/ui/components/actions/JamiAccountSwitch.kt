@@ -38,7 +38,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import net.jami.ui.theme.JamiColors
+import net.jami.ui.theme.tvFocusHighlight
 
 /**
  * Account enable/disable switch that renders the status label INSIDE the track,
@@ -85,6 +87,7 @@ fun JamiAccountSwitch(
 
     Box(
         modifier = modifier
+            .tvFocusHighlight(RoundedCornerShape(12.dp))
             .size(width = 96.dp, height = 24.dp)
             .toggleable(
                 value = checked,

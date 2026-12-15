@@ -167,6 +167,13 @@ class RecordingNotificationService(
     /** One entry per cancelled contact-request notification, in order, by account id. */
     val cancelledTrustRequests: MutableList<String> = mutableListOf()
 
+    /** One entry per shown message notification, in order, by conversation id. */
+    val shownMessages: MutableList<String> = mutableListOf()
+
+    override fun showTextNotification(conversation: net.jami.model.Conversation) {
+        shownMessages += conversation.uri.rawRingId
+    }
+
     override fun showIncomingTrustRequestNotification(account: net.jami.model.Account) {
         shownTrustRequests += account.accountId
     }

@@ -41,8 +41,8 @@ class IOSNotificationDelegateTest {
         override suspend fun declineRequest(accountId: String, conversationId: String) {
             calls += "declineRequest($accountId,$conversationId)"
         }
-        override fun openConversation(conversationId: String) {
-            calls += "openConversation($conversationId)"
+        override fun openConversation(accountId: String, conversationId: String) {
+            calls += "openConversation($accountId,$conversationId)"
         }
     }
 
@@ -163,7 +163,7 @@ class IOSNotificationDelegateTest {
             category = IOSNotificationService.CATEGORY_MESSAGE,
         )
 
-        assertEquals(listOf("openConversation($CONVERSATION)"), actions.calls)
+        assertEquals(listOf("openConversation($ACCOUNT,$CONVERSATION)"), actions.calls)
         assertFalse(dismiss)
     }
 
