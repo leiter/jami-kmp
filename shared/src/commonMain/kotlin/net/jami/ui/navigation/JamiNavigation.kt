@@ -710,7 +710,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.Extensions.route) {
+        screen(Screen.Extensions.route) {
             ExtensionsScreen(
                 onBack = { navController.popBackStack() },
                 onOpenExtension = { rootPath ->
@@ -720,7 +720,7 @@ private fun MainNavigation(needsMigration: Boolean) {
             )
         }
 
-        composable(Screen.ExtensionDetails.route) {
+        screen(Screen.ExtensionDetails.route) {
             val rootPath = remember { Screen.ExtensionDetails.pendingRootPath }
             ExtensionDetailsScreen(
                 rootPath = rootPath,
