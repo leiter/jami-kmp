@@ -78,7 +78,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
@@ -351,9 +353,19 @@ fun CollabEditorScreen(
                         assets = assets,
                         host = viewModel,
                         onPage = viewModel::attachPage,
-                        // Kept composed (so the page can start and report ready) but invisible
-                        // until the document is in it.
-                        modifier = Modifier.fillMaxSize().alpha(if (state.isLoading || state.openFailed) 0f else 1f),
+                        // Kept composed so the page can start and report ready; hidden under the
+                        // cover below until the document is in it. Not by alpha: an Android
+                        // WebView under a graphics layer drew nothing and took no taps.
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (state.isLoading || state.openFailed) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(JamiTheme.colors.background)
+                            // Taps stay on the cover rather than reaching the page beneath.
+                            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
                     )
                 }
                 when {

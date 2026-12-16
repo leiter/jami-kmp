@@ -67,6 +67,13 @@ actual fun CollabEditorView(
         factory = { context ->
             WebView(context).apply {
                 holder[0] = this
+                // A tap must be able to give the page focus, so that the keyboard opens.
+                isFocusable = true
+                isFocusableInTouchMode = true
+                // An editor that shows nothing and takes no taps had no size: say what it got.
+                addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
+                    if (r - l != or - ol || b - t != ob - ot) Log.d(TAG, "editor laid out ${v.width}x${v.height}")
+                }
                 configure(this, assets, host)
                 onPage(AndroidEditorPage(this))
                 loadUrl("https://${CollabEditorAssets.ANDROID_HOST}${CollabEditorAssets.ASSET_PATH}editor.html")
