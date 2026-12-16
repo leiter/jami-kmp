@@ -277,6 +277,7 @@ class CollabEditorViewModel(
             return
         }
         opened = true
+        Log.d(TAG, "open $documentId: ${state.size} bytes of state")
         call("applyUpdate", jsString(encode(state)))
         _state.update { it.copy(isLoading = false) }
         pendingLocalUpdates.forEach { sendUpdate(it) }
