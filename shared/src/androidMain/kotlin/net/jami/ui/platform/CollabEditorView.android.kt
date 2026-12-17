@@ -54,6 +54,7 @@ actual fun CollabEditorView(
     host: CollabEditorHost,
     onPage: (CollabEditorPage?) -> Unit,
     modifier: Modifier,
+    obscured: Boolean,
 ) {
     val holder = remember { arrayOfNulls<WebView>(1) }
     DisposableEffect(Unit) {

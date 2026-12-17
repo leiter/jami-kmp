@@ -137,6 +137,17 @@ There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan 
     `~/Library/Containers/net.jami.iosapp/` (not the debug `net.jami.kmp.macos` one)
   - icon in Dock/Launchpad, name "Jami"; notifications can now be allowed (a properly signed
     build — this is the deferred notification check above)
+- **Collaborative editor (`CollabEditorView.macos.kt`, 2026-12-17, compiled, never watched):** a
+  WKWebView laid over the Compose window on the editor's rectangle. Check with
+  `./gradlew :macos-app:bundleDebugApp` and a conversation that has a document:
+  - the page appears exactly over the editor area (not shifted by the title bar, not offset by
+    the Retina scale) and follows when the window is resized
+  - typing, the format bar, an inserted image and live edits from a phone all work
+  - the overflow menu, the format-bar menus and every dialog show (the page hides while they are
+    open), and the page comes back after
+  - leaving the editor removes the page; going back into a chat shows no leftover web view
+  - Export → PDF opens the print panel with the document, not blank pages
+  - known gap: a snackbar at the bottom is drawn under the page
 
 ## F. 1:1 deletion — two devices, after the decision lands
 

@@ -237,6 +237,8 @@ fun CollabEditorScreen(
     var showExport by remember { mutableStateOf(false) }
     var pickImage by remember { mutableStateOf(false) }
     var pickedImage by remember { mutableStateOf<String?>(null) }
+    // Menus of the format bar open right now (each Chooser reports its own).
+    var openChoosers by remember { mutableStateOf(0) }
 
     LaunchedEffect(documentId) { viewModel.start(accountId, conversationId, documentId, initialName) }
 
@@ -349,6 +351,7 @@ fun CollabEditorScreen(
                     viewModel = viewModel,
                     onLink = { showLink = true },
                     onImage = { pickImage = true },
+                    onMenu = { open -> openChoosers = (openChoosers + if (open) 1 else -1).coerceAtLeast(0) },
                 )
                 HorizontalDivider()
             }
@@ -362,6 +365,10 @@ fun CollabEditorScreen(
                         // cover below until the document is in it. Not by alpha: an Android
                         // WebView under a graphics layer drew nothing and took no taps.
                         modifier = Modifier.fillMaxSize(),
+                        // On macOS the page is a native view above everything Compose draws.
+                        obscured = state.isLoading || state.openFailed || showMenu || showExport ||
+                            showRename || showLink || openChoosers > 0 || state.history != null ||
+                            state.missingImages > 0 || state.removedEverywhere != null,
                     )
                 }
                 if (state.isLoading || state.openFailed) {
@@ -534,6 +541,8 @@ private fun FormatBar(
     viewModel: CollabEditorViewModel,
     onLink: () -> Unit,
     onImage: () -> Unit,
+    /** A menu of the bar opened (true) or closed (false). */
+    onMenu: (Boolean) -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -552,6 +561,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_paragraph_style), heading),
             items = HEADINGS.map { stringResource(it) },
             checked = formats.header,
+            onMenu = onMenu,
             onChosen = viewModel::setHeader,
         )
         // Font: the editor's own first, then every font a document may name. Nothing is ticked
@@ -567,6 +577,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_font), fontLabel),
             items = listOf(stringResource(Res.string.collab_format_default_font)) + fonts.map { it.family },
             checked = if (formats.font.isEmpty()) 0 else fonts.indexOfFirst { it.id == formats.font }.let { if (it < 0) -1 else it + 1 },
+            onMenu = onMenu,
             onChosen = { viewModel.setFont(if (it == 0) "" else fonts[it - 1].id) },
         )
         // Size
@@ -577,6 +588,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_size), sizeLabel),
             items = listOf(stringResource(Res.string.collab_format_default_size)) + TEXT_SIZES.map { it.toString() },
             checked = if (formats.size > 0) TEXT_SIZES.indexOfFirst { it.toDouble() == formats.size }.let { if (it < 0) -1 else it + 1 } else 0,
+            onMenu = onMenu,
             onChosen = { viewModel.setSize(if (it == 0) 0 else TEXT_SIZES[it - 1]) },
         )
         Toggle(Icons.Default.FormatBold, Res.string.collab_format_bold, formats.bold) { viewModel.toggle("bold") }
@@ -589,6 +601,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_alignment), stringResource(alignment.label)),
             items = ALIGNMENTS.map { stringResource(it.label) },
             checked = ALIGNMENTS.indexOf(alignment),
+            onMenu = onMenu,
             onChosen = { viewModel.setAlign(ALIGNMENTS[it].style) },
         )
         Toggle(Icons.AutoMirrored.Filled.FormatListBulleted, Res.string.collab_format_bullet_list, formats.list == "bullet") { viewModel.setList("bullet") }
@@ -615,8 +628,16 @@ private fun Action(icon: ImageVector, label: StringResource, onClick: () -> Unit
 
 /** A button opening a menu of exclusive choices; [checked] -1 ticks none. */
 @Composable
-private fun Chooser(icon: ImageVector, description: String, items: List<String>, checked: Int, onChosen: (Int) -> Unit) {
+private fun Chooser(
+    icon: ImageVector,
+    description: String,
+    items: List<String>,
+    checked: Int,
+    onMenu: (Boolean) -> Unit,
+    onChosen: (Int) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
+    if (open) DisposableEffect(Unit) { onMenu(true); onDispose { onMenu(false) } }
     Box {
         IconButton(onClick = { open = true }) { Icon(icon, contentDescription = description) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
