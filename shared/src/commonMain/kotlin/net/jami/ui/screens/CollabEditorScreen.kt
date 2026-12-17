@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.FontDownload
@@ -57,6 +59,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -153,6 +156,7 @@ import jami_kmp.shared.generated.resources.collab_export_error
 import jami_kmp.shared.generated.resources.collab_image_error
 import jami_kmp.shared.generated.resources.collab_image_too_large
 import jami_kmp.shared.generated.resources.collab_format_image
+import jami_kmp.shared.generated.resources.collab_format_image_delete
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
@@ -341,6 +345,7 @@ fun CollabEditorScreen(
                 FormatBar(
                     formats = state.formats,
                     fonts = state.fonts,
+                    selectedImage = state.selectedImage,
                     viewModel = viewModel,
                     onLink = { showLink = true },
                     onImage = { pickImage = true },
@@ -524,6 +529,8 @@ private fun TextPromptDialog(
 private fun FormatBar(
     formats: EditorFormats,
     fonts: List<net.jami.ui.viewmodel.DocumentFont>,
+    /** The picture the caret is on, if it is on one: the bar then acts on it. */
+    selectedImage: net.jami.ui.viewmodel.SelectedImage?,
     viewModel: CollabEditorViewModel,
     onLink: () -> Unit,
     onImage: () -> Unit,
@@ -532,6 +539,12 @@ private fun FormatBar(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // A picture is taken out from here: on a touch screen there is no key for it, and the
+        // alignment below anchors it, so what the bar acts on follows the caret.
+        if (selectedImage != null) {
+            Action(Icons.Default.DeleteOutline, Res.string.collab_format_image_delete) { viewModel.deleteImage() }
+            VerticalDivider(Modifier.height(JamiTheme.spacing.l))
+        }
         // Paragraph style
         val heading = stringResource(HEADINGS[formats.header.coerceIn(HEADINGS.indices)])
         Chooser(
