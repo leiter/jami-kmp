@@ -137,6 +137,17 @@ There is a host app since 2026-12-11 (`macos-app`, branch `macos-bringup`; plan 
     `~/Library/Containers/net.jami.iosapp/` (not the debug `net.jami.kmp.macos` one)
   - icon in Dock/Launchpad, name "Jami"; notifications can now be allowed (a properly signed
     build — this is the deferred notification check above)
+- **Collaborative editor (`CollabEditorView.macos.kt`, 2026-12-17, compiled, never watched):** a
+  WKWebView laid over the Compose window on the editor's rectangle. Check with
+  `./gradlew :macos-app:bundleDebugApp` and a conversation that has a document:
+  - the page appears exactly over the editor area (not shifted by the title bar, not offset by
+    the Retina scale) and follows when the window is resized
+  - typing, the format bar, an inserted image and live edits from a phone all work
+  - the overflow menu, the format-bar menus and every dialog show (the page hides while they are
+    open), and the page comes back after
+  - leaving the editor removes the page; going back into a chat shows no leftover web view
+  - Export → PDF opens the print panel with the document, not blank pages
+  - known gap: a snackbar at the bottom is drawn under the page
 
 ## F. 1:1 deletion — two devices, after the decision lands
 
@@ -162,10 +173,18 @@ create from the chat menu, the chat card, typing, bold, reopen (state persisted,
 app restart), history, show a version, restore, export to HTML (picture embedded), image insert,
 and between the two: the announcement and notification on Bob's side, Bob opening, text and
 picture replicating, live typing both ways, the participant count up and back down on close.
-Still never watched:
+Still owed:
 
-1. **Android at all.** The WebView host (`CollabEditorView.android.kt`) compiles and has never run.
-   The same walk as above, on a device or on `arm64-v8a`.
+1. **Android: partly watched on 2026-12-17** (Pixel 7a, branch `some-fixes-2`). The WebView host
+   (`CollabEditorView.android.kt`) had never run and showed a blank area; the page loaded and
+   handshook, but `html`/`body` resolved to 0px height inside a WebView that Compose's
+   `AndroidView` had laid out wrap-content. Fixed in `c492fdd8` (MATCH_PARENT layout params) and
+   watched since: the document renders with its text and pictures, and taking a picture out of a
+   document plus anchoring it (`946d9882`) were exercised on the device. The iOS side hosts a
+   `WKWebView` sized differently, so the fix is Android-only.
+   Still owed on Android: the rest of the walk above — reopen across an app restart, history,
+   show a version, restore, export to HTML, and two devices (announcement, Bob opening,
+   replication, live typing both ways, the participant count up and back down on close).
 2. **PDF export** (the print dialog) on either platform.
 3. **Peer carets.** The count is right; whether the other caret is drawn with its name and colour
    was not looked at closely.

@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -53,6 +54,7 @@ actual fun CollabEditorView(
     host: CollabEditorHost,
     onPage: (CollabEditorPage?) -> Unit,
     modifier: Modifier,
+    obscured: Boolean,
 ) {
     val holder = remember { arrayOfNulls<WebView>(1) }
     DisposableEffect(Unit) {
@@ -65,8 +67,28 @@ actual fun CollabEditorView(
     AndroidView(
         modifier = modifier,
         factory = { context ->
+            // Lets the page be inspected from a desktop Chrome over adb, in a debuggable build.
+            if (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                WebView.setWebContentsDebuggingEnabled(true)
+            }
             WebView(context).apply {
                 holder[0] = this
+                // Compose gives a view it hosts wrap-content layout params. A WebView reads those
+                // as "size yourself to your content" and then lays the page out in a viewport of
+                // height zero, however tall the view itself is: `height: 100%` and `vh` both
+                // resolve to 0, and the editor — a container with `overflow: hidden` — clips its
+                // whole text away. The page is as tall as the view, so say so.
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                // A tap must be able to give the page focus, so that the keyboard opens.
+                isFocusable = true
+                isFocusableInTouchMode = true
+                // An editor that shows nothing and takes no taps had no size: say what it got.
+                addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob ->
+                    if (r - l != or - ol || b - t != ob - ot) Log.d(TAG, "editor laid out ${v.width}x${v.height}")
+                }
                 configure(this, assets, host)
                 onPage(AndroidEditorPage(this))
                 loadUrl("https://${CollabEditorAssets.ANDROID_HOST}${CollabEditorAssets.ASSET_PATH}editor.html")
@@ -102,6 +124,10 @@ private fun configure(view: WebView, assets: CollabEditorAssets, host: CollabEdi
                 path.startsWith(CollabEditorAssets.ASSET_PATH) -> serveAsset(assets, path.removePrefix(CollabEditorAssets.ASSET_PATH))
                 else -> null
             } ?: denied()
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            Log.d(TAG, "editor page finished: $url")
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -150,7 +176,10 @@ private fun serveAttachment(host: CollabEditorHost, attachmentId: String?): WebR
 
 /** What the page may call. Every method runs on a WebView thread. */
 private class Bridge(private val host: CollabEditorHost) {
-    @JavascriptInterface fun onReady() = host.onReady()
+    @JavascriptInterface fun onReady() {
+        Log.d(TAG, "page says it is ready")
+        host.onReady()
+    }
     @JavascriptInterface fun onUpdate(base64: String) = host.onUpdate(base64)
     @JavascriptInterface fun onAwareness(state: String) = host.onAwareness(state)
     @JavascriptInterface fun onSelection(json: String) = host.onSelection(json)

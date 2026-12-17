@@ -30,6 +30,7 @@ actual fun CollabEditorView(
     host: CollabEditorHost,
     onPage: (CollabEditorPage?) -> Unit,
     modifier: Modifier,
+    obscured: Boolean,
 ) {
     Box(modifier)
 }
