@@ -451,6 +451,19 @@ class Editor {
         return null
     }
 
+    /**
+     * Takes the selected image out of the document. The bytes stay an
+     * attachment of the conversation: a peer whose replica still holds the
+     * image, or a past version, must keep being able to draw it.
+     */
+    deleteImage() {
+        const found = this.imageAt(this.quill.getSelection())
+        if (!found) return
+        this.quill.deleteText(found.index, 1, 'user')
+        this.quill.setSelection(found.index, 0, 'user')
+        this.reportSelection()
+    }
+
     setImageWidth(width) {
         const found = this.imageAt(this.quill.getSelection())
         if (!found) return
@@ -819,6 +832,7 @@ window.JamiEditor = {
     redo: guard(Editor.prototype.redo),
     insertImage: guard(Editor.prototype.insertImage),
     attachmentAdded: guard(Editor.prototype.attachmentAdded),
+    deleteImage: guard(Editor.prototype.deleteImage),
     setImageWidth: guard(Editor.prototype.setImageWidth),
     setEditable: guard(Editor.prototype.setEditable),
     exportAs: guard(Editor.prototype.exportAs),

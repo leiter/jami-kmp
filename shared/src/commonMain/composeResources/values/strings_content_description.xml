@@ -116,6 +116,7 @@
     <string name="collab_format_align_justify">Justify</string>
     <string name="collab_format_link">Insert link</string>
     <string name="collab_format_image">Insert image</string>
+    <string name="collab_format_image_delete">Delete image</string>
     <string name="collab_format_clear">Clear formatting</string>
     <string name="collab_format_paragraph_style">Paragraph style</string>
     <string name="collab_format_font">Font</string>

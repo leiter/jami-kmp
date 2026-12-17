@@ -17,7 +17,9 @@
 package net.jami.services
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -146,6 +148,24 @@ class AccountService(
     private val conversationSearches = mutableMapOf<Long, MutableSharedFlow<ConversationSearchResult>>()
 
     private val accountsMap = mutableMapOf<String, Account>()
+
+    /**
+     * One lane for every daemon callback that changes account state ([accountsMap] and each
+     * account's details / volatileDetails / devices maps). Those are plain HashMaps, and the
+     * callbacks used to run side by side on the shared pool: at startup the daemon fires the
+     * registration-state and volatile-details callbacks within microseconds, and two putAll
+     * calls growing the same map aborted TestFlight build 61 with Kotlin/Native's "Have object
+     * hashCodes changed?" (AccountService.onVolatileAccountDetailsChanged, 2026-12-17).
+     * Run on the scope's own dispatcher so tests on a test dispatcher stay deterministic.
+     */
+    private val accountStateLane: CoroutineDispatcher =
+        (scope.coroutineContext[CoroutineDispatcher] ?: Dispatchers.Default).let { base ->
+            runCatching { base.limitedParallelism(1) }.getOrElse { base }
+        }
+
+    /** Launch [block] on [accountStateLane], so account-state changes run one at a time. */
+    private fun launchAccountUpdate(block: suspend CoroutineScope.() -> Unit) =
+        scope.launch(accountStateLane, block = block)
 
     // Set to true after the daemon fires accountsChanged at least once.
     // AppViewModel waits for this before deciding whether to show onboarding or main.
@@ -1362,7 +1382,7 @@ class AccountService(
 
     internal fun onAccountsChanged() {
         Log.d(TAG, "onAccountsChanged: dispatching loadAccounts")
-        scope.launch {
+        launchAccountUpdate {
             loadAccounts()
             Log.d(TAG, "onAccountsChanged: loadAccounts complete, accounts=${_accounts.value.size}, signalling daemonAccountsReady")
             _daemonAccountsReady.value = true
@@ -1376,7 +1396,7 @@ class AccountService(
         code: Int,
         detail: String
     ) {
-        scope.launch {
+        launchAccountUpdate {
             accountsMap[accountId]?.let { account ->
                 val oldState = account.registrationState
                 val newState = Account.RegistrationState.fromString(state)
@@ -1413,7 +1433,7 @@ class AccountService(
     }
 
     internal fun onAccountDetailsChanged(accountId: String, details: Map<String, String>) {
-        scope.launch {
+        launchAccountUpdate {
             accountsMap[accountId]?.details?.putAll(details)
             _accounts.value = accountsMap.values.toList()
             _accountEvents.emit(AccountEvent.DetailsChanged(accountId, details))
@@ -1421,7 +1441,7 @@ class AccountService(
     }
 
     internal fun onVolatileAccountDetailsChanged(accountId: String, details: Map<String, String>) {
-        scope.launch {
+        launchAccountUpdate {
             accountsMap[accountId]?.volatileDetails?.putAll(details)
             _accounts.value = accountsMap.values.toList()
             _accountEvents.emit(AccountEvent.VolatileDetailsChanged(accountId, details))
@@ -1429,7 +1449,7 @@ class AccountService(
     }
 
     internal fun onKnownDevicesChanged(accountId: String, devices: Map<String, String>) {
-        scope.launch {
+        launchAccountUpdate {
             accountsMap[accountId]?.devices?.clear()
             accountsMap[accountId]?.devices?.putAll(devices)
             _accountEvents.emit(AccountEvent.KnownDevicesChanged(accountId, devices))
@@ -1437,7 +1457,7 @@ class AccountService(
     }
 
     internal fun onDeviceRevocationEnded(accountId: String, deviceId: String, state: Int) {
-        scope.launch {
+        launchAccountUpdate {
             if (state == 0) {
                 accountsMap[accountId]?.devices?.remove(deviceId)
             }
@@ -1473,7 +1493,7 @@ class AccountService(
     }
 
     internal fun onNameRegistrationEnded(accountId: String, state: Int, name: String) {
-        scope.launch {
+        launchAccountUpdate {
             accountsMap[accountId]?.registeringUsername = false
             accountsMap[accountId]?.let { account ->
                 // Refresh all volatile details from daemon (may include registered name + status)
@@ -1537,7 +1557,7 @@ class AccountService(
      * just proceeds, no special-casing needed there.
      */
     internal fun onContactAdded(accountId: String, uri: String, confirmed: Boolean) {
-        scope.launch {
+        launchAccountUpdate {
             accountsMap[accountId]?.let { account ->
                 val details = daemonBridge.getContactDetails(accountId, uri)
                 val contact = account.getContactFromCache(Uri.fromString(uri))

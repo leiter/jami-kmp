@@ -254,7 +254,15 @@ Progress (2026-12-11, video written, not watched — checklist in `doc/verificat
   contrib include for libavutil). The iOS archives were **not** rebuilt: they lack
   `copyFrameForSink:`, which iOS never calls; the next iOS wrapper rebuild picks it up.
 - Not done: `VideoSurface.macos.kt` (conference participant grid) is still a placeholder;
-  screen sharing; the collaborative editor.
+  screen sharing.
+- **Collaborative editor (2026-12-17):** `CollabEditorView.macos.kt` adds a WKWebView to the
+  window's content view, above the Compose canvas, framed from `onGloballyPositioned` (pixels →
+  points, flipped unless the content view is). The iOS scheme handler, bootstrap script and
+  bridge carry over unchanged; PDF export uses the web view's print operation. A native view
+  covers whatever Compose draws, so the screen passes `obscured` while a menu, dialog or the
+  loading cover is up and the page hides meanwhile. No native rebuild was needed: the macOS
+  daemon and `libJamiBridge_macos.a` already carried the collaborative API. Never watched run —
+  `doc/verification-queue.md` → E.
 
 Compose for macOS has no `NSView` interop composable (no `UIKitView` equivalent). Both features
 need a native view over the Compose canvas:

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.FontDownload
@@ -57,6 +59,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
@@ -78,7 +81,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
@@ -151,6 +156,7 @@ import jami_kmp.shared.generated.resources.collab_export_error
 import jami_kmp.shared.generated.resources.collab_image_error
 import jami_kmp.shared.generated.resources.collab_image_too_large
 import jami_kmp.shared.generated.resources.collab_format_image
+import jami_kmp.shared.generated.resources.collab_format_image_delete
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
@@ -231,6 +237,8 @@ fun CollabEditorScreen(
     var showExport by remember { mutableStateOf(false) }
     var pickImage by remember { mutableStateOf(false) }
     var pickedImage by remember { mutableStateOf<String?>(null) }
+    // Menus of the format bar open right now (each Chooser reports its own).
+    var openChoosers by remember { mutableStateOf(0) }
 
     LaunchedEffect(documentId) { viewModel.start(accountId, conversationId, documentId, initialName) }
 
@@ -339,9 +347,11 @@ fun CollabEditorScreen(
                 FormatBar(
                     formats = state.formats,
                     fonts = state.fonts,
+                    selectedImage = state.selectedImage,
                     viewModel = viewModel,
                     onLink = { showLink = true },
                     onImage = { pickImage = true },
+                    onMenu = { open -> openChoosers = (openChoosers + if (open) 1 else -1).coerceAtLeast(0) },
                 )
                 HorizontalDivider()
             }
@@ -351,9 +361,23 @@ fun CollabEditorScreen(
                         assets = assets,
                         host = viewModel,
                         onPage = viewModel::attachPage,
-                        // Kept composed (so the page can start and report ready) but invisible
-                        // until the document is in it.
-                        modifier = Modifier.fillMaxSize().alpha(if (state.isLoading || state.openFailed) 0f else 1f),
+                        // Kept composed so the page can start and report ready; hidden under the
+                        // cover below until the document is in it. Not by alpha: an Android
+                        // WebView under a graphics layer drew nothing and took no taps.
+                        modifier = Modifier.fillMaxSize(),
+                        // On macOS the page is a native view above everything Compose draws.
+                        obscured = state.isLoading || state.openFailed || showMenu || showExport ||
+                            showRename || showLink || openChoosers > 0 || state.history != null ||
+                            state.missingImages > 0 || state.removedEverywhere != null,
+                    )
+                }
+                if (state.isLoading || state.openFailed) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(JamiTheme.colors.background)
+                            // Taps stay on the cover rather than reaching the page beneath.
+                            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
                     )
                 }
                 when {
@@ -512,14 +536,24 @@ private fun TextPromptDialog(
 private fun FormatBar(
     formats: EditorFormats,
     fonts: List<net.jami.ui.viewmodel.DocumentFont>,
+    /** The picture the caret is on, if it is on one: the bar then acts on it. */
+    selectedImage: net.jami.ui.viewmodel.SelectedImage?,
     viewModel: CollabEditorViewModel,
     onLink: () -> Unit,
     onImage: () -> Unit,
+    /** A menu of the bar opened (true) or closed (false). */
+    onMenu: (Boolean) -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // A picture is taken out from here: on a touch screen there is no key for it, and the
+        // alignment below anchors it, so what the bar acts on follows the caret.
+        if (selectedImage != null) {
+            Action(Icons.Default.DeleteOutline, Res.string.collab_format_image_delete) { viewModel.deleteImage() }
+            VerticalDivider(Modifier.height(JamiTheme.spacing.l))
+        }
         // Paragraph style
         val heading = stringResource(HEADINGS[formats.header.coerceIn(HEADINGS.indices)])
         Chooser(
@@ -527,6 +561,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_paragraph_style), heading),
             items = HEADINGS.map { stringResource(it) },
             checked = formats.header,
+            onMenu = onMenu,
             onChosen = viewModel::setHeader,
         )
         // Font: the editor's own first, then every font a document may name. Nothing is ticked
@@ -542,6 +577,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_font), fontLabel),
             items = listOf(stringResource(Res.string.collab_format_default_font)) + fonts.map { it.family },
             checked = if (formats.font.isEmpty()) 0 else fonts.indexOfFirst { it.id == formats.font }.let { if (it < 0) -1 else it + 1 },
+            onMenu = onMenu,
             onChosen = { viewModel.setFont(if (it == 0) "" else fonts[it - 1].id) },
         )
         // Size
@@ -552,6 +588,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_size), sizeLabel),
             items = listOf(stringResource(Res.string.collab_format_default_size)) + TEXT_SIZES.map { it.toString() },
             checked = if (formats.size > 0) TEXT_SIZES.indexOfFirst { it.toDouble() == formats.size }.let { if (it < 0) -1 else it + 1 } else 0,
+            onMenu = onMenu,
             onChosen = { viewModel.setSize(if (it == 0) 0 else TEXT_SIZES[it - 1]) },
         )
         Toggle(Icons.Default.FormatBold, Res.string.collab_format_bold, formats.bold) { viewModel.toggle("bold") }
@@ -564,6 +601,7 @@ private fun FormatBar(
             description = stringResource(Res.string.collab_format_choice, stringResource(Res.string.collab_format_alignment), stringResource(alignment.label)),
             items = ALIGNMENTS.map { stringResource(it.label) },
             checked = ALIGNMENTS.indexOf(alignment),
+            onMenu = onMenu,
             onChosen = { viewModel.setAlign(ALIGNMENTS[it].style) },
         )
         Toggle(Icons.AutoMirrored.Filled.FormatListBulleted, Res.string.collab_format_bullet_list, formats.list == "bullet") { viewModel.setList("bullet") }
@@ -590,8 +628,16 @@ private fun Action(icon: ImageVector, label: StringResource, onClick: () -> Unit
 
 /** A button opening a menu of exclusive choices; [checked] -1 ticks none. */
 @Composable
-private fun Chooser(icon: ImageVector, description: String, items: List<String>, checked: Int, onChosen: (Int) -> Unit) {
+private fun Chooser(
+    icon: ImageVector,
+    description: String,
+    items: List<String>,
+    checked: Int,
+    onMenu: (Boolean) -> Unit,
+    onChosen: (Int) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
+    if (open) DisposableEffect(Unit) { onMenu(true); onDispose { onMenu(false) } }
     Box {
         IconButton(onClick = { open = true }) { Icon(icon, contentDescription = description) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

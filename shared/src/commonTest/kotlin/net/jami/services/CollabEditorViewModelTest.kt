@@ -216,6 +216,23 @@ class CollabEditorViewModelTest {
     }
 
     @Test
+    fun theSelectedPictureIsTheOneTheToolbarActsOn() = runTest {
+        val env = setUp()
+        env.vm.onSelection("""{"formats":{},"image":{"id":"att-1","width":260},"defaultSize":12}""")
+        advanceUntilIdle()
+        assertEquals("att-1", env.vm.state.value.selectedImage?.id)
+        assertEquals(260, env.vm.state.value.selectedImage?.width)
+
+        env.vm.deleteImage()
+        assertEquals(listOf(emptyList<String>()), env.page.of("deleteImage"))
+
+        // The caret moves on to text: there is no picture to act on any more.
+        env.vm.onSelection("""{"formats":{},"image":null,"defaultSize":12}""")
+        advanceUntilIdle()
+        assertNull(env.vm.state.value.selectedImage)
+    }
+
+    @Test
     fun toolbarCallsAreQuotedForThePage() = runTest {
         val env = setUp()
         env.vm.toggle("bold")

@@ -100,9 +100,13 @@ fun guessImageMimeType(data: ByteArray): String = when {
 fun jsString(value: String): String = kotlinx.serialization.json.JsonPrimitive(value).toString()
 
 /**
- * Hosts the bundled editor page: a WebView on Android, a WKWebView on iOS, nothing elsewhere.
+ * Hosts the bundled editor page: a WebView on Android, a WKWebView on iOS and macOS, nothing elsewhere.
  *
  * [onPage] receives the page once it can be called, and null when the view goes away.
+ *
+ * [obscured]: Compose is drawing something over the editor (a menu, a dialog, the loading
+ * cover). Only macOS needs it: there the page is a native view laid over the Compose canvas,
+ * above everything Compose draws, so it steps aside while it would hide what is on top.
  */
 @Composable
 expect fun CollabEditorView(
@@ -110,4 +114,5 @@ expect fun CollabEditorView(
     host: CollabEditorHost,
     onPage: (CollabEditorPage?) -> Unit,
     modifier: Modifier = Modifier,
+    obscured: Boolean = false,
 )

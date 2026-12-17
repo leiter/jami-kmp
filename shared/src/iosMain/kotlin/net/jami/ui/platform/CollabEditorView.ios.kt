@@ -84,6 +84,7 @@ actual fun CollabEditorView(
     host: CollabEditorHost,
     onPage: (CollabEditorPage?) -> Unit,
     modifier: Modifier,
+    obscured: Boolean,
 ) {
     val schemeHandler = remember(assets, host) { SchemeHandler(assets, host) }
     val messageHandler = remember(host) { MessageHandler(host) }

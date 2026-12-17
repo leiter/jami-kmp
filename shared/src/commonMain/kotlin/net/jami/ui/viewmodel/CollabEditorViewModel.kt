@@ -96,7 +96,12 @@ data class CollabEditorState(
     val shownVersion: VersionRow? = null,
     /** Pictures an export could not include, waiting for the user to say whether to go on. */
     val missingImages: Int = 0,
+    /** The picture the selection is on, which the toolbar acts on; null when it is on text. */
+    val selectedImage: SelectedImage? = null,
 )
+
+/** The picture under the caret: its attachment id, and the width it is drawn at (0 = its own). */
+data class SelectedImage(val id: String, val width: Int)
 
 /**
  * A checkpoint as the history lists it. [authorName] is null when the author is not known at
@@ -277,6 +282,7 @@ class CollabEditorViewModel(
             return
         }
         opened = true
+        Log.d(TAG, "open $documentId: ${state.size} bytes of state")
         call("applyUpdate", jsString(encode(state)))
         _state.update { it.copy(isLoading = false) }
         pendingLocalUpdates.forEach { sendUpdate(it) }
@@ -397,6 +403,11 @@ class CollabEditorViewModel(
             return
         }
         val formats = selection["formats"] as? JsonObject ?: return
+        val image = (selection["image"] as? JsonObject)?.let { picture ->
+            val id = (picture["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
+            if (id.isEmpty()) null
+            else SelectedImage(id, (picture["width"] as? JsonPrimitive)?.intOrNull ?: 0)
+        }
         fun str(key: String) = (formats[key] as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
         fun bool(key: String) = (formats[key] as? JsonPrimitive)?.booleanOrNull == true
         _state.update { s ->
@@ -413,7 +424,8 @@ class CollabEditorViewModel(
                     size = (formats["size"] as? JsonPrimitive)?.doubleOrNull ?: 0.0,
                     align = str("align"),
                     defaultSize = (selection["defaultSize"] as? JsonPrimitive)?.intOrNull ?: s.formats.defaultSize,
-                )
+                ),
+                selectedImage = image,
             )
         }
     }
@@ -545,6 +557,12 @@ class CollabEditorViewModel(
             call("insertImage", jsString(id), width.coerceAtLeast(0).toString(), height.coerceAtLeast(0).toString())
         }
     }
+
+    /**
+     * Takes the selected picture out of the document. The bytes stay an attachment of the
+     * conversation: a peer may still be drawing it, and a past version still holds it.
+     */
+    fun deleteImage() = call("deleteImage")
 
     fun imageUnreadable() {
         _messages.tryEmit(CollabEditorMessage.ImageFailed)

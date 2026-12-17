@@ -1730,7 +1730,12 @@ class ChatViewModel(
         // FINISHED at once, the daemon reports it complete on the sender). Building it here
         // made an empty text row that only turned into the picture on the next transfer event —
         // the peer's download finishing — so the sender saw no preview until then.
-        if (msg.type == "application/data-transfer+json") {
+        // A document announcement likewise: the raw message has no text, so the fallback below
+        // made an empty row and the document only showed after leaving and reopening the chat.
+        val effectiveType = msg.type.ifEmpty { msg.body["type"].orEmpty() }
+        if (effectiveType == "application/data-transfer+json" ||
+            effectiveType == net.jami.model.CollaborativeDocument.COMMIT_TYPE
+        ) {
             loadMessagesFromHistory()
             return
         }

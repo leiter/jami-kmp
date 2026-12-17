@@ -109,7 +109,7 @@ test('the bundle exposes the interface the application calls', options, async ()
     for (const name of ['applyUpdate', 'applyAwareness', 'removeCursor', 'toggle',
                         'setHeader', 'setFont', 'setSize', 'fonts',
                         'setList', 'setAlign', 'setLink', 'clearFormat',
-                        'undo', 'redo', 'insertImage', 'attachmentAdded', 'setImageWidth', 'setEditable',
+                        'undo', 'redo', 'insertImage', 'attachmentAdded', 'deleteImage', 'setImageWidth', 'setEditable',
                         'exportAs', 'showVersion', 'leaveVersion']) {
         assert.equal(typeof editor[name], 'function', `missing ${name}`)
     }
@@ -273,6 +273,41 @@ test('dragging an image handle resizes it for everyone', options, async () => {
         { insert: { image: { id: 'att-1', width: 800, height: 600 } },
           attributes: { w: 260 } },
     ])
+    assert.deepEqual(host.logs, [])
+})
+
+test('deleting the selected image takes it out for everyone', options, async () => {
+    const { dom, host, editor } = await launch()
+
+    const peer = new Y.Doc()
+    editor.insertImage('att-1', 800, 600)
+    for (const update of host.updates) Y.applyUpdate(peer, decode(update))
+    host.updates.length = 0
+
+    assert.ok(dom.window.document.querySelector('img'), 'no image was inserted')
+
+    // Where the insertion leaves the caret: just after the image, which is
+    // the selection the application reports an image for.
+    editor.deleteImage()
+
+    assert.equal(dom.window.document.querySelector('img'), null, 'the image is still drawn')
+    for (const update of host.updates) Y.applyUpdate(peer, decode(update))
+    assert.deepEqual(peer.getText('content').toDelta(), [], 'the peer still has the image')
+    assert.deepEqual(host.logs, [])
+})
+
+test('deleting with no image under the selection changes nothing', options, async () => {
+    const { host, editor } = await launch()
+
+    editor.insertImage('att-1', 800, 600)
+    editor.deleteImage()
+    host.updates.length = 0
+
+    // There is nothing left to delete: the second call must not take a
+    // character of text away instead.
+    editor.deleteImage()
+
+    assert.deepEqual(host.updates, [], 'the document was changed')
     assert.deepEqual(host.logs, [])
 })
 
