@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Feed
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.CircularProgressIndicator
@@ -101,6 +102,7 @@ fun SearchScreen(
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     var showGroupPicker by remember { mutableStateOf(false) }
+    var showNewFeedDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val pendingDeepLinkQuery = DeepLinkState.consumeQuery()
@@ -170,6 +172,16 @@ fun SearchScreen(
                         // navigating away from it.
                         onClick = { showGroupPicker = true },
                         leadingIcon = Icons.Default.Groups,
+                    )
+                }
+                // Left out where the bridge cannot create one, rather than offered as a button
+                // that silently does nothing: desktop and Apple are stubs. Joining a feed someone
+                // else made works everywhere.
+                if (viewModel.canCreateFeed) item {
+                    JamiFilterChip(
+                        text = stringResource(Res.string.new_feed),
+                        onClick = { showNewFeedDialog = true },
+                        leadingIcon = Icons.AutoMirrored.Filled.Feed,
                     )
                 }
             }
@@ -254,6 +266,18 @@ fun SearchScreen(
                 }
             }
         }
+    }
+
+    if (showNewFeedDialog) {
+        NewFeedDialog(
+            onDismiss = { showNewFeedDialog = false },
+            onCreate = { name, description ->
+                showNewFeedDialog = false
+                coroutineScope.launch {
+                    viewModel.createFeed(name, description)?.let { onConversationClick(it) }
+                }
+            },
+        )
     }
 
     if (showGroupPicker) {

@@ -1055,6 +1055,29 @@ class AccountService(
     }
 
     /**
+     * Create a feed — an announcement space — and return its conversation id.
+     *
+     * Throws rather than returning a blank id, because every caller has to tell the user
+     * something and a blank id is not a conversation. The reference does the same, as
+     * `AccountService.startFeedConversation`.
+     *
+     * @throws IllegalArgumentException for a SIP account, which has no swarms at all.
+     * @throws IllegalStateException when the daemon declines, or has no feed support — the
+     *   desktop and Apple bridges are stubs that return a blank id (see [DaemonBridgeApi]).
+     */
+    /** Whether this platform's bridge can create a feed; see `DaemonBridgeApi`. */
+    val supportsFeedCreation: Boolean get() = daemonBridge.supportsFeedCreation
+
+    fun startFeedConversation(accountId: String): String {
+        val account = getAccount(accountId)
+            ?: throw IllegalStateException("startFeedConversation: unknown account $accountId")
+        require(!account.isSip) { "Feeds require a Jami account" }
+        val conversationId = daemonBridge.startFeedConversation(accountId)
+        check(conversationId.isNotEmpty()) { "Daemon failed to create a feed for $accountId" }
+        return conversationId
+    }
+
+    /**
      * Remove a conversation.
      */
     fun removeConversation(accountId: String, conversationUri: Uri) {

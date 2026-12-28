@@ -464,6 +464,8 @@ actual class DaemonBridge(private val context: Context) : DaemonBridgeApi, KoinC
         return JamiService.startConversation(accountId)
     }
 
+    override val supportsFeedCreation: Boolean get() = true
+
     override fun startFeedConversation(accountId: String): String {
         return JamiService.startFeedConversation(accountId)
     }

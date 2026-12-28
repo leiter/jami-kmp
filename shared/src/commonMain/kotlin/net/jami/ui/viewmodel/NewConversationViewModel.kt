@@ -362,6 +362,51 @@ class NewConversationViewModel(
     }
 
     /**
+     * The id of a feed this view model already created, so a retry does not make another one.
+     *
+     * A feed exists the moment the daemon returns its id; writing its name is a second step that
+     * can fail on its own. Without this, tapping "Create" again after a failed name would leave
+     * the first, nameless feed behind — the reference keeps the same id in saved state for the
+     * same reason.
+     */
+    private var createdFeedId: String? = null
+
+    /** Whether this platform can create a feed at all; see `DaemonBridgeApi`. */
+    val canCreateFeed: Boolean get() = accountService.supportsFeedCreation
+
+    /**
+     * Create a feed and give it [name] and [description].
+     *
+     * @return the new feed's conversation id, or null when it could not be created.
+     */
+    suspend fun createFeed(name: String, description: String = ""): String? {
+        val title = name.trim()
+        if (title.isEmpty()) {
+            Log.w(TAG, "createFeed: a feed needs a name")
+            return null
+        }
+        val accountId = accountService.currentAccount.value?.accountId ?: return null
+        _state.value = _state.value.copy(isLoading = true)
+        return try {
+            val conversationId = createdFeedId ?: accountService.startFeedConversation(accountId)
+                .also { createdFeedId = it }
+            accountService.updateConversationInfo(
+                accountId,
+                conversationId,
+                mapOf("title" to title, "description" to description.trim()),
+            )
+            // Only once the name is on it: until then a retry must reuse the same feed.
+            createdFeedId = null
+            conversationId
+        } catch (e: Exception) {
+            Log.e(TAG, "createFeed failed", e)
+            null
+        } finally {
+            _state.value = _state.value.copy(isLoading = false)
+        }
+    }
+
+    /**
      * Call every selected contact at once and join them into one conference
      * (mini-plan calling F10). Unlike [createConversation] this creates no conversation: the
      * daemon dials each peer and attaches the calls to a conference, so it is an instant

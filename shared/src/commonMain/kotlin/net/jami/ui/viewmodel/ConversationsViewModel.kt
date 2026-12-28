@@ -65,7 +65,7 @@ data class AccountItem(
     val isOnline: Boolean,
 )
 
-enum class ConversationFilter { ALL, UNREAD, GROUPS, REQUESTS }
+enum class ConversationFilter { ALL, UNREAD, GROUPS, FEEDS, REQUESTS }
 
 /**
  * Item representing a conversation in the list.
@@ -83,6 +83,11 @@ data class ConversationItem(
     /** False when the last interaction has not been read yet — drives bold styling. */
     val isRead: Boolean,
     val isGroup: Boolean = false,
+    /**
+     * An announcement space. A feed is also a group, so this narrows [isGroup] rather than
+     * replacing it — and the Groups filter deliberately leaves feeds out, as the reference does.
+     */
+    val isFeed: Boolean = false,
     val isMuted: Boolean = false,
     val isPinned: Boolean = false,
     /**
@@ -113,6 +118,13 @@ data class ConversationsState(
     val connectivityBanner: ConnectivityBanner? = null,
     val accounts: List<AccountItem> = emptyList(),
     val activeFilter: ConversationFilter = ConversationFilter.ALL,
+    /**
+     * Whether this account has any feed at all, which decides if the Feeds chip is offered.
+     *
+     * Counted over the unfiltered list, not [conversations] — otherwise selecting another filter
+     * would hide the chip that got you there.
+     */
+    val hasFeeds: Boolean = false,
     /**
      * Mirrors the DHT-synced `compactMode` UI setting: the conversation list renders at a
      * tighter density when true. The setting was stored and shown in Settings but read by
@@ -408,6 +420,7 @@ class ConversationsViewModel(
                 cachedConversations = syncedConversations
                 _state.value = _state.value.copy(
                     conversations = applyFilter(syncedConversations, _state.value.activeFilter),
+                    hasFeeds = syncedConversations.any { it.isFeed },
                     isLoading = false,
                     pendingRequests = pendingCount,
                     pendingRequestItems = cachedRequests,
@@ -463,7 +476,10 @@ class ConversationsViewModel(
         when (filter) {
             ConversationFilter.ALL -> all
             ConversationFilter.UNREAD -> all.filter { !it.isRead }
-            ConversationFilter.GROUPS -> all.filter { it.isGroup }
+            // Feeds excluded: they have their own filter, and listing an announcement space
+            // among group chats is what the reference avoids too (ConversationFilter.Groups).
+            ConversationFilter.GROUPS -> all.filter { it.isGroup && !it.isFeed }
+            ConversationFilter.FEEDS -> all.filter { it.isFeed }
             ConversationFilter.REQUESTS -> emptyList()
         }
 
@@ -647,6 +663,7 @@ class ConversationsViewModel(
                 isOnline = contact?.isOnline == true,
                 isRead = isRead,
                 isGroup = isGroup,
+                isFeed = conversation.isFeed,
                 isMuted = settingsRepository.isConversationMuted(convId),
                 isPinned = convSettings.pinned,
                 isSyncing = conversation.isUnnamedSyncing,

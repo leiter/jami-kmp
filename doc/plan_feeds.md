@@ -165,6 +165,31 @@ Two details worth keeping:
 A create-feed flow (name, then `startFeedConversation`) and a "Feeds" filter in the conversation
 list.
 
+**Done 2026-12-28, and the plan is finished.**
+
+`NewFeedDialog` asks for a name and description; the chip sits beside "New Group" in the search
+screen, where the reference puts it (`frag_home.xml`). `ConversationFilter.FEEDS` filters the
+list, and the chip appears only once the account has a feed.
+
+Four things the code decided:
+
+- **Creation is Android-only, and says so by omission.** `DaemonBridgeApi.supportsFeedCreation`
+  is false where the bridge is a stub, and the chip is left out there rather than offered as a
+  button that does nothing. Reading and taking part in someone else's feed needs no such call and
+  works everywhere.
+- **A failed name must be retried against the same feed.** A feed exists the moment the daemon
+  returns its id, so `NewConversationViewModel` holds that id until the name is written. Without
+  it, every retry would leave another nameless feed behind. The reference keeps the id in saved
+  state for the same reason; there is a test for it.
+- **The Groups filter excludes feeds**, because `Mode.Feed.isGroup` is true and an announcement
+  space listed among group chats is wrong. This matches `ConversationFilter.Groups` upstream.
+- **A blank id is a failure, not a conversation.** `AccountService.startFeedConversation` throws
+  for a SIP account and for a blank id rather than returning one, so no caller can navigate to
+  nothing.
+
+A feed still needs a name here, unlike a collaborative document, which falls back to "Untitled":
+an unnamed announcement space tells an invitee nothing about what they are joining.
+
 ## Deliberately out of scope
 
 - **The 3-argument `startFeedConversation`** — `(accountId, profile, inviteAllContacts)`, which

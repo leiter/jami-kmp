@@ -351,6 +351,16 @@ fun HomeScreen(
                     selected = state.activeFilter == ConversationFilter.GROUPS,
                     onClick = { viewModel.setFilter(ConversationFilter.GROUPS) },
                 )
+                // Only once there is a feed to filter to, or while it is the active filter: an
+                // empty chip would be a dead end for everyone who does not use feeds. The
+                // Requests chip below follows the same rule.
+                if (state.hasFeeds || state.activeFilter == ConversationFilter.FEEDS) {
+                    JamiFilterChip(
+                        text = stringResource(Res.string.conversation_filter_feeds),
+                        selected = state.activeFilter == ConversationFilter.FEEDS,
+                        onClick = { viewModel.setFilter(ConversationFilter.FEEDS) },
+                    )
+                }
                 if (state.pendingRequests > 0 || state.activeFilter == ConversationFilter.REQUESTS) {
                     val requestsLabel = if (state.pendingRequests > 0)
                         "${stringResource(Res.string.filter_requests)} (${state.pendingRequests})"

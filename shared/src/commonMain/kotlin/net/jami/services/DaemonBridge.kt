@@ -156,6 +156,15 @@ interface DaemonBridgeApi {
      * `doc/daemon-upgrade.md`.
      */
     fun startFeedConversation(accountId: String): String
+
+    /**
+     * Whether [startFeedConversation] actually reaches a daemon on this platform.
+     *
+     * False where the bridge is a stub, so the UI can leave the entry point out instead of
+     * offering a button that silently does nothing. Reading and taking part in a feed someone
+     * else created does not go through this call and works everywhere.
+     */
+    val supportsFeedCreation: Boolean get() = false
     fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int)
     fun loadConversation(accountId: String, conversationId: String, fromMessage: String, size: Int)
     fun getConversationMembers(accountId: String, conversationId: String): List<Map<String, String>>
@@ -1015,6 +1024,11 @@ class StubDaemonBridge : DaemonBridgeApi {
     var placeCallResult: String = ""
     var startConversationResult: String = ""
     var startFeedConversationResult: String = ""
+    var supportsFeedCreationResult: Boolean = true
+    /** How many times a feed was asked for; a retry must not raise this. */
+    var startFeedConversationCalls: Int = 0
+    /** Thrown once by [updateConversationInfo], then cleared. */
+    var updateConversationInfoError: Exception? = null
     var running: Boolean = false
     // Daemon lifecycle controls for tests
     var initSucceeds: Boolean = true
@@ -1270,7 +1284,11 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun getConversations(accountId: String): List<String> = conversations[accountId] ?: emptyList()
     override fun startConversation(accountId: String): String = startConversationResult
 
-    override fun startFeedConversation(accountId: String): String = startFeedConversationResult
+    override fun startFeedConversation(accountId: String): String {
+        startFeedConversationCalls++
+        return startFeedConversationResult
+    }
+    override val supportsFeedCreation: Boolean get() = supportsFeedCreationResult
     override fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int) {
         sentMessages.add(SentMessage(accountId, conversationId, message, replyTo, flag))
     }
@@ -1298,7 +1316,14 @@ class StubDaemonBridge : DaemonBridgeApi {
         addedConversationMembers.add(conversationId to uri)
     }
     override fun removeConversationMember(accountId: String, conversationId: String, uri: String) {}
-    override fun updateConversationInfo(accountId: String, conversationId: String, info: Map<String, String>) {}
+    override fun updateConversationInfo(accountId: String, conversationId: String, info: Map<String, String>) {
+        updateConversationInfoError?.let { error ->
+            // One-shot: a test for retry needs the second attempt to succeed.
+            updateConversationInfoError = null
+            throw error
+        }
+        conversationInfo[conversationId] = info
+    }
     override fun getConversationPermissions(accountId: String, conversationId: String): List<String>? =
         conversationPermissions["$accountId:$conversationId"]
 

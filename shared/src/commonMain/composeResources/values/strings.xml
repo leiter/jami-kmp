@@ -998,6 +998,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
          English therefore differs from upstream's by that one character, so sync_android_strings
          will not match it and this plural's translations must be imported by hand or aliased. -->
     <string name="joinable_feeds">Joinable feeds</string>
+    <string name="new_feed">New Feed</string>
+    <string name="create_feed">Create Feed</string>
+    <string name="feed_name">Feed name</string>
+    <string name="feed_creation_hint">A dedicated space for sharing announcements and updates.</string>
+    <string name="feed_created">Feed created</string>
+    <string name="conversation_filter_feeds">Feeds</string>
     <string name="feed_write_comment">Write a comment</string>
     <string name="feed_comment">Comment</string>
     <string name="feed_no_comments">No comments yet</string>
