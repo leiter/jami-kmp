@@ -198,7 +198,13 @@ fun ConversationDetailsScreen(
         var titleInput by remember(state.groupTitle) { mutableStateOf(state.groupTitle) }
         AlertDialog(
             onDismissRequest = { showGroupTitleDialog = false },
-            title = { Text(stringResource(Res.string.dialogtitle_title)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (state.isFeed) Res.string.feed_name else Res.string.dialogtitle_title
+                    )
+                )
+            },
             text = {
                 OutlinedTextField(
                     value = titleInput,
@@ -510,7 +516,10 @@ fun ConversationDetailsScreen(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = stringResource(
-                            if (canEditGroup) Res.string.dialogtitle_title else Res.string.dialog_title_contact
+                            if (canEditGroup) {
+                                // A feed is a group here, so without this it read "Edit group title".
+                                if (state.isFeed) Res.string.feed_name else Res.string.dialogtitle_title
+                            } else Res.string.dialog_title_contact
                         ),
                         tint = JamiTheme.colors.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
@@ -530,8 +539,12 @@ fun ConversationDetailsScreen(
 
             Spacer(Modifier.height(JamiTheme.spacing.xl))
 
-            // Action buttons: Audio call + Video call
-            Row(
+            // Action buttons: Audio call + Video call.
+            //
+            // Not in a feed. A group call is a real thing and keeps its buttons, but a feed is
+            // an announcement space: its members are an audience, most of them cannot even post,
+            // and ringing them is not an action it offers. Seen offered on a device, 2026-12-28.
+            if (!state.isFeed) Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = JamiTheme.spacing.xxl),
@@ -823,6 +836,7 @@ private fun DetailsTabContent(
                 memberNames = state.memberNames,
                 selfMemberUri = state.selfMemberUri,
                 isGroup = state.isGroup,
+                isFeed = state.isFeed,
                 isAdmin = state.isAdmin,
                 onLeave = onLeaveConversation,
                 onAdd = onAddMember,
@@ -835,8 +849,14 @@ private fun DetailsTabContent(
 
         Spacer(Modifier.height(JamiTheme.spacing.xl))
 
-        // Block / Delete actions
-        Row(
+        // Block / Delete actions — a 1:1 conversation only.
+        //
+        // These act on state.contactUri, and a group or a feed has no single peer behind it, so
+        // for one they acted on a contact that does not exist: nothing happened and the screen
+        // closed anyway, which reads as if it had. The way out of a group is "Leave", which
+        // GroupMemberSection already offers. A feed is isGroup too, so this one test covers
+        // both. Seen on a device on 2026-12-28, on a feed and on an ordinary group alike.
+        if (!state.isGroup) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = JamiTheme.spacing.l),
@@ -909,6 +929,8 @@ private fun GroupMemberSection(
     memberNames: Map<String, String> = emptyMap(),
     selfMemberUri: String? = null,
     isGroup: Boolean = true,
+    /** A feed is a group here, so the leave wording needs this to say "Feed" and not "group". */
+    isFeed: Boolean = false,
     isAdmin: Boolean,
     onLeave: () -> Unit,
     onAdd: (String) -> Unit,
@@ -1001,7 +1023,11 @@ private fun GroupMemberSection(
                     Text(
                         // A 1:1 is a swarm too; "Leave group" read wrong there.
                         text = stringResource(
-                            if (isGroup) Res.string.swarm_group_action_leave else Res.string.leave_conversation
+                            when {
+                                isFeed -> Res.string.leave_feed
+                                isGroup -> Res.string.swarm_group_action_leave
+                                else -> Res.string.leave_conversation
+                            }
                         ),
                         color = JamiTheme.colors.error,
                     )
@@ -1013,13 +1039,25 @@ private fun GroupMemberSection(
     if (showLeaveConfirm) {
         JamiAlertDialog(
             title = stringResource(
-                if (isGroup) Res.string.swarm_group_action_leave_title else Res.string.conversation_action_remove_title
+                when {
+                    isFeed -> Res.string.leave_feed_title
+                    isGroup -> Res.string.swarm_group_action_leave_title
+                    else -> Res.string.conversation_action_remove_title
+                }
             ),
             body = stringResource(
-                if (isGroup) Res.string.swarm_group_action_leave_message else Res.string.conversation_action_remove_message
+                when {
+                    isFeed -> Res.string.leave_feed_message
+                    isGroup -> Res.string.swarm_group_action_leave_message
+                    else -> Res.string.conversation_action_remove_message
+                }
             ),
             confirmText = stringResource(
-                if (isGroup) Res.string.swarm_group_action_leave else Res.string.leave_conversation
+                when {
+                    isFeed -> Res.string.leave_feed
+                    isGroup -> Res.string.swarm_group_action_leave
+                    else -> Res.string.leave_conversation
+                }
             ),
             isDestructive = true,
             onConfirm = {

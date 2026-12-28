@@ -101,6 +101,12 @@ data class ContactDetailsState(
      * peer — the group's own picture and title, the admin edit affordance — keys off this.
      */
     val isGroup: Boolean = false,
+    /**
+     * A feed (daemon mode 5). A feed *is* a group — [net.jami.model.Conversation.Mode.isGroup]
+     * includes it — so [isGroup] cannot tell the two apart, and the affordances that make no
+     * sense in an announcement space need this.
+     */
+    val isFeed: Boolean = false,
     val isAdmin: Boolean = false,
     /**
      * The daemon's own say on whether this account may add a member, and ban or unban one.
@@ -284,6 +290,7 @@ class ContactDetailsViewModel(
                 }
                 val isSwarm = conversation?.isSwarm == true
                 val isGroup = conversation?.isGroup == true
+                val isFeed = conversation?.isFeed == true
                 // The bare id: every daemon call made with it (leave, add/remove/block member,
                 // rename) expects it. `uri.uri` carried the "swarm:" prefix, and the daemon
                 // matched no conversation — "Leave group" on a 1:1 did nothing (simulators,
@@ -323,6 +330,7 @@ class ContactDetailsViewModel(
                     contactUri = contact.uri.uri,
                     isSwarm = isSwarm,
                     isGroup = isGroup,
+                    isFeed = isFeed,
                     isAdmin = isAdmin,
                     canAddMember = canAddMember,
                     canBanUnbanMember = canBanUnbanMember,

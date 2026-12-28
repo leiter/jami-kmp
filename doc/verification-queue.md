@@ -271,7 +271,7 @@ ships).
       only renders when both kinds of request are pending at once, which never happened here, so
       **whether `requestMode` reaches the UI is still undemonstrated** — it was neither confirmed
       nor refuted. Needs a device holding a feed request and a conversation request together.
-      The leave-and-still-joinable half was not tested either.
+      **The leave-and-still-joinable half cannot be tested at all** — see entry 16.
     - **A feed of only membership notices must not stay blank** — **NOT tested.** The feed had a
       post from the start, so `shouldPageWithoutScrolling` never had to fire.
     - **The Feeds filter** — verified. The Feeds chip appears only once a feed exists, shows only
@@ -313,6 +313,29 @@ ships).
     Left alone deliberately: the field still takes free text at all. Upstream has no such bug
     because it picks a member from the contact list rather than accepting typed input, and
     changing that is a UI redesign rather than a fix.
+
+16. **A feed cannot be left** (found 2026-12-29). `canLeave` keys off the daemon's `leave`
+    grant, and the daemon does not give one for a feed. Measured on the Pixel 7a, the same
+    account, two conversations side by side:
+
+        group  [text, textReply, file, fileReply, reaction, hostConference, edit, delete,
+                deleteFile, createDocument, deleteDocument, leave, addMember]
+        feed   [text, textReply, file, fileReply, reaction, edit, delete, deleteFile,
+                addMember, banUnbanMember, updateProfile]
+
+    The group has `leave`; the feed has none. The follower's set on the Pixel 2 has none
+    either, so this is not an admin-versus-member distinction: **nobody can leave a feed from
+    the UI**, and a follower who wants out of an announcement space has no way to take it.
+
+    `leave_feed`, `leave_feed_title` and `leave_feed_message` are wired behind that grant and
+    are therefore **unreachable code today** — correct as far as it goes, never once rendered.
+    They are upstream's own keys, and upstream having them suggests it expects a feed to be
+    leavable, so the likeliest explanations are a newer daemon than the cx.ring 507 library in
+    the tree, or a different call upstream uses for this. Neither is established here.
+
+    What to settle, in order: whether a later libjami grants `leave` on a feed (the 509 bump in
+    STATUS.md would answer it); failing that, what jami-client-android actually calls when its
+    "Leave Feed" is tapped. Only then is it clear whether this is our gap or the daemon's.
 
 ---
 

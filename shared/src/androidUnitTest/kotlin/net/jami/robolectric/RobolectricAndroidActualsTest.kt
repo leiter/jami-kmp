@@ -29,6 +29,7 @@ import net.jami.viewmodel.AppSettingsViewModelTest
 import net.jami.viewmodel.AppViewModelTest
 import net.jami.viewmodel.CallViewModelTest
 import net.jami.viewmodel.AddMemberByNameTest
+import net.jami.viewmodel.FeedDetailsAffordancesTest
 import net.jami.viewmodel.ContactDetailsViewModelTest
 import net.jami.viewmodel.GroupMemberBanTest
 import net.jami.viewmodel.ImportAccountViewModelTest
@@ -189,6 +190,13 @@ class RobolectricGroupMemberBanTest : GroupMemberBanTest() {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [ROBOLECTRIC_SDK])
 class RobolectricAddMemberByNameTest : AddMemberByNameTest() {
+    @get:Rule
+    val androidRuntime = AndroidRuntimeRule()
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [ROBOLECTRIC_SDK])
+class RobolectricFeedDetailsAffordancesTest : FeedDetailsAffordancesTest() {
     @get:Rule
     val androidRuntime = AndroidRuntimeRule()
 }

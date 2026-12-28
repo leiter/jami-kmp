@@ -281,6 +281,7 @@ tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach {
         excludeTestsMatching("net.jami.viewmodel.CallViewModelTest")
         excludeTestsMatching("net.jami.viewmodel.ContactDetailsViewModelTest")
         excludeTestsMatching("net.jami.viewmodel.GroupMemberBanTest")
+        excludeTestsMatching("net.jami.viewmodel.FeedDetailsAffordancesTest")
         excludeTestsMatching("net.jami.viewmodel.ImportAccountViewModelTest")
     }
 }
