@@ -8,7 +8,7 @@ repeated here. iOS is on daemon `8e1637a66`, *not* `4117f880c`, which broke call
 
 Where to look: the open-task list is `doc/open-tasks-2026-11-24.md`; everything owed a device
 verdict is in `doc/verification-queue.md`, deliberately deferred; `doc/README.md` says which of
-the 57 documents are current and which are history.
+the 59 documents are current and which are history.
 
 **Version:** In Development
 **Primary Platforms:** Android, iOS
@@ -73,13 +73,15 @@ See `doc/apple-bridge-rebuild.md`.
   `FullRestoreDataInput` transport check on restore, and `onEstimateFullBackupBytes`. Both are
   marked in the source. **No transfer has been performed on hardware** — see
   `doc/verification-queue.md`.
-- **Feeds — not started, and not blocked.** Upstream shipped the whole feature in December
-  (post cards with inline comments, attachments, membership-notice filtering, invitation
-  retention). jami-kmp has none of it: every `feed` match in `commonMain` is *haptic feedback*.
-  It was believed daemon-blocked until 2026-12-28; it is not — the installed cx.ring 507 library
-  exports `FeedConversation`, so it is callable on what is already in the tree. With a complete
-  upstream reference to resample, this is the largest piece of ready-to-build work.
-  `doc/gap-analysis-2026-12.md` § C.
+- **~~Feeds~~ — built 2026-12-28, never run on hardware.** All six phases of
+  `doc/plan_feeds.md` are on `main` and CI-green: daemon mode 5, the posts-and-comments
+  projection, post-card rendering, history paging, invitation grouping, and the creation flow
+  with a Feeds filter. Creating one is **Android-only** — `supportsFeedCreation` is false where
+  the bridge is a stub, and the entry point is left out there rather than offered as a button
+  that does nothing; reading and taking part in someone else's feed works on every platform.
+  Two upstream fixes turned out not to apply here and two defects upstream never had did:
+  see phases 4 and 5 in the plan. **No feed has been created or read on a device** — see
+  `doc/verification-queue.md` entry 14.
 - **Message threads** — upstream has thread state and a threading test; jami-kmp has no reference
   to `threadId` anywhere. Open and unstarted.
 - **Contact lists** — blocked on one scoped daemon bump, now measured. The official cx.ring 509

@@ -58,7 +58,7 @@ jami-kmp/
 │       │   ├── ui/
 │       │   │   ├── JamiApp.kt           # Root Compose entry point (all platforms)
 │       │   │   ├── navigation/          # Screen (33 routes), JamiNavigation
-│       │   │   ├── screens/             # 37 screen files
+│       │   │   ├── screens/             # 39 screen files
 │       │   │   ├── viewmodel/           # 23 ViewModels
 │       │   │   ├── components/          # Reusable components
 │       │   │   │   ├── actions/         # JamiButton, JamiIconButton, JamiFilterChip
@@ -69,7 +69,7 @@ jami-kmp/
 │       │   │   │   └── notification/    # JamiAlertDialog
 │       │   │   └── theme/               # JamiTheme, JamiColors, JamiTypography, ThemeTokens
 │       │   └── utils/        # Log, FileUtils, QRCodeUtils, HashUtils, StringUtils, …
-│       ├── commonTest/       # 120 test files (ViewModel + model + service + utility tests)
+│       ├── commonTest/       # 126 test files (ViewModel + model + service + utility tests)
 │       ├── androidMain/      # JNI bridge, Android services, SharedPreferences, JNI libs
 │       ├── iosMain/          # C interop bridge, Foundation/AVFoundation services
 │       ├── appleMain/        # Darwin code shared by iOS and macOS (DaemonBridge, Settings, utils)
@@ -197,7 +197,7 @@ has four accessibility actions when a 1:1 has five.
 
 ## Documentation
 
-**`doc/README.md` says which of the 57 Markdown files describe the project as it is, and which
+**`doc/README.md` says which of the 59 Markdown files describe the project as it is, and which
 are history.** Read it before trusting any document that is not named in this file — several
 carry dates in their filenames that say nothing about whether they are still true, and every
 count written before 2026-12-11 is low, because collaborative documents landed that day.
@@ -221,11 +221,13 @@ have been tried.
 
 ## Daemon Bridge
 
-The `DaemonBridge` expect class is the gateway to `libjami`. `DaemonBridgeApi` declares **183 methods**
-(plus **79** event methods in `DaemonCallbacks`), and the Android actual calls **171 distinct
-`JamiService.*` entry points** (all recounted 2026-12-28; the previous figures, 168/72/156, were
-taken on 2026-12-08, three days before collaborative documents landed and added 15 functions and
-7 callbacks — which accounts for the whole difference). The older "235 methods" figure here counted
+The `DaemonBridge` expect class is the gateway to `libjami`. `DaemonBridgeApi` declares **184
+methods** (plus **79** event methods in `DaemonCallbacks`), and the Android actual calls **172
+distinct `JamiService.*` entry points** — recounted 2026-12-28 after feeds, which added
+`startFeedConversation` to both, taking them from 183 and 171. `DaemonBridgeApi` also carries one
+property, `supportsFeedCreation`, which these counts exclude. The figures before that day, 168/72/156,
+were taken on 2026-12-08, three days before collaborative documents landed and added 15 functions
+and 7 callbacks — which accounts for the rest of the difference. The older "235 methods" figure here counted
 every `fun` declaration in `DaemonBridge.kt` — interface, callbacks and helpers together — so it is
 not comparable; count the interface body if you want to reproduce this one.
 

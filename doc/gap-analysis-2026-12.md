@@ -1,6 +1,7 @@
 # Gap Analysis: jami-client-android vs jami-kmp
 
-**Status: current as of 2026-12-28.** Supersedes `../gap-analysis-2026-11.md` (2026-11-20), which
+**Status: current as of 2026-12-28, with feeds closed that evening** (§ C.1 and the § A table
+carry the closure; everything else stands). Supersedes `../gap-analysis-2026-11.md` (2026-11-20), which
 supersedes `../gap-analysis-2026-08.md` and `../gap-analysis.md`. All three are history.
 
 **This one lives in the repository**, unlike its predecessors, which sit one level up beside the
@@ -33,9 +34,10 @@ Upstream calls 183 distinct `JamiService.*` entry points; jami-kmp calls 171. Re
 | `SharedService` family | 5 | **Not a gap.** jami-kmp calls the same five as `addExposedService` etc.; the daemon renamed them. Visible drift, not missing capability |
 | Same job, different API | ~13 | e.g. upstream `networkInterfaceChanged`, jami-kmp `connectivityChanged`; upstream `getDeviceList`, jami-kmp `getKnownRingDevices` |
 | **Contact lists** | 2 | Genuinely blocked — see § C |
-| **Feeds** | 1 | Genuinely missing, and genuinely unblocked — see § B |
+| **Feeds** | 1 | ~~Genuinely missing~~ — built 2026-12-28, see § C.1 |
 
-So the real functional gap is **feeds, contact lists, the plugin system, and message threads**.
+So the real functional gap is **feeds, contact lists, the plugin system, and message threads**
+— feeds closed later the same day, leaving contact lists, the plugin system and message threads.
 Two of November's five gaps have since closed: jami-kmp shipped **collaborative documents**
 (2026-12-11, 19 files, 15 daemon entry points plus 7 callbacks) and **conversation permissions** (live 2026-11-26,
 `model/ConversationPermission.kt`).
@@ -98,11 +100,19 @@ so the next reader can disagree cheaply.
 
 ## C. The real gaps, in the order they are worth doing
 
-1. **Feeds — unblocked, with a complete reference.** jami-kmp has **zero** feed support: all 14
-   files matching `feed` in `commonMain` are *haptic feedback*. The daemon side is one entry point
+1. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
+   CI-green; see `plan_feeds.md` and `verification-queue.md` entry 14. The analysis below was
+   right that it was unblocked and right about the single daemon entry point. It was wrong in one
+   way worth recording: it assumed the work was *resampling* upstream. Two of the six phases found
+   that upstream's own fixes did not apply here, while two defects upstream never had did — a
+   permanently blank feed where no row is drawn, and an invitation whose kind was discarded. The
+   reference tells you what to build, not what is broken in this codebase.
+
+   (Original entry: jami-kmp has **zero** feed support: all 14 files matching `feed` in
+   `commonMain` are *haptic feedback*. The daemon side is one entry point
    (`startFeedConversation`, present in the bindings and exported by the installed library) plus
    conversation-preference handling. The UI is six upstream commits old and can be resampled the
-   way this project resamples everything else. This is the largest piece of ready-to-build work.
+   way this project resamples everything else. This is the largest piece of ready-to-build work.)
 2. **Contact lists — blocked on the library, not on effort.** `getContactMetadata` and
    `setContactMetadata` are **absent from jami-kmp's 712 bindings and absent from the 507
    library's exports**. Nothing can be built against them here until the daemon moves. Note also

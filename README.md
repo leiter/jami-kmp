@@ -37,7 +37,7 @@ So there are two distinct tracks of work, and both matter:
 Since that audit, several of those gaps have closed — certificate pinning and validation,
 conference per-stream moderation, in-call text, history limit and conversation counts, and the
 recording path among them, and collaborative documents since. As of 2026-12-28 the Android
-bridge calls **171 distinct `JamiService.*` entry points** (SWIG bindings, which is a different count from the header
+bridge calls **172 distinct `JamiService.*` entry points** (SWIG bindings, which is a different count from the header
 functions the audit measured — the two are not directly comparable). The per-finding status
 lives in the mini-plans; roughly half of their 89 findings are now closed, deferred or
 disproved.
@@ -150,7 +150,7 @@ jami-kmp/
 ├── shared/              # KMP shared module — ALL cross-platform code
 │   └── src/
 │       ├── commonMain/  # di · model · services · repository · domain · ui · utils
-│       ├── commonTest/  # 120 test files (ViewModel, model, service, utility) — 172 across all source sets
+│       ├── commonTest/  # 126 test files (ViewModel, model, service, utility) — 176 across all source sets (173 in `shared`, 3 in `android-app`)
 │       ├── androidMain/ # JNI bridge, Android services
 │       ├── iosMain/     # C interop bridge, Foundation/AVFoundation services
 │       ├── macosMain/   # C interop bridge, AppKit services
@@ -309,7 +309,7 @@ Current issue list: [`doc/KNOWN-ISSUES.md`](doc/KNOWN-ISSUES.md) ·
 
 ## Documentation
 
-**[`doc/README.md`](doc/README.md) is the index**: it says which of the 57 Markdown files in
+**[`doc/README.md`](doc/README.md) is the index**: it says which of the 59 Markdown files in
 this repository are current and which are history. A dated filename does not tell you — some of
 the oldest names are still the live list, and some of the newest are records of a single
 session. Start there if what you want is not in the table below.

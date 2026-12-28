@@ -1,8 +1,8 @@
 # Which document to trust
 
-Assembled 2026-12-28, because there are **57 tracked Markdown files** here and nothing said
+Assembled 2026-12-28, because there are **59 tracked Markdown files** here and nothing said
 which of them describe the project as it is. Most carry an honest status banner of their own;
-the problem was never dishonesty, it was that you had to open all 57 to find that out.
+the problem was never dishonesty, it was that you had to open all of them to find that out.
 
 The rule this index exists to enforce: **a document is either current or it is history, and it
 says which in its first three lines.** If you write a new one, give it a status line and add it
@@ -49,6 +49,7 @@ Two things to know before trusting any file here:
 | [`plan_macos.md`](plan_macos.md) | **Live.** macOS runs and reached TestFlight 2026-12-11; calls and video unverified. |
 | [`plan_plugin_system.md`](plan_plugin_system.md) | **Blocked on a product decision** — are plugins wanted on mobile at all? |
 | [`plan_daemon_stability_sync.md`](plan_daemon_stability_sync.md) | 2026-09-06 comparison and improvement plan; partly absorbed by the mini-plans. |
+| [`plan_feeds.md`](plan_feeds.md) | **Done** — all six phases 2026-12-28, CI-green; never run on hardware, see the verification queue. |
 | [`plan_collaborative_documents.md`](plan_collaborative_documents.md) | **Done** — phases 0–6 implemented 2026-12-11. Android compiled but not run; see the verification queue. |
 | [`plan_call_recording.md`](plan_call_recording.md) | **Done on Android**; iOS and macOS still stubbed. |
 | [`plan_viewmodel_lifecycle_leak_fix.md`](plan_viewmodel_lifecycle_leak_fix.md) | **Done**, verified in source 2026-11-07. |

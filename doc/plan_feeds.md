@@ -1,9 +1,12 @@
 # Plan: Feeds
 
-**Status (2026-12-28): NOT STARTED.** Agreed as the next feature after the gap analysis
-(`gap-analysis-2026-12.md` § C) established it is unblocked. Builds on the **cx.ring 507 library
-already installed** — the 509 bump is not a prerequisite (`daemon-upgrade.md` → "What moving to 509
-means").
+**Status (2026-12-28): DONE — all six phases on `main`, each CI-green. Never run on hardware**
+(`verification-queue.md` entry 14). Built on the **cx.ring 507 library already installed** — the
+509 bump was not a prerequisite (`daemon-upgrade.md` → "What moving to 509 means"). Creating a feed
+is Android-only, because the desktop and Apple bridges are stubs; reading one works everywhere.
+
+Each phase records below what the code decided, including the two places where upstream's own
+fixes did not apply here and two defects upstream never had.
 
 ## What a feed is
 

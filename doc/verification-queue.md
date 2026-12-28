@@ -250,6 +250,36 @@ ships).
     - During a transfer the **daemon must be down**: no calls ring, and a push arriving mid-way
       does not start it (`RuntimeServiceGuard` should log the rejected start).
 
+14. **Feeds** (built 2026-12-28, `doc/plan_feeds.md`, all six phases on `main` and CI-green).
+    Needs two phones. Creating a feed is Android-only, so the Pixel 7a creates and the Pixel 2
+    follows — the roles are not interchangeable here. The daemon call is present in the installed
+    cx.ring 507 library (`nm -D` finds one `FeedConversation` symbol), so this is expected to
+    work; that expectation is exactly what has never been tested.
+    - **Creating one at all.** "New Feed" beside "New Group" in search, a name and description,
+      then the feed opens. The name must actually be *on* it: the id comes back from the daemon
+      before the name is written, and those are two steps. If the name is missing but the feed
+      exists, the profile write failed — tap Create again and confirm a **second feed is not
+      made** (`NewConversationViewModel` holds the id for this; the test is a unit test, so the
+      daemon's half of it is unverified).
+    - **A post renders as a card, not a bubble**, and a reply renders as a comment collapsed
+      under it with a count. Expanding keeps its place in the list while more posts arrive.
+    - **Attachments behave identically in a post and in a comment** — same open, save, share and
+      long-press menu. They render from one slot, so a divergence here would mean the slot is not
+      reaching one of the two paths. This is the thing upstream needed a follow-up commit for.
+    - **The invitation.** The second phone is invited, and the feed appears under "Joinable
+      feeds" rather than among conversation requests. After **leaving** it, the invitation is
+      still there and still joinable until accepted or dismissed.
+    - **A feed whose history is only membership notices must not stay blank.** Join a feed that
+      has had members come and go but few posts; the list draws nothing at first and must page
+      itself until posts appear. If it stays empty, `shouldPageWithoutScrolling` is not firing —
+      and it will look like a sync failure, not a paging one.
+    - **The Feeds filter** shows only feeds, and the **Groups filter does not list them**.
+    - **A follower who may comment but not post** sees the composer say "Write a comment" only
+      when replying, and cannot post at top level. This is the whole point of an announcement
+      space and rests on `sendText`/`sendTextReply` being reported separately by the daemon —
+      worth checking the daemon actually does so for a feed, since the client's half is tested
+      and the daemon's is assumed.
+
 ---
 
 ## Not in this queue, on purpose

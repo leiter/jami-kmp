@@ -1,7 +1,7 @@
 # Testing Implementation Plan for jami-kmp
 
 > **Status 2026-10-26: all phases of this plan are in place and the numbers below are historical.**
-> `DaemonBridgeApi` now declares **183 methods** (not 124) — recounted 2026-12-28 from the interface
+> `DaemonBridgeApi` now declares **184 methods** (not 124) — recounted 2026-12-28 from the interface
 > body; the "231" written here in October counted every `fun` in `DaemonBridge.kt`, callbacks
 > included. There are **20 ViewModels** (not 13), and the suite is **152 Kotlin files in the test
 > source sets, 112 of them in commonTest** — running **1162 tests, 0 failures** on
