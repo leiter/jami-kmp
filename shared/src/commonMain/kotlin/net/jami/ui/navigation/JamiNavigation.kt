@@ -29,6 +29,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import jami_kmp.shared.generated.resources.daemon_failed_body
+import jami_kmp.shared.generated.resources.daemon_failed_retry
+import jami_kmp.shared.generated.resources.daemon_failed_title
+import net.jami.ui.components.actions.JamiButton
+import net.jami.ui.theme.JamiTheme
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -120,6 +135,11 @@ fun JamiNavigation() {
 
     when (val state = appState) {
         is AppState.Loading -> LoadingScreen()
+        is AppState.DaemonFailed -> DaemonFailedScreen(
+            reason = state.reason,
+            attempts = state.attempts,
+            onRetry = appViewModel::retryDaemonStart,
+        )
         is AppState.HasAccounts -> MainNavigation(needsMigration = state.needsMigration)
         else -> OnboardingNavigation(appViewModel)
     }
@@ -132,6 +152,58 @@ private fun LoadingScreen() {
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator()
+    }
+}
+
+/**
+ * Shown when the daemon gave up starting. Before this the app sat on [LoadingScreen]'s spinner
+ * indefinitely and said nothing at all — the failure existed, in `DaemonLifecycleState.Failed`,
+ * but only the debug log ever read it.
+ *
+ * The reason is the daemon's own words and is not translated. It is shown anyway: on the device
+ * where this was found it read "dlopen failed: library libaaudio.so not found", which is the
+ * whole diagnosis, and withholding it would leave a user with nothing to report.
+ */
+@Composable
+private fun DaemonFailedScreen(reason: String, attempts: Int, onRetry: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(JamiTheme.spacing.xl),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(JamiTheme.spacing.m),
+        ) {
+            Icon(
+                imageVector = Icons.Default.ErrorOutline,
+                contentDescription = null,
+                tint = JamiTheme.colors.error,
+                modifier = Modifier.size(48.dp),
+            )
+            Text(
+                text = stringResource(Res.string.daemon_failed_title),
+                style = JamiTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(Res.string.daemon_failed_body, attempts),
+                style = JamiTheme.typography.bodyMedium,
+                color = JamiTheme.colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (reason.isNotBlank()) {
+                Text(
+                    text = reason,
+                    style = JamiTheme.typography.bodySmall,
+                    color = JamiTheme.colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            JamiButton(
+                text = stringResource(Res.string.daemon_failed_retry),
+                onClick = onRetry,
+            )
+        }
     }
 }
 

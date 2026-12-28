@@ -525,6 +525,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="gallery_error_title">No Gallery app found</string>
     <string name="gallery_error_message">No application found on device to open Gallery</string>
 
+    <!--
+      Shown when the daemon will not start at all. The reference has no equivalent: it has no
+      bounded-retry state to report, so there is no upstream key to reuse here.
+    -->
+    <string name="daemon_failed_title">Jami could not start</string>
+    <string name="daemon_failed_body">The messaging service on this device failed to start after %1$d attempts. Without it Jami cannot sign in, send or receive anything.</string>
+    <string name="daemon_failed_retry">Try again</string>
     <string name="generic_error">An unknown error occurred.</string>
 
     <!--

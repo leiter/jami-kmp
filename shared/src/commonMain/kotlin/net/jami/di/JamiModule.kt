@@ -305,7 +305,7 @@ val jamiModule = module {
     viewModelFactory { DebugLogsViewModel(get(), get(), get(), get(), get()) }
     viewModelFactory { RecordingsViewModel(get()) }
     viewModelFactory { CertificatesViewModel(get(), get()) }
-    viewModelFactory { AppViewModel(get(), get()) }
+    viewModelFactory { AppViewModel(get(), get(), daemonLifecycle = get()) }
     viewModelFactory { ProfileSetupViewModel(get()) }
     viewModelFactory { LocationSharingViewModel(get(), get()) }
     viewModelFactory { CollabDocumentsViewModel(get(), get(), get()) }

@@ -98,10 +98,13 @@ jami-kmp/
 - Android Gradle Plugin 8.7.3 · Gradle 9.9.4
 - Android min/compile/target SDK: **26** / 36 / 36 · JVM target 17
   - The floor is set by the daemon, not by our code. `libjami-core-jni.so` needs
-    `libaaudio.so`, which arrived in API 26, so on API 24–25 the app installs, starts,
-    and hangs on the loading spinner — `DaemonLifecycle` gives up after 5 attempts and
-    nothing is shown to the user. Raised from 24 on 2026-12-28 after measuring it on a
+    `libaaudio.so`, which arrived in API 26, so on API 24–25 the app installs, starts
+    and never gets a daemon. Raised from 24 on 2026-12-28 after measuring it on a
     Huawei BAH-L09 (Android 7.0). Our Kotlin would still run on 24.
+  - That failure used to be **silent** — an endless loading spinner, the diagnosis in
+    logcat only. It now reaches the screen: `AppState.DaemonFailed` carries the daemon's
+    own reason to a failure screen with a retry (2026-12-29). Verified on a Pixel 2 by
+    building without `libjami-core-jni.so`, which is also the state of the APK CI builds.
 - **Gradle runs on JDK 21, not 17.** "JVM target 17" is the bytecode the compilers emit; it is
   not the JDK the build runs on. `ROBOLECTRIC_SDK` is 36 and Robolectric refuses to build a
   sandbox for that on anything older ("Android SDK 36 requires Java 21"). Locally this is

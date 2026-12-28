@@ -23,6 +23,8 @@ import kotlinx.coroutines.test.runTest
 import net.jami.model.ConfigKey
 import net.jami.services.BiometricService
 import net.jami.services.StubDaemonBridge
+import net.jami.services.DaemonLifecycleService
+import net.jami.services.NoOpDaemonCallbacks
 import net.jami.ui.viewmodel.AppState
 import net.jami.ui.viewmodel.AppViewModel
 import kotlin.test.Test
@@ -39,6 +41,78 @@ open class AppViewModelTest {
         // Do NOT advance — state should still be Loading before coroutines run
         val vm = AppViewModel(accountService, testBiometricService(), viewModelScope())
         assertIs<AppState.Loading>(vm.appState.value)
+    }
+
+    /**
+     * A daemon that will not start must say so. Before `AppState.DaemonFailed` the app sat on
+     * the loading spinner indefinitely: everything downstream waits on `daemonAccountsReady`,
+     * which a daemon that never starts never fires, and the failure was known all along —
+     * `DaemonLifecycleState.Failed` carried it, and only the debug log read it. Seen on a
+     * Huawei BAH-L09 on 2026-12-28, whose native library wanted a `libaaudio.so` the device
+     * does not have: five attempts, then silence.
+     */
+    @Test
+    fun aDaemonThatWillNotStartIsReportedInsteadOfSpinningForEver() = runTest {
+        val stub = StubDaemonBridge()
+        stub.initThrows = true
+        val accountService = makeAccountService(stub, this)
+        val lifecycle = DaemonLifecycleService(stub, NoOpDaemonCallbacks, this)
+        val vm = AppViewModel(
+            accountService, testBiometricService(), viewModelScope(), daemonLifecycle = lifecycle
+        )
+
+        lifecycle.ensureRunning()
+        advanceUntilIdle()
+
+        val state = vm.appState.value
+        assertIs<AppState.DaemonFailed>(state)
+        // The daemon's own words reach the screen: on the device this was the whole diagnosis.
+        assertTrue(
+            state.reason.contains("native library not loaded"),
+            "the failure reason must survive to the UI, was: ${state.reason}",
+        )
+    }
+
+    /** A daemon that starts normally must never show the failure screen. */
+    @Test
+    fun aDaemonThatStartsIsNotReportedAsFailed() = runTest {
+        val stub = StubDaemonBridge()
+        val accountService = makeAccountService(stub, this)
+        val lifecycle = DaemonLifecycleService(stub, NoOpDaemonCallbacks, this)
+        val vm = AppViewModel(
+            accountService, testBiometricService(), viewModelScope(), daemonLifecycle = lifecycle
+        )
+
+        lifecycle.ensureRunning()
+        advanceUntilIdle()
+
+        assertIs<AppState.Loading>(vm.appState.value)
+    }
+
+    /**
+     * Only while still Loading. Throwing the user out of a running app onto an error screen
+     * would be worse than the lag a later failure causes.
+     */
+    @Test
+    fun aFailureAfterTheAppIsUpDoesNotReplaceTheRunningApp() = runTest {
+        val stub = StubDaemonBridge()
+        stub.accountIds = listOf(TEST_ACCOUNT_ID)
+        stub.accountDetails[TEST_ACCOUNT_ID] = mapOf(ConfigKey.ACCOUNT_TYPE.key to "RING")
+        val accountService = makeAccountService(stub, this)
+        val lifecycle = DaemonLifecycleService(stub, NoOpDaemonCallbacks, this)
+        val vm = AppViewModel(
+            accountService, testBiometricService(), viewModelScope(), daemonLifecycle = lifecycle
+        )
+        accountService.loadAccountsFromDaemon(isConnected = true)
+        advanceUntilIdle()
+        assertIs<AppState.HasAccounts>(vm.appState.value)
+
+        stub.stop()
+        stub.initThrows = true
+        lifecycle.ensureRunning()
+        advanceUntilIdle()
+
+        assertIs<AppState.HasAccounts>(vm.appState.value)
     }
 
     @Test
