@@ -1,0 +1,90 @@
+# Continuous integration for jami-kmp.
+#
+# What this gate covers, and deliberately does not:
+#
+#   covered    :shared: common + desktop tests (Compose UI tests included), the Android unit
+#              tests that re-run the common suite against the Android actuals under
+#              Robolectric, and that every host module still assembles.
+#   not covered
+#              - iOS / macOS. The Apple targets cannot link here at all: the libjami archives
+#                under shared/src/nativeInterop/cinterop/lib*/ are machine-specific symlinks
+#                into a sibling jami-client-ios checkout and are deliberately uncommitted, and
+#                the link happens in Xcode via OTHER_LDFLAGS. A Linux runner skips those
+#                targets (kotlin.native.ignoreDisabledTargets=true), so their absence here is
+#                silence, not a pass. They are verified on the Mac.
+#              - Web / JS. shared/src/jsMain does not compile (107 errors as of 2026-12-28) and
+#                the platform is experimental per CLAUDE.md. Adding it would make the gate red
+#                for a target nobody ships. See doc/KNOWN-ISSUES.md.
+#              - Anything needing the daemon. android-app/src/androidMain/jniLibs is gitignored,
+#                so the APK built here carries no libjami-core-jni.so and cannot run. The
+#                712/712 export pairing is a device concern, not a CI one.
+#              - The collaborative-editor bundle. Its build task is deliberately not wired into
+#                the Gradle build (CLAUDE.md); the built files are committed artifacts.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same branch supersedes an in-flight run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Tests and host builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # JVM target is 17 and AGP 8.7.3 wants 17; see CLAUDE.md "Key Tech Versions".
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The runner ships an Android SDK and exports ANDROID_HOME, which Gradle reads when
+      # there is no local.properties — and local.properties is gitignored, so there is none.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Run the suites before the assemblies: a failing test is the more informative failure,
+      # and this way it is not hidden behind a compile step that takes longer.
+      - name: Shared tests (common + desktop, incl. Compose UI tests)
+        run: ./gradlew :shared:desktopTest --console=plain
+
+      - name: Shared tests on the Android actuals (Robolectric)
+        run: ./gradlew :shared:testDebugUnitTest --console=plain
+
+      - name: Android app
+        run: ./gradlew :android-app:assembleStandardDebug --console=plain
+
+      - name: Desktop app
+        run: ./gradlew :desktop-app:assemble --console=plain
+
+      - name: E2E harness modules
+        run: ./gradlew :e2e-protocol:assemble :e2e-runner:assemble --console=plain
+
+      # Both suites' HTML and XML, so a failure can be read without reproducing it locally.
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            shared/build/reports/tests/
+            shared/build/test-results/
+          retention-days: 14
+
+      # Gradle leaves a daemon behind otherwise, which the runner teardown reports as a leak.
+      - name: Stop Gradle
+        if: always()
+        run: ./gradlew --stop

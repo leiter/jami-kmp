@@ -1,5 +1,24 @@
 # Known Issues
 
+## Web/JS target does not compile
+
+**Status:** Open, not scheduled (2026-12-28)
+**Impact:** `:shared:compileKotlinJs` fails; `:web-app:assemble` cannot run
+**Found:** 2026-12-28, while establishing what CI could gate on
+
+`shared/src/jsMain` has **107 compile errors**. They are not subtle — `PlatformModule.js.kt`
+references a `HardwareService` that no longer resolves, `DaemonBridge.js.kt` does not implement
+the current `DaemonBridgeApi` ("Class 'DaemonBridge' is not abstract and does not implement
+abstract members"), and `Log`/`TAG` are unresolved throughout it. The shape of the breakage says
+the source set simply stopped being compiled at some point while `commonMain` moved on, which is
+consistent with `CLAUDE.md` ranking Web/JS as experimental and `STATUS.md` listing it as a
+candidate for removal.
+
+Because of this the CI workflow (`.github/workflows/ci.yml`) **excludes the JS target**: gating
+on it would keep the pipeline red for a platform nobody ships. The two honest options are to
+repair the source set or to drop the target and the `web-app` module; neither has been decided.
+Until one is, treat "the Web build" as not existing rather than as broken-but-close.
+
 ## JAMI_DATADIR Mismatch (Native Library Data Path)
 
 **Status:** Fixed (2026-03-24) via Option B — runtime `getAppDataPath` handler
