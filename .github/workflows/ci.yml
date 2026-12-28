@@ -73,7 +73,9 @@ jobs:
       # Run the suites before the assemblies: a failing test is the more informative failure,
       # and this way it is not hidden behind a compile step that takes longer.
       - name: Shared tests (common + desktop, incl. Compose UI tests)
-        run: xvfb-run -a ./gradlew :shared:desktopTest --console=plain
+        run: >
+          xvfb-run -a --server-args="-screen 0 1920x1080x24"
+          ./gradlew :shared:desktopTest --console=plain
 
       - name: Shared tests on the Android actuals (Robolectric)
         run: ./gradlew :shared:testDebugUnitTest --console=plain
@@ -86,6 +88,40 @@ jobs:
 
       - name: E2E harness modules
         run: ./gradlew :e2e-protocol:assemble :e2e-runner:assemble --console=plain
+
+      # Annotations, so a failure is legible from the run and the pull request without
+      # downloading anything. The artifact below keeps the full HTML and stack traces.
+      - name: Report failing tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET, os
+          rows = []
+          for p in glob.glob('shared/build/test-results/**/*.xml', recursive=True):
+              try:
+                  tree = ET.parse(p)
+              except ET.ParseError:
+                  continue
+              for tc in tree.iter('testcase'):
+                  for fl in list(tc.iter('failure')) + list(tc.iter('error')):
+                      first = (fl.text or fl.get('message') or '').strip().splitlines()
+                      rows.append((
+                          (tc.get('classname') or '?').split('.')[-1],
+                          tc.get('name') or '?',
+                          first[0][:300] if first else (fl.get('message') or '')[:300],
+                      ))
+          rows.sort()
+          for cls, name, msg in rows:
+              # One annotation per failure; newlines are not allowed in a workflow command.
+              print(f"::error title={cls}::{name} - {msg}".replace(chr(10), ' '))
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a') as fh:
+                  fh.write(f"## {len(rows)} failing test(s)\n\n")
+                  for cls, name, msg in rows:
+                      fh.write(f"- **{cls}.{name}** - {msg}\n")
+          print(f"{len(rows)} failing test(s)")
+          PY
 
       # Both suites' HTML and XML, so a failure can be read without reproducing it locally.
       - name: Upload test reports
