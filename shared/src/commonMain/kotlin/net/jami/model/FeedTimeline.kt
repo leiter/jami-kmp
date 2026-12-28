@@ -19,12 +19,17 @@ package net.jami.model
 /**
  * A post and the comments under it.
  *
+ * Generic over the message type because the same grouping is needed twice: over [Interaction] in
+ * the service layer and over the UI's own message model in the view model. The rules below are
+ * fiddly enough — flattening, orphans, cycles — that having two copies of them would be a bug
+ * waiting for one copy to be fixed.
+ *
  * [comments] keeps the order it had in the source list; [post] is the message the card is built
  * from.
  */
-data class FeedPost(
-    val post: Interaction,
-    val comments: List<Interaction> = emptyList(),
+data class FeedPost<T>(
+    val post: T,
+    val comments: List<T> = emptyList(),
 ) {
     val commentCount: Int get() = comments.size
 }
@@ -71,40 +76,63 @@ object FeedTimeline {
      * - A reply chain that resolves to a *hidden* message also becomes a post, for the same
      *   reason: its root will never be a card.
      */
-    fun project(messages: List<Interaction>): List<FeedPost> {
-        val rows = messages.filter { isFeedRow(it) }
-        val byId = rows.mapNotNull { message -> message.messageId?.let { it to message } }.toMap()
+    fun project(messages: List<Interaction>): List<FeedPost<Interaction>> = project(
+        items = messages,
+        idOf = { it.messageId },
+        replyToIdOf = { it.replyToId },
+        isRow = ::isFeedRow,
+    )
 
-        val commentsByRoot = LinkedHashMap<String, MutableList<Interaction>>()
-        val posts = ArrayList<Interaction>()
+    /**
+     * The grouping itself, over any message type.
+     *
+     * [idOf] and [replyToIdOf] may return null — an unsent message has no id yet, and most
+     * messages reply to nothing — and [isRow] decides what is renderable at all.
+     */
+    fun <T> project(
+        items: List<T>,
+        idOf: (T) -> String?,
+        replyToIdOf: (T) -> String?,
+        isRow: (T) -> Boolean = { true },
+    ): List<FeedPost<T>> {
+        val rows = items.filter(isRow)
+        val byId = rows.mapNotNull { item -> idOf(item)?.let { it to item } }.toMap()
 
-        for (message in rows) {
-            val root = rootOf(message, byId)
+        val commentsByRoot = LinkedHashMap<String, MutableList<T>>()
+        val posts = ArrayList<T>()
+
+        for (item in rows) {
+            val root = rootOf(item, byId, idOf, replyToIdOf)
             if (root == null) {
-                posts.add(message)
+                posts.add(item)
             } else {
-                commentsByRoot.getOrPut(root) { mutableListOf() }.add(message)
+                commentsByRoot.getOrPut(root) { mutableListOf() }.add(item)
             }
         }
 
         return posts.map { post ->
-            FeedPost(post, post.messageId?.let { commentsByRoot[it] }.orEmpty())
+            FeedPost(post, idOf(post)?.let { commentsByRoot[it] }.orEmpty())
         }
     }
 
     /**
-     * The id of the post [message] ultimately comments on, or null if it is itself a post.
+     * The id of the post [item] ultimately comments on, or null if it is itself a post.
      *
      * Walks the reply chain rather than trusting one hop, and counts its steps: a cycle in the
      * chain would otherwise spin forever. A cycle cannot arise from a well-behaved daemon, but
      * this input crosses a process boundary and the cost of being sure is a counter.
      */
-    private fun rootOf(message: Interaction, byId: Map<String, Interaction>): String? {
-        var current = message.replyToId ?: return null
+    private fun <T> rootOf(
+        item: T,
+        byId: Map<String, T>,
+        idOf: (T) -> String?,
+        replyToIdOf: (T) -> String?,
+    ): String? {
+        var current = replyToIdOf(item) ?: return null
         var steps = 0
         while (steps++ <= byId.size) {
             val parent = byId[current] ?: return null
-            val next = parent.replyToId ?: return current
+            val next = replyToIdOf(parent) ?: return current
             current = next
         }
         return null

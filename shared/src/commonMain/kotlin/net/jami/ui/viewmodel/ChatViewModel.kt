@@ -54,6 +54,8 @@ import net.jami.model.CallHistory
 import net.jami.model.Contact
 import net.jami.model.ContactEvent
 import net.jami.model.ContactLocation
+import net.jami.model.FeedPost
+import net.jami.model.FeedTimeline
 import net.jami.model.Account
 import net.jami.model.Conversation
 import net.jami.model.ConversationPermission
@@ -352,6 +354,19 @@ data class ChatState(
      */
     val isGroup: Boolean = false,
     /**
+     * An announcement space: the timeline renders as post cards and replies as inline comments.
+     * See `doc/plan_feeds.md`. A feed is also a group, so this narrows [isGroup] rather than
+     * replacing it.
+     */
+    val isFeed: Boolean = false,
+    /**
+     * Ids of the posts whose comments are expanded.
+     *
+     * UI state rather than conversation state, and held here rather than in Compose so it
+     * survives the list being rebuilt on every new message — which is constant in a live feed.
+     */
+    val expandedPosts: Set<String> = emptySet(),
+    /**
      * Group members' avatars by raw ring id, for the avatar beside an incoming run.
      *
      * Read from disk once per peer and memoised, so the `ByteArray`s are the same instances on
@@ -403,7 +418,35 @@ data class ChatState(
      */
     val connectivityBanner: ConnectivityBanner? = null,
     val isGone: Boolean = false,
-)
+) {
+    /**
+     * [messages] grouped into posts and their comments, for a feed.
+     *
+     * Derived rather than stored so it cannot drift from [messages], and empty for anything that
+     * is not a feed so a caller cannot accidentally render an ordinary conversation as cards.
+     */
+    val feedPosts: List<FeedPost<MessageItem>>
+        get() = if (!isFeed) emptyList() else FeedTimeline.project(
+            items = messages,
+            idOf = { it.id },
+            replyToIdOf = { it.replyTo?.messageId },
+            // Membership and creation notices stay in history but are not cards, matching the
+            // reference client; a date separator is a list decoration, never a post.
+            isRow = { it.contactEventType == null && it.type != MessageType.DateSeparator },
+        )
+
+    /** Whether [postId]'s comments are showing. */
+    fun isPostExpanded(postId: String): Boolean = postId in expandedPosts
+
+    /**
+     * What the composer should say it is for.
+     *
+     * The only feed-specific thing about the composer: whether a follower may post at all is
+     * decided by [permissions], which already distinguishes a reply from a top-level message.
+     */
+    val composerIsForComment: Boolean
+        get() = isFeed && replyingTo != null
+}
 
 /**
  * ViewModel for the chat screen displaying messages in a single conversation.
@@ -600,6 +643,26 @@ class ChatViewModel(
     }
 
     /**
+     * Show or hide a post's comments.
+     *
+     * Unlike the reference client, opening a post's comments does not navigate anywhere: a feed
+     * expands them in place. That is why feeds need no thread-navigation surface here, and why
+     * this is a set rather than a current-root pointer — several posts can be open at once.
+     */
+    fun toggleFeedComments(postId: String) {
+        if (postId.isEmpty()) return
+        _state.value = _state.value.let { current ->
+            current.copy(
+                expandedPosts = if (postId in current.expandedPosts) {
+                    current.expandedPosts - postId
+                } else {
+                    current.expandedPosts + postId
+                }
+            )
+        }
+    }
+
+    /**
      * Load a conversation by its ID. Sets up observation and loads history.
      *
      * @param conversationId The swarm or legacy conversation ID.
@@ -649,6 +712,7 @@ class ChatViewModel(
                     memberNames = groupMemberNames(conversation),
                     mentionNames = groupMentionNames(conversation),
                     isGroup = conversation?.mode?.isGroup == true,
+                    isFeed = conversation?.isFeed == true,
                     memberAvatars = groupMemberAvatars(conversation),
                     contactAvatarBytes = avatarBytes,
                     hasMoreHistory = true,
@@ -1223,6 +1287,7 @@ class ChatViewModel(
                 memberNames = groupMemberNames(conversation),
                 mentionNames = groupMentionNames(conversation),
                 isGroup = conversation?.mode?.isGroup == true,
+                isFeed = conversation?.isFeed == true,
                 memberAvatars = groupMemberAvatars(conversation),
             )
         }
