@@ -988,4 +988,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">"%1$s" was removed by its author.</string>
     <string name="collab_document_removed_locally">Document removed from this device</string>
     <string name="collab_document_removed_locally_message">"%1$s" is no longer on this device. Opening it again downloads it back.</string>
+    <!-- Feeds: an announcement space. A post is a swarm message, a comment a reply to it.
+         The post composer reuses write_a_message, as the reference does. The comment keys are
+         KMP-only: the reference says "Reply in thread" because its feeds ride on a thread
+         surface, which this client does not have, so that wording would describe nothing here.
+         conversation_thread_replies keeps the reference's key, but numbers its placeholder:
+         Compose renders an unnumbered placeholder literally (StringEscapingTest), where Android
+         does not. The
+         English therefore differs from upstream's by that one character, so sync_android_strings
+         will not match it and this plural's translations must be imported by hand or aliased. -->
+    <string name="feed_write_comment">Write a comment</string>
+    <string name="feed_comment">Comment</string>
+    <string name="feed_no_comments">No comments yet</string>
+    <string name="feed_hide_comments">Hide comments</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
 </resources>

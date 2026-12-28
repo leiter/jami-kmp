@@ -81,6 +81,26 @@ The bulk of the work, in `ChatScreen` or a feed-specific sibling:
 Attachments render the same in a post and in a comment; upstream needed a follow-up commit
 (`881f8d7a2`) to align them, so build them from one path.
 
+**Done 2026-12-28, split 3a/3b.** 3a put the state on `ChatState` (`isFeed`, `expandedPosts`,
+derived `feedPosts`, `composerIsForComment`). 3b is `FeedScreen.kt`: `feedPosts`, a `LazyListScope`
+extension, and a private `FeedPostCard`.
+
+The shape the code settled on, which is worth not re-deciding:
+
+- **`messageContent` is a slot.** `ChatScreen` hoisted its per-message `when (message.type)` into
+  one `@Composable (MessageItem) -> Unit` and passes it to the post cards. Attachments, reactions,
+  edits and the long-press menu are therefore identical in a post, a comment and an ordinary
+  bubble because there is one implementation, not two that agree. That is the `881f8d7a2` failure
+  made unrepresentable rather than guarded against.
+- **A `LazyListScope` extension, not a screen.** A feed changes how messages are *arranged*, not
+  the scroll position, the reverse layout, the history-paging indicator, or the screen machinery
+  around them — the file saver, snackbars, dictation, search and mentions, roughly a thousand
+  lines. A second screen would have duplicated all of it. The feed is one branch in the list body.
+- **The hint is the only feed-specific composer behaviour**, as predicted: `MessageInputBar` took
+  a `composerHint` parameter and nothing else changed.
+
+The post composer reuses `write_a_message` rather than a new string, matching the reference.
+
 ### 4. Timeline filtering
 
 Creation and membership events stay in history but do not render as feed rows. The subtlety
@@ -112,6 +132,18 @@ list.
 
 Reuse upstream's keys, per the string-resource rule in `CLAUDE.md`: `new_feed`, `create_feed`,
 `feed_name`, `feed_creation_hint`, `feed_created`, `feed_created_at`, `feed_details`,
-`feed_conversation_name`, `feed_write_post`, `feed_write_comment`, `feed_comment`,
-`feed_comment_count` (plural), `feed_reply`, `feed_comments_expanded`, `feed_comments_collapsed`,
-`joinable_feeds`, `joinable_feed_message`, `join_feed`, `conversation_filter_feeds`.
+`feed_conversation_name`, `joinable_feeds`, `joinable_feed_message`, `join_feed`,
+`conversation_filter_feeds`.
+
+**Correction, 2026-12-28.** This list first named `feed_write_post`, `feed_write_comment`,
+`feed_comment`, `feed_comment_count`, `feed_reply`, `feed_comments_expanded` and
+`feed_comments_collapsed` as upstream keys. They are not: upstream has none of them. Its composer
+hint is `write_a_message` for a post and `conversation_thread_reply_hint` for a comment, and its
+comment count is the plural `conversation_thread_replies`. Checked against
+`jami-android/app/src/main/res/values/strings.xml` and `ConversationFragment.kt:426`.
+
+So: the post composer reuses `write_a_message`, which this client already has. The comment count
+takes upstream's `conversation_thread_replies` key and English, so the translation import finds
+it. `feed_write_comment`, `feed_comment`, `feed_no_comments` and `feed_hide_comments` are
+KMP-only, because upstream's comment wording is "Reply in thread" — it has a thread surface and
+this client deliberately does not, so that string would name something that is not there.

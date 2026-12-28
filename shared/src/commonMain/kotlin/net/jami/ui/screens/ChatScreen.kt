@@ -215,6 +215,7 @@ import androidx.compose.ui.text.font.FontWeight
 import net.jami.ui.viewmodel.ReplyPreview
 import jami_kmp.shared.generated.resources.Res
 import jami_kmp.shared.generated.resources.conversation_ended
+import jami_kmp.shared.generated.resources.feed_write_comment
 import jami_kmp.shared.generated.resources.conversation_reply_you
 import jami_kmp.shared.generated.resources.conversation_message_deleted
 import jami_kmp.shared.generated.resources.*
@@ -822,6 +823,78 @@ fun ChatScreen(
                 // Boxed so the jump-to-latest button can sit over the list's bottom edge,
                 // where the reference puts it (`fabLatest`, above the composer).
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                // One implementation of "how a message is drawn", passed to whatever lays the
+                // list out. The feed's post cards take it as a slot, so a post, a comment and an
+                // ordinary bubble cannot diverge on attachments, reactions, edits or the
+                // long-press menu: there is nothing to keep in step. Upstream needed a follow-up
+                // commit (881f8d7a2) to realign posts with comments, which is the failure this
+                // shape makes unrepresentable.
+                val messageContent: @Composable (MessageItem) -> Unit = { message ->
+                    // Replying needs a reply grant for whichever kind of reply could be sent,
+                    // matching the reference's convActionReply visibility rule.
+                    val canReply = viewModel.isReplyable(message) &&
+                        (state.permissions.canSendText(message.id) ||
+                            state.permissions.canSendFile(message.id))
+                    when (message.type) {
+                        MessageType.DateSeparator -> DateSeparatorItem(dateSeparatorLabel(message.timestamp))
+                        MessageType.System        -> SystemMessage(message)
+                        MessageType.Call          -> CallMessage(message)
+                        MessageType.CollabDoc     -> CollabDocumentMessage(
+                            message = message,
+                            currentName = { viewModel.documentName(it) },
+                            renames = viewModel::documentRenames,
+                            retirements = viewModel::documentRetirements,
+                            onOpen = { name -> viewModel.openDocument(message.documentId ?: return@CollabDocumentMessage, name) },
+                        )
+                        MessageType.Transfer      -> FileTransferMessage(
+                            message = message,
+                            onAccept = { viewModel.acceptTransfer(message.id, message.fileId ?: "") },
+                            onCancel = { viewModel.cancelTransfer(message.id, message.fileId ?: "") },
+                            onImageClick = { path -> onImageClick(path, pagedImagePaths(state.messages)) },
+                            onVideoClick = onVideoClick,
+                            onOpen = openConversationFile,
+                            onSave = { path -> pendingSaveFile = path },
+                            onShare = { path -> shareFile(path) },
+                            onDeleteFile = { viewModel.deleteLocalFile(message.id) },
+                            onDelete = { viewModel.deleteMessage(message.id) },
+                            onReply = if (canReply) ({ startReply(message.id) }) else null,
+                            onReplyQuoteClick = { viewModel.scrollToMessage(it) },
+                            onRetry = { viewModel.retryFileTransfer(message.id) },
+                            isGroup = state.isGroup,
+                            authorAvatar = state.memberAvatars[message.authorUri],
+                            canDelete = state.permissions.canDelete(message.type),
+                        )
+                        // A deleted message is an edit to an empty body; it used to render as
+                        // an empty bubble labelled "edited". Shown as the reference does.
+                        else -> if (message.type == MessageType.Text && message.isEdited && message.text.isBlank()) {
+                            DeletedMessage(message)
+                        } else ChatBubble(
+                            message = message,
+                            isHighlighted = message.id == state.highlightedMessageId,
+                            showLinkPreviews = showLinkPreviews,
+                            onDelete = { viewModel.deleteMessage(message.id) },
+                            onReply = if (canReply) ({ startReply(message.id) }) else null,
+                            onReplyQuoteClick = { viewModel.scrollToMessage(it) },
+                            onEdit = { originalText ->
+                                viewModel.cancelReply()
+                                editingMessageId = message.id
+                                editingMessageText = originalText
+                                viewModel.updateInput(originalText)
+                            },
+                            onReact = { emoji -> viewModel.sendReaction(message.id, emoji) },
+                            onRemoveReaction = { emoji -> viewModel.removeReaction(message.id, emoji) },
+                            loadEditHistory = { viewModel.getEditHistory(message.id) },
+                            onRetry = { viewModel.retryMessage(message.id) },
+                            memberNames = state.mentionNames,
+                            isGroup = state.isGroup,
+                            canReact = state.permissions.react,
+                            canEdit = state.permissions.edit,
+                            canDelete = state.permissions.canDelete(message.type),
+                            authorAvatar = state.memberAvatars[message.authorUri],
+                        )
+                    }
+                }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -834,6 +907,23 @@ fun ChatScreen(
                     // region: making every bubble one would have a screen reader read the
                     // whole history out again on each scroll or history page.
                     val newestIncomingId = state.messages.lastOrNull { !it.isOutgoing }?.id
+                    if (state.isFeed) {
+                        // A feed arranges the same messages as posts and comments. Everything
+                        // else about this list — scroll position, reverse layout, the paging
+                        // indicator below — is unchanged, which is why this is one branch and
+                        // not a second screen.
+                        feedPosts(
+                            posts = state.feedPosts.reversed(),
+                            isExpanded = { state.isPostExpanded(it) },
+                            canComment = { postId ->
+                                state.permissions.canSendText(postId) ||
+                                    state.permissions.canSendFile(postId)
+                            },
+                            onToggleComments = viewModel::toggleFeedComments,
+                            onComment = { postId -> startReply(postId) },
+                            messageContent = messageContent,
+                        )
+                    } else
                     items(
                         items = state.messages.reversed(),
                         key = { it.id },
@@ -868,64 +958,7 @@ fun ChatScreen(
                                         .semantics { liveRegion = LiveRegionMode.Polite }
                                 )
                         ) {
-                        when (message.type) {
-                            MessageType.DateSeparator -> DateSeparatorItem(dateSeparatorLabel(message.timestamp))
-                            MessageType.System        -> SystemMessage(message)
-                            MessageType.Call          -> CallMessage(message)
-                            MessageType.CollabDoc     -> CollabDocumentMessage(
-                                message = message,
-                                currentName = { viewModel.documentName(it) },
-                                renames = viewModel::documentRenames,
-                                retirements = viewModel::documentRetirements,
-                                onOpen = { name -> viewModel.openDocument(message.documentId ?: return@CollabDocumentMessage, name) },
-                            )
-                            MessageType.Transfer      -> FileTransferMessage(
-                                message = message,
-                                onAccept = { viewModel.acceptTransfer(message.id, message.fileId ?: "") },
-                                onCancel = { viewModel.cancelTransfer(message.id, message.fileId ?: "") },
-                                onImageClick = { path -> onImageClick(path, pagedImagePaths(state.messages)) },
-                                onVideoClick = onVideoClick,
-                                onOpen = openConversationFile,
-                                onSave = { path -> pendingSaveFile = path },
-                                onShare = { path -> shareFile(path) },
-                                onDeleteFile = { viewModel.deleteLocalFile(message.id) },
-                                onDelete = { viewModel.deleteMessage(message.id) },
-                                onReply = if (canReply) ({ startReply(message.id) }) else null,
-                                onReplyQuoteClick = { viewModel.scrollToMessage(it) },
-                                onRetry = { viewModel.retryFileTransfer(message.id) },
-                                isGroup = state.isGroup,
-                                authorAvatar = state.memberAvatars[message.authorUri],
-                                canDelete = state.permissions.canDelete(message.type),
-                            )
-                            // A deleted message is an edit to an empty body; it used to render as
-                            // an empty bubble labelled "edited". Shown as the reference does.
-                            else -> if (message.type == MessageType.Text && message.isEdited && message.text.isBlank()) {
-                                DeletedMessage(message)
-                            } else ChatBubble(
-                                message = message,
-                                isHighlighted = message.id == state.highlightedMessageId,
-                                showLinkPreviews = showLinkPreviews,
-                                onDelete = { viewModel.deleteMessage(message.id) },
-                                onReply = if (canReply) ({ startReply(message.id) }) else null,
-                                onReplyQuoteClick = { viewModel.scrollToMessage(it) },
-                                onEdit = { originalText ->
-                                    viewModel.cancelReply()
-                                    editingMessageId = message.id
-                                    editingMessageText = originalText
-                                    viewModel.updateInput(originalText)
-                                },
-                                onReact = { emoji -> viewModel.sendReaction(message.id, emoji) },
-                                onRemoveReaction = { emoji -> viewModel.removeReaction(message.id, emoji) },
-                                loadEditHistory = { viewModel.getEditHistory(message.id) },
-                                onRetry = { viewModel.retryMessage(message.id) },
-                                memberNames = state.mentionNames,
-                                isGroup = state.isGroup,
-                                canReact = state.permissions.react,
-                                canEdit = state.permissions.edit,
-                                canDelete = state.permissions.canDelete(message.type),
-                                authorAvatar = state.memberAvatars[message.authorUri],
-                            )
-                        }
+                        messageContent(message)
                         }
                     }
 
@@ -1164,6 +1197,11 @@ fun ChatScreen(
                 MessageInputBar(
                     value = state.inputText,
                     onValueChange = { viewModel.updateInput(it) },
+                    composerHint = if (state.composerIsForComment) {
+                        stringResource(Res.string.feed_write_comment)
+                    } else {
+                        null
+                    },
                     onDictate = dictate,
                     focusRequester = inputFocusRequester,
                     onSend = {
@@ -2371,6 +2409,14 @@ private fun MessageInputBar(
     onPasteFiles: (List<String>) -> Unit = {},
     /** Starts speech-to-text; null hides the button (see [rememberSpeechToText]). */
     onDictate: (() -> Unit)? = null,
+    /**
+     * Overrides the field's hint; null uses "Write message".
+     *
+     * A feed sets it to "Write a comment" while a post is being replied to. That is the only
+     * feed-specific thing about the composer — whether a follower may post at all is already
+     * decided by [canSendText], which takes the reply target into account.
+     */
+    composerHint: String? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -2561,7 +2607,7 @@ private fun MessageInputBar(
                 }
 
                 // Text input field — BasicTextField for full padding control
-                val writeAMessage = stringResource(Res.string.write_a_message)
+                val writeAMessage = composerHint ?: stringResource(Res.string.write_a_message)
                 val readOnlyNotice = stringResource(Res.string.conversation_read_only)
                 // Selection is kept here; text set from outside (an edit fills the composer)
                 // gets the cursor at its end. With a plain String value the cursor stayed at
