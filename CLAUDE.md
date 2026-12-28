@@ -164,6 +164,7 @@ change to the workflow can prove itself without going through `main`. One job, s
 
     :shared:desktopTest              common + desktop, Compose UI tests included
     :shared:testDebugUnitTest        the common suite against the Android actuals, Robolectric
+    :android-app:testStandardDebugUnitTest   the android-app module's own tests, Robolectric
     :android-app:assembleStandardDebug
     :desktop-app:assemble
     :e2e-protocol:assemble + :e2e-runner:assemble

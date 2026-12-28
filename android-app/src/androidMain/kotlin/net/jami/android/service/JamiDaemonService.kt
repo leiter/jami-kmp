@@ -1,5 +1,6 @@
 package net.jami.android.service
 
+import net.jami.android.backup.RuntimeServiceGuard
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -60,6 +61,9 @@ class JamiDaemonService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "onStartCommand")
+        // A backup or restore needs the daemon down, and the system may still start this
+        // service meanwhile. Bowing out has to be done properly — see RuntimeServiceGuard.
+        if (!RuntimeServiceGuard.canInitialize(this)) return RuntimeServiceGuard.rejectStart(this, startId)
         // A startForegroundService() start obliges startForeground() even if the setting was
         // turned off in between; a sticky restart (null intent) carries no such obligation.
         applyForegroundState(mustStartForeground = intent?.getBooleanExtra(EXTRA_FOREGROUND, false) == true)

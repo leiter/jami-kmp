@@ -74,8 +74,10 @@
 
     <application
         android:name=".JamiApplication"
-        android:allowBackup="true"
-        android:fullBackupContent="@xml/backup_rules"
+        android:allowBackup="@bool/system_backup_enabled"
+        android:backupAgent=".backup.JamiBackupAgent"
+        android:fullBackupOnly="true"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:hasFragileUserData="true"
         android:banner="@mipmap/ic_banner"
@@ -84,6 +86,16 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.JamiKmp">
+
+        <!--
+          Opt out of restricted backup mode (Android 16+). In restricted mode the system starts
+          the app's components with a cut-down runtime, which this app cannot work under: the
+          backup agent has to reach Koin for the settings store and ask the Application whether the
+          daemon is down. Declining it is what lets `system_backup_enabled` be true at all.
+        -->
+        <property
+            android:name="android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
