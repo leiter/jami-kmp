@@ -16,9 +16,11 @@
  */
 package net.jami.ui
 
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
@@ -48,6 +50,7 @@ class ConversationRowSemanticsTest {
     private fun conversation(
         pinned: Boolean = false,
         muted: Boolean = false,
+        group: Boolean = false,
     ) = ConversationItem(
         id = "conv1",
         contactId = "peer1",
@@ -60,6 +63,7 @@ class ConversationRowSemanticsTest {
         isRead = true,
         isPinned = pinned,
         isMuted = muted,
+        isGroup = group,
     )
 
     @Test
@@ -97,18 +101,61 @@ class ConversationRowSemanticsTest {
     }
 
     /**
-     * The four long-press entries are also custom actions, which is how they are reachable
+     * The long-press entries are also custom actions, which is how they are reachable
      * at all with a screen reader on: a long press is not something it can perform.
+     *
+     * A group row carries pin, mute, block and delete. A 1:1 row carries those four plus
+     * "delete contact" — the reference client's two-action pair, restored on 2026-12-08 with
+     * the 1:1-deletion decision (`doc/decision-1to1-deletion.md`). This test asserted a flat
+     * four until 2026-12-28 and so went red the moment the fifth action landed; it now states
+     * the rule that actually holds, which is that the pair exists on a 1:1 and not on a group.
+     *
+     * Deliberately counted and compared rather than matched against literal labels: the labels
+     * come from `stringResource`, so they are whatever the JVM's default locale resolves to.
      */
     @Test
-    fun theLongPressMenuIsReachableAsCustomActions() = runComposeUiTest {
+    fun aGroupRowOffersTheFourSharedCustomActions() = runComposeUiTest {
         setContent {
-            JamiTheme { ConversationListItem(conversation = conversation(), onClick = {}) }
+            JamiTheme {
+                ConversationListItem(conversation = conversation(group = true), onClick = {})
+            }
         }
 
+        val actions = customActionsOnRow()
+        assertEquals(
+            4,
+            actions.size,
+            "a group expects pin, mute, block and delete: ${actions.map { it.label }}",
+        )
+    }
+
+    @Test
+    fun aOneToOneRowAlsoOffersDeleteContact() = runComposeUiTest {
+        setContent {
+            JamiTheme {
+                ConversationListItem(conversation = conversation(group = false), onClick = {})
+            }
+        }
+
+        val actions = customActionsOnRow()
+        assertEquals(
+            5,
+            actions.size,
+            "a 1:1 expects pin, mute, block, delete conversation and delete contact: " +
+                "${actions.map { it.label }}",
+        )
+        // The fifth is the extra one, not a relabelled duplicate of the four a group gets.
+        assertEquals(
+            5,
+            actions.map { it.label }.toSet().size,
+            "the five actions must be distinct: ${actions.map { it.label }}",
+        )
+    }
+
+    private fun ComposeUiTest.customActionsOnRow(): List<CustomAccessibilityAction> {
         val node = onNodeWithTag(TestTags.CONVERSATION_ROW).fetchSemanticsNode()
         val actions = node.config.getOrNull(SemanticsActions.CustomActions)
         assertNotNull(actions, "no custom actions on the row")
-        assertEquals(4, actions.size, "expected pin, mute, block and delete: ${actions.map { it.label }}")
+        return actions
     }
 }
