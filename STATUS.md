@@ -50,22 +50,33 @@ See `doc/apple-bridge-rebuild.md`.
     — see `doc/findings-protocol-2026-11.md` → "Video call test session (build 48…)" for the
     symptom/cause table, and `~/.claude/plans/ios-video-receive-end.md` for the plan items.
   - PiP still not done. See `doc/ios-video-pipeline.md` §0.
-- **Android backup — closed for cloud 2026-12-28; device-to-device transfer deliberately off.**
+- **Android backup — ported from the reference client 2026-12-28; device verification owed.**
   The manifest declared `allowBackup="true"` with no rules of any kind, so Android auto-backup
   was free to copy the daemon's files directory — account private keys, every swarm's git
   repository, the message history and the SQLDelight database — to the user's Google Drive, and
   to restore it onto another device, which would leave two devices presenting one identity.
-  `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml` now exclude every domain,
-  and `hasFragileUserData="true"` asks before data is removed on uninstall.
-  **Still open:** the reference client *does* permit device-to-device transfer, but only behind
-  `JamiBackupAgent`, which gates on the transfer flags, quiesces the daemon and stages what it
-  exports. That agent is not ported, so transfer stays excluded here — we are stricter than the
-  reference, on purpose. Porting it is the task if D2D transfer is ever wanted; account export
-  and device linking already move an account between devices with the daemon participating.
+
+  The reference client's whole approach is now in `net.jami.android.backup`: every domain is
+  excluded from both cloud backup and device transfer, `fullBackupContent="false"`, and
+  `allowBackup` is a version-qualified bool that is **false below Android 16** — because the
+  opt-out from restricted backup mode is only read from 16 on. The system's automatic machinery
+  therefore carries nothing at all, and `JamiBackupAgent` is the only path data can take: it
+  writes only for a local device-to-device transfer, refuses to run while the daemon is up,
+  never exports `ring_device.key`/`.crt`, and stages a restore under `noBackupFilesDir` against
+  a sender-written file count before publishing it. 18 Robolectric tests cover those rules.
+
+  **Two caveats.** The settings half had to be re-authored rather than ported — jami-kmp keeps
+  client settings in SQLDelight, not `SharedPreferences`, so `ClientSettingsBackup` carries the
+  seven `KMP.Settings.*` documents under the same allowlist/validate/stage discipline. And two
+  Android-17-only pieces are **not** ported, because AGP 8.7.3 cannot resolve the `android-37.0`
+  platform layout and so `compileSdk` cannot be raised until the AGP 9 stage: the
+  `FullRestoreDataInput` transport check on restore, and `onEstimateFullBackupBytes`. Both are
+  marked in the source. **No transfer has been performed on hardware** — see
+  `doc/verification-queue.md`.
 - **Chat plugins** — Jami plugin system not ported to KMP. Menu item shows a "not yet supported" snackbar.
 - **OsmMapView (Desktop/macOS)** — no viable JVM or AppKit map library in scope; shows coordinate text instead of a map.
 - **Desktop DaemonBridge** — all 100+ methods are no-ops. Architectural blocker: SWIG-generated JNI classes conflict with KMP's Android plugin, requiring a separate JVM module. Deprioritised.
-- **Web/JS platform** — entire daemon bridge is REST stubs. Explicitly experimental; candidate for removal if a REST bridge server is not developed.
+- **~~Web/JS platform~~ — dropped 2026-12-28.** The Kotlin/JS target, `shared/src/jsMain` (44 files), the `web-app` module, `kotlin-js-store/` and `docs/REST_BRIDGE_API.md` were removed. The daemon bridge there was never more than REST stubs against a server that was never written, and the source set had stopped compiling (107 errors) while `commonMain` moved on. `git log` keeps all of it; reviving it starts with the bridge server, not the client.
 - **~~Sending into a not-yet-live 1:1 swarm~~ — closed 2026-09-18.** The daemon never delivers a message committed into a 1:1 swarm that has no peer device, so such sends are no longer handed to it: `SendQueueService` + `OutboxStore` hold them while the conversation is `Syncing` or the peer's role is `invited`, persist them, and send once the conversation is live — on `ConversationReady`, on the peer joining, or after the next smartlist load, so they survive a restart. Started from both hosts (`JamiApplication`, `IOSApplicationHelper`). Still outstanding: UI-driven verification on real devices — the `send-before-member-join` e2e scenario bypasses the outbox. See `doc/stabilization-findings-2026-09-04.md` (F1/F4).
 
 ---
@@ -309,7 +320,6 @@ and have moved to the list after them.
 ### Desktop & Web Platforms
 - Desktop DaemonBridge — all 100+ methods are no-ops; architectural blocker (SWIG/KMP conflict)
 - Desktop/Web VideoSurface — placeholders only
-- Web/JS daemon bridge — REST stubs throughout; explicitly experimental
 
 ---
 

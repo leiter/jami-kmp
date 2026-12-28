@@ -234,6 +234,22 @@ ships).
     be added in its customise-channels settings), with the recent conversations and their
     pictures; selecting one opens it; it follows new messages and removals.
 
+13. **Device-to-device account transfer** (backup port, 2026-12-28). Needs two phones and the
+    system transfer flow; nothing smaller exercises it, because the agent only writes when the
+    platform hands it a device-to-device transport.
+    - A **cloud backup** carries nothing: with `allowBackup` false below Android 16 there should
+      be no backup at all there, and on 16+ `adb shell bmgr backupnow net.jami.android` should
+      produce an empty payload rather than files.
+    - A **transfer to a second phone** should bring the account and its conversations across, and
+      the new device must appear as its *own* device in account settings — not as the old one.
+      That is the `ring_device.key` exclusion doing its job; if the old device's name shows up,
+      the exclusion has failed and the identity was cloned.
+    - The **old phone must still work** afterwards: a transfer is a copy, not a handover.
+    - A transfer **interrupted midway** must leave the receiving phone's existing account intact,
+      since the staged copy is only published once the file count matches.
+    - During a transfer the **daemon must be down**: no calls ring, and a push arriving mid-way
+      does not start it (`RuntimeServiceGuard` should log the rejected start).
+
 ---
 
 ## Not in this queue, on purpose

@@ -24,24 +24,19 @@ labels to lists`, `contacts: use the same list key as Qt`). Building P2 #2 from 
 as written would use the wrong name and the wrong storage key. It remains blocked here anyway —
 `setContactMetadata` is absent from the 712-native bindings in the tree.
 
-## Web/JS target does not compile
+## ~~Web/JS target does not compile~~ — resolved by dropping the target (2026-12-28)
 
-**Status:** Open, not scheduled (2026-12-28)
-**Impact:** `:shared:compileKotlinJs` fails; `:web-app:assemble` cannot run
-**Found:** 2026-12-28, while establishing what CI could gate on
+**Status:** Closed. The target was removed rather than repaired, by decision on 2026-12-28.
 
-`shared/src/jsMain` has **107 compile errors**. They are not subtle — `PlatformModule.js.kt`
-references a `HardwareService` that no longer resolves, `DaemonBridge.js.kt` does not implement
-the current `DaemonBridgeApi` ("Class 'DaemonBridge' is not abstract and does not implement
-abstract members"), and `Log`/`TAG` are unresolved throughout it. The shape of the breakage says
-the source set simply stopped being compiled at some point while `commonMain` moved on, which is
-consistent with `CLAUDE.md` ranking Web/JS as experimental and `STATUS.md` listing it as a
-candidate for removal.
+`shared/src/jsMain` had 107 compile errors: `PlatformModule.js.kt` referenced a `HardwareService`
+that no longer resolved, `DaemonBridge.js.kt` did not implement the current `DaemonBridgeApi`, and
+`Log`/`TAG` were unresolved throughout. The shape of it said the source set had simply stopped
+being compiled while `commonMain` moved on.
 
-Because of this the CI workflow (`.github/workflows/ci.yml`) **excludes the JS target**: gating
-on it would keep the pipeline red for a platform nobody ships. The two honest options are to
-repair the source set or to drop the target and the `web-app` module; neither has been decided.
-Until one is, treat "the Web build" as not existing rather than as broken-but-close.
+Repairing it would have bought a UI with no daemon behind it: the bridge was REST stubs against a
+server described in `docs/REST_BRIDGE_API.md` and never written. So the Kotlin/JS target, the 44
+files of `jsMain`, the `web-app` module, `kotlin-js-store/` and that spec were all removed.
+`git log` keeps them; reviving the platform starts with the bridge server.
 
 ## JAMI_DATADIR Mismatch (Native Library Data Path)
 

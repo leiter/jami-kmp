@@ -1,5 +1,6 @@
 package net.jami.android.service
 
+import net.jami.android.backup.RuntimeServiceGuard
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -38,6 +39,9 @@ class PushForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A backup or restore needs the daemon down, and the system may still start this
+        // service meanwhile. Bowing out has to be done properly — see RuntimeServiceGuard.
+        if (!RuntimeServiceGuard.canInitialize(this)) return RuntimeServiceGuard.rejectStart(this, startId)
         // A push can hit a cold process, so the daemon service may never have run.
         JamiDaemonService.ensureChannel(this)
 

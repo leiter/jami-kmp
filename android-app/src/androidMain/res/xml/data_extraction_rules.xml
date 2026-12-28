@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Android 12 and above (`android:dataExtractionRules`), which splits what Android 11 treated
-  as one thing into cloud backup and device-to-device transfer.
+  Every domain is excluded from both cloud backup and device transfer, matching the reference
+  client exactly.
 
-  cloud-backup: excluded entirely, for the reasons in backup_rules.xml.
-
-  device-transfer: also excluded, and this is where we are deliberately stricter than the
-  reference client. jami-client-android includes `file` and `app_config` here, but it does so
-  behind `JamiBackupAgent`, which checks the transfer flags, quiesces the daemon and stages
-  what it exports. We have not ported that agent. Exporting the daemon's live directory with
-  no agent would copy account keys while the daemon may be mid-write, and land them on a
-  second device without the daemon ever being told — the identity-cloning case again.
-
-  So transfer is off until there is an agent to do it safely. Jami's own account export and
-  device-linking flows already move an account between devices, with the daemon participating.
+  This is not a contradiction of the device transfer that JamiBackupAgent performs — it is what
+  makes it safe. These rules govern the system's *automatic* copying, which would take whatever it
+  finds, including this device's own ring_device.key. Excluding everything leaves the agent as the
+  only path data can take, so what moves is decided in code that can reason about it: account
+  directories but not device credentials, an allowlist of settings, and only when the transport is
+  a local device-to-device move.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -33,5 +28,9 @@
         <exclude domain="database" path="." />
         <exclude domain="sharedpref" path="." />
         <exclude domain="external" path="." />
+        <exclude domain="device_root" path="." />
+        <exclude domain="device_file" path="." />
+        <exclude domain="device_database" path="." />
+        <exclude domain="device_sharedpref" path="." />
     </device-transfer>
 </data-extraction-rules>

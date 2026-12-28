@@ -100,15 +100,6 @@ kotlin {
     jvm("desktop")
 
     // Web (JS)
-    js {
-        browser {
-            webpackTask {
-                mainOutputFileName = "jami-shared.js"
-            }
-        }
-        binaries.executable()
-    }
-
     // Apply default hierarchy template
     applyDefaultHierarchyTemplate()
 
@@ -228,12 +219,6 @@ kotlin {
                 implementation(libs.ktor.client.cio)
                 implementation(libs.sqldelight.jvm)
                 implementation(libs.zxing.core)
-            }
-        }
-
-        val jsMain by getting {
-            dependencies {
-                implementation(libs.ktor.client.js)
             }
         }
     }

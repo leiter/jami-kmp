@@ -85,6 +85,12 @@ jobs:
       - name: Shared tests on the Android actuals (Robolectric)
         run: ./gradlew :shared:testDebugUnitTest --console=plain
 
+      - name: Android host tests (Robolectric)
+        # The android-app module has its own unit tests — the notification receiver, and the
+        # backup agent's export and restore rules. They were outside the gate until 2026-12-28,
+        # which meant nothing ran them on a push.
+        run: ./gradlew :android-app:testStandardDebugUnitTest --console=plain
+
       - name: Android app
         run: ./gradlew :android-app:assembleStandardDebug --console=plain
 

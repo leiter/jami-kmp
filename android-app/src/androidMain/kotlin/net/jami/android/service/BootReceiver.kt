@@ -3,6 +3,8 @@ package net.jami.android.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import net.jami.android.JamiApplication
+import net.jami.android.backup.JamiBackupAgent
 import net.jami.ui.platform.LocalPrefs
 import net.jami.ui.platform.LocalPrefKeys
 import net.jami.utils.Log
@@ -18,6 +20,10 @@ import net.jami.utils.Log
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        // A restore is in progress, or this process is not the app: either way the daemon must
+        // not be started here. The restore publishes its data with the daemon down.
+        if (JamiApplication.from(context) == null || JamiBackupAgent.isActive) return
+
         val action = intent.action ?: return
         if (action != Intent.ACTION_BOOT_COMPLETED &&
             action != Intent.ACTION_REBOOT &&

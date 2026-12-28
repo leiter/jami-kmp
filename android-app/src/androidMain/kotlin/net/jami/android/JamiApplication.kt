@@ -1,6 +1,7 @@
 package net.jami.android
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -8,11 +9,16 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import net.jami.android.backup.AccountDataBackup
+import net.jami.android.backup.ClientSettingsBackup
+import net.jami.android.backup.JamiBackupAgent
 import net.jami.android.push.PushServiceManager
 import net.jami.di.initKoin
 import net.jami.services.AccountService
 import net.jami.services.DaemonBridge
 import net.jami.services.DaemonCallbacks
+import net.jami.services.DaemonLifecycleState
+import net.jami.services.ClientSettingsStore
 import net.jami.services.expect.HardwareService
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.component.KoinComponent
@@ -86,10 +92,7 @@ class JamiApplication : Application(), KoinComponent {
         // A daemon that could not start while the device was offline gets another chance as soon
         // as there is a network.
         daemonLifecycle.observeConnectivity(hardwareService.connectivityState)
-        CoroutineScope(Dispatchers.Default).launch {
-            Log.d(TAG, "Initializing Jami daemon...")
-            daemonLifecycle.ensureRunning()
-        }
+        bootstrapDaemon()
 
         // Presence costs DHT traffic for as long as the daemon lives, and on Android that is the
         // whole time JamiDaemonService runs — proxy-enabled accounts stay registered even when
@@ -98,6 +101,88 @@ class JamiApplication : Application(), KoinComponent {
         // ProcessLifecycleOwner is used rather than per-Activity callbacks so a rotation or a
         // move between activities is not mistaken for a background transition.
         ProcessLifecycleOwner.get().lifecycle.addObserver(presenceLifecycleObserver)
+    }
+
+    /**
+     * Whether the daemon is up. Read by [net.jami.android.backup.JamiBackupAgent], which refuses
+     * to copy the account directories while it is, since the daemon holds their git repositories
+     * and config open.
+     */
+    internal val isDaemonRunning: Boolean
+        get() = daemonLifecycle.state.value is DaemonLifecycleState.Running
+
+    /** Set once a start has been asked for, so [resumeAfterBackup] knows to try again. */
+    @Volatile
+    private var runtimeRequested = false
+
+    /**
+     * Start the daemon, unless a backup or restore is in progress.
+     *
+     * Returns whether the daemon may run — not whether it is up yet: unlike the reference client's
+     * synchronous bootstrap, jami-kmp starts the daemon through `DaemonLifecycleService`, which is
+     * a suspending call with its own retry. Callers here only ever need the permission, because
+     * everything downstream already copes with a daemon that is still coming up.
+     *
+     * [deferUntilAfterBackup] distinguishes the two callers. The app's own startup passes true: if
+     * an agent is live, the start is abandoned and [resumeAfterBackup] will redo it. A service
+     * guard passes false, meaning "tell me now whether I may run", because it has to answer the
+     * system immediately.
+     *
+     * The generation check is the part that is easy to get wrong. This method can be called before
+     * an agent's `onCreate` has run — the system creates the Application first — so testing
+     * `isActive` alone would let a start slip through and then race the agent. Capturing
+     * [JamiBackupAgent.generation] first and re-checking it under the lock at the moment of
+     * starting closes that window, and also catches an agent that began *and finished* in between,
+     * which would otherwise look indistinguishable from no agent at all.
+     */
+    fun bootstrapDaemon(deferUntilAfterBackup: Boolean = true): Boolean {
+        runtimeRequested = true
+        val backupGeneration = JamiBackupAgent.generation
+        if (JamiBackupAgent.isActive) {
+            Log.i(TAG, "bootstrapDaemon: deferred, a backup or restore is in progress")
+            return false
+        }
+        CoroutineScope(Dispatchers.Default).launch {
+            val mayStart = synchronized(JamiBackupAgent.runtimeLock) {
+                JamiBackupAgent.canStartRuntime(backupGeneration)
+            }
+            if (!mayStart) {
+                Log.i(TAG, "bootstrapDaemon: abandoned, an agent claimed the runtime")
+                return@launch
+            }
+            // A transfer that arrived while the app was not running is applied here, before the
+            // daemon opens anything: the staged copy is only published into place with the daemon
+            // down, and this is the one moment that is guaranteed.
+            applyPendingRestore()
+            Log.d(TAG, "Initializing Jami daemon...")
+            daemonLifecycle.ensureRunning()
+        }
+        return true
+    }
+
+    /** Pick the daemon back up once an agent is done with the process. */
+    internal fun resumeAfterBackup() {
+        if (runtimeRequested) bootstrapDaemon()
+    }
+
+    private fun applyPendingRestore() {
+        try {
+            if (AccountDataBackup.hasPending(this)) {
+                check(!isDaemonRunning) { "Account restore requires a stopped daemon" }
+                AccountDataBackup.applyPending(this)
+                Log.i(TAG, "Applied a restored account transfer")
+            }
+            if (ClientSettingsBackup.hasPending(this)) {
+                val store: ClientSettingsStore = getKoin().get()
+                if (ClientSettingsBackup.applyPending(this, store)) {
+                    Log.i(TAG, "Applied restored client settings")
+                }
+            }
+        } catch (e: Exception) {
+            // A restore that cannot be applied must not stop the app from starting: the account
+            // that is already on the device is still good.
+            Log.e(TAG, "Unable to apply a pending restore", e)
+        }
     }
 
     private val presenceLifecycleObserver = object : DefaultLifecycleObserver {
@@ -122,5 +207,12 @@ class JamiApplication : Application(), KoinComponent {
 
     companion object {
         private const val TAG = "JamiApplication"
+
+        /**
+         * The application instance, or null when the process is running something that is not this
+         * app — which a `BackupAgent` must tolerate rather than assume.
+         */
+        fun from(context: Context): JamiApplication? =
+            context.applicationContext as? JamiApplication
     }
 }
