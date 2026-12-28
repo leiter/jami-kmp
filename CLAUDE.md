@@ -96,7 +96,12 @@ jami-kmp/
 - Kotlin 2.2.21 · Compose Multiplatform 1.9.3 · Koin 4.1.0
 - Navigation Compose 2.9.1 · SQLDelight 2.0.2 · Coroutines 1.10.1
 - Android Gradle Plugin 8.7.3 · Gradle 9.9.4
-- Android min/compile/target SDK: 24 / 36 / 36 · JVM target 17
+- Android min/compile/target SDK: **26** / 36 / 36 · JVM target 17
+  - The floor is set by the daemon, not by our code. `libjami-core-jni.so` needs
+    `libaaudio.so`, which arrived in API 26, so on API 24–25 the app installs, starts,
+    and hangs on the loading spinner — `DaemonLifecycle` gives up after 5 attempts and
+    nothing is shown to the user. Raised from 24 on 2026-12-28 after measuring it on a
+    Huawei BAH-L09 (Android 7.0). Our Kotlin would still run on 24.
 - **Gradle runs on JDK 21, not 17.** "JVM target 17" is the bytecode the compilers emit; it is
   not the JDK the build runs on. `ROBOLECTRIC_SDK` is 36 and Robolectric refuses to build a
   sandbox for that on anything older ("Android SDK 36 requires Java 21"). Locally this is

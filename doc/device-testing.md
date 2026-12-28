@@ -1,0 +1,132 @@
+# Driving the App on Real Devices, by Label
+
+**Status:** current — written 2026-12-28, during the first three-device run.
+**Tool:** `python3 scripts/uiprobe/uiprobe.py`
+**Origin:** ported from the `newverse` project's `scripts/uiprobe/`, whose
+`doc/guides/ui-automation-by-label.md` explains the rule in more detail.
+
+The point is that this session can tap, read the result and tap again on a real
+phone without a person reading the screen aloud. It replaces recording
+coordinates by hand.
+
+---
+
+## The rule everything rests on
+
+Compose publishes its semantics into the accessibility tree, so
+`uiautomator dump` returns every on-screen node with absolute pixel bounds. But
+**the clickable node carries no label.** Measured on the Pixel 7a home screen,
+2026-12-28:
+
+| Measure | Value |
+|---|---|
+| nodes in the dump | 80 |
+| nodes with a `resource-id` | **1** |
+| clickable nodes | 11 |
+| clickable nodes with any `text` or `content-desc` | **0** |
+
+The labels sit on separate, non-clickable descendant nodes. So selecting "the
+node whose text is X" finds something untappable. The rule that works:
+
+> **label node → nearest clickable ancestor → centre of that ancestor's bounds**
+
+### Coordinates are derived, never stored
+
+A point is computed from a dump taken moments before the tap and thrown away
+after. It is not a recorded asset. Reasons measured in this project:
+
+1. **The same control sits at different heights on different devices.** The
+   three filter chips are at `y=360` on the Pixel 7a and `y=305` on the Pixel 2,
+   which are both 1080px wide at 420dpi — the Pixel 2 runs `font_scale` 1.15.
+2. **Layout shifts mid-session.** Opening the keyboard moved the composer from
+   `y=1699` to `y=931` in a single step of the contact-request flow.
+3. **The list reorders.** A conversation jumps to the top when a message
+   arrives, so a row's position is a function of when you look.
+
+Stored pixel values have exactly one legitimate use: a regression expectation
+("this used to be here"), never an input.
+
+---
+
+## The devices
+
+| Role | Device | Serial | Android | Screen | Account |
+|------|--------|--------|---------|--------|---------|
+| A | Pixel 7a | `37281JEHN03065` | 17 (API 37) | 1080×2400 @420 | `unitedhumans` (`3f3dad8b328eb995`) |
+| B | Pixel 2 | `FA7AJ1A06417` | 11 (API 30) | 1080×1920 @420, font 1.15 | `peace4us` (`6705bac9db28184e`) |
+| ~~C~~ | Huawei BAH-L09 | `XMRNU17B29115402` | 7.0 (API 24) | 1200×1920 @272 | **cannot run the app** |
+
+### Device C cannot run Jami, and that is not a device fault
+
+The app installs and starts, then spins forever:
+
+```
+E DaemonBridge: Failed to load native library 'jami-core-jni':
+    dlopen failed: library "libaaudio.so" not found
+E DaemonLifecycle: daemon start failed (attempt 5): init() returned false
+W DaemonLifecycle: giving up after 5 attempts; waiting for an external trigger
+```
+
+`libaaudio.so` is a hard `DT_NEEDED` of `libjami-core-jni.so` (`readelf -d`),
+and AAudio first shipped in **API 26**. `androidMinSdk` was raised from 24 to 26
+on 2026-12-28 because of this. Our Kotlin would run on 24; the daemon will not.
+
+**The user-visible symptom is a permanent loading spinner with no error.** If a
+device ever hangs there, check the API level before anything else.
+
+---
+
+## Everything is in German, except where it isn't
+
+All three devices are `de-DE`, so the app renders German for every key that has
+a translation: `Alle`, `Ungelesen`, `Gruppen`, `Anfragen (n)`, `Menü`,
+`Nachricht schreiben`, `Senden`, `Annehmen`.
+
+**The feeds screens come up in English on the same device**, because none of the
+feeds keys has a `values-de` entry and Compose falls back to `values/`. So a
+single flow crosses languages: a German search screen carries an English
+`New Feed` chip. `VOLATILE` and `DENY` in `uiprobe.py` list both languages for
+this reason.
+
+---
+
+## Safety
+
+`tap` refuses any label matching `DENY`, checked case-insensitively as a
+substring, and prints what it refused instead of tapping:
+
+```
+refused: 'Konto löschen' matches the deny-list entry 'konto löschen'
+refused: 'Verlassen' matches the deny-list entry 'verlassen'
+```
+
+The list covers account deletion and sign-out, device revocation, leaving or
+deleting a conversation, blocking and contact removal, message deletion,
+account export, password changes and resets — in both languages. Devices A and
+B hold the user's own accounts, and this machine has no archive for either, so
+a wrong tap there is not recoverable.
+
+`PRIVATE` drops emails, phone numbers and 40-hex fingerprints from recorded
+flows outright, rather than redacting them.
+
+---
+
+## Usage
+
+```bash
+P="python3 scripts/uiprobe/uiprobe.py"
+A=37281JEHN03065
+$P devices
+$P snap    $A 01-home myrun          # screenshot + hierarchy into tmp/uiprobe/myrun/
+$P targets tmp/uiprobe/myrun/01-home.xml
+$P tap     $A "Anfragen (1)"
+$P tap     $A "unitedhumans" - 1     # scope "-" skipped, disambiguate by index
+$P type    $A "probe-1 hello"        # ASCII only; adb input cannot send umlauts
+$P key     $A BACK
+```
+
+`tap` lists the candidates and refuses rather than guessing when a label is
+ambiguous. Output goes to `tmp/uiprobe/<run>/`, which is gitignored.
+
+Flows recorded with `rec` / `play` live in `scripts/uiprobe/flows/` and hold
+**labels, never coordinates**.

@@ -15,7 +15,12 @@ navigation-compose = "2.9.1"
 media3 = "1.5.1"
 
 # Android specific
-androidMinSdk = "24"
+# 26, not 24, because the bundled daemon decides the floor, not our Kotlin.
+# libjami-core-jni.so carries a hard DT_NEEDED on libaaudio.so, and AAudio
+# first shipped in Android 8.0 (API 26). Measured 2026-12-28 on a Huawei
+# BAH-L09 (Android 7.0): the app installs, starts, and spins forever with
+# "dlopen failed: library \"libaaudio.so\" not found" — no user-visible error.
+androidMinSdk = "26"
 androidCompileSdk = "36"
 androidTargetSdk = "36"
 androidx-activity = "1.9.3"

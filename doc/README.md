@@ -65,6 +65,7 @@ Two things to know before trusting any file here:
 | [`ios-video-pipeline.md`](ios-video-pipeline.md) | How iOS video is wired, and what is still open (PiP). |
 | [`push-notifications.md`](push-notifications.md) | Both client halves are done; delivery is blocked on a push-capable DHT proxy. Infrastructure, not code. |
 | [`end2endTesting.md`](end2endTesting.md) | The on-device e2e harness design; implemented. |
+| [`device-testing.md`](device-testing.md) | Driving the real phones over adb **by label, not by coordinates**; the three devices, and why one of them cannot run the app at all. |
 | [`implementation_summary.md`](implementation_summary.md) | The harness's own build status. |
 | [`play-console-special-use-justification.md`](play-console-special-use-justification.md) | Store-listing text for the restricted permissions. |
 | [`../ios-app/fastlane/RELEASING.md`](../ios-app/fastlane/RELEASING.md) | iOS release archives, including why they need ~6 GB of Gradle heap. |
