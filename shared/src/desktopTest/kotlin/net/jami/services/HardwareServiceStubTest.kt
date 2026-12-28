@@ -42,10 +42,29 @@ class HardwareServiceStubTest {
         assertFalse(stub.isVideoAvailable)
         assertFalse(stub.hasCamera())
         assertEquals(0, stub.cameraCount())
-        assertTrue(stub.hasMicrophone())
         assertFalse(stub.shouldPlaySpeaker())
         assertTrue(stub.isPreviewFromFrontCamera)
         assertFalse(stub.isLogging)
+    }
+
+    /**
+     * `hasMicrophone()` is the one value on this class that is not a stub constant: it asks
+     * `javax.sound.sampled.AudioSystem` for a mixer with a capture line, so its answer is a
+     * property of the machine, not of the implementation. `testStubInitialState` asserted it
+     * was `true`, which held on every developer's desktop and failed the moment the suite first
+     * ran on a CI runner — those have no sound card (2026-12-28).
+     *
+     * What the implementation actually promises is that the probe is safe: `AudioSystem` throws
+     * where there is no audio subsystem at all, and the `catch` turns that into `false` rather
+     * than letting it escape into call setup. That is what is worth protecting, and it is true
+     * with or without a microphone.
+     */
+    @Test
+    fun hasMicrophoneProbesTheHostWithoutThrowing() {
+        val stub = HardwareService()
+        // Two calls: the second would catch a probe that is only safe once (a cached throw).
+        val first = stub.hasMicrophone()
+        assertEquals(first, stub.hasMicrophone())
     }
 
     @Test

@@ -25,7 +25,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ci/** so a change to this file can prove itself on a branch instead of on main.
+    branches: [main, 'ci/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -42,24 +43,44 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      # JVM target is 17 and AGP 8.7.3 wants 17; see CLAUDE.md "Key Tech Versions".
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      # JDK 21, not 17. CLAUDE.md's "JVM target 17" is the bytecode level the Kotlin and Java
+      # compilers emit; it says nothing about the JDK Gradle itself runs on. This project is
+      # developed against Android Studio's bundled JBR 21, and Robolectric needs a real Java 21
+      # to build a sandbox for `ROBOLECTRIC_SDK = 36` — on 17 every Robolectric class dies with
+      # "Android SDK 36 requires Java 21 (have Java 17)". Pinning 17 here made CI differ from
+      # every developer machine. jvmTarget stays 17 and is unaffected.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       # The runner ships an Android SDK and exports ANDROID_HOME, which Gradle reads when
       # there is no local.properties — and local.properties is gitignored, so there is none.
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
+
+      # The desktop suite needs a display, and a GitHub runner has none. It is not only the
+      # Compose UI tests: on desktop, resolving a string resource reaches Compose's density
+      # calculation, which asks AWT for the screen resolution and throws HeadlessException
+      # without one. In a ViewModel that throw is swallowed inside `launch`, so the symptom is
+      # an empty display name or a null error message rather than a stack trace — the same way
+      # the missing Android resource Context presented in November (see PlatformTestKoin.android.kt).
+      # Without Xvfb, 16 tests across five classes fail: TvCallScreenTest and TvHomeScreenTest
+      # throw outright, while ContactDetailsViewModelTest, GroupMemberBanTest and
+      # ImportAccountViewModelTest report wrong values. Verified by unsetting DISPLAY locally.
+      # Installed explicitly rather than trusted to the runner image.
+      - name: Install Xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
 
       # Run the suites before the assemblies: a failing test is the more informative failure,
       # and this way it is not hidden behind a compile step that takes longer.
       - name: Shared tests (common + desktop, incl. Compose UI tests)
-        run: ./gradlew :shared:desktopTest --console=plain
+        run: >
+          xvfb-run -a --server-args="-screen 0 1920x1080x24"
+          ./gradlew :shared:desktopTest --console=plain
 
       - name: Shared tests on the Android actuals (Robolectric)
         run: ./gradlew :shared:testDebugUnitTest --console=plain
@@ -73,10 +94,44 @@ jobs:
       - name: E2E harness modules
         run: ./gradlew :e2e-protocol:assemble :e2e-runner:assemble --console=plain
 
+      # Annotations, so a failure is legible from the run and the pull request without
+      # downloading anything. The artifact below keeps the full HTML and stack traces.
+      - name: Report failing tests
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET, os
+          rows = []
+          for p in glob.glob('shared/build/test-results/**/*.xml', recursive=True):
+              try:
+                  tree = ET.parse(p)
+              except ET.ParseError:
+                  continue
+              for tc in tree.iter('testcase'):
+                  for fl in list(tc.iter('failure')) + list(tc.iter('error')):
+                      first = (fl.text or fl.get('message') or '').strip().splitlines()
+                      rows.append((
+                          (tc.get('classname') or '?').split('.')[-1],
+                          tc.get('name') or '?',
+                          first[0][:300] if first else (fl.get('message') or '')[:300],
+                      ))
+          rows.sort()
+          for cls, name, msg in rows:
+              # One annotation per failure; newlines are not allowed in a workflow command.
+              print(f"::error title={cls}::{name} - {msg}".replace(chr(10), ' '))
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a') as fh:
+                  fh.write(f"## {len(rows)} failing test(s)\n\n")
+                  for cls, name, msg in rows:
+                      fh.write(f"- **{cls}.{name}** - {msg}\n")
+          print(f"{len(rows)} failing test(s)")
+          PY
+
       # Both suites' HTML and XML, so a failure can be read without reproducing it locally.
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: |
