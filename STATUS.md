@@ -82,10 +82,14 @@ See `doc/apple-bridge-rebuild.md`.
   `doc/gap-analysis-2026-12.md` § C.
 - **Message threads** — upstream has thread state and a threading test; jami-kmp has no reference
   to `threadId` anywhere. Open and unstarted.
-- **Contact lists** — genuinely blocked: `getContactMetadata`/`setContactMetadata` are absent
-  from both the 712 bindings and the installed library's exports. Upstream also renamed these
-  from "labels" to "lists" and aligned the storage key with Qt, so the November punch list's
-  naming is now wrong. Needs the daemon to move first.
+- **Contact lists** — blocked on one scoped daemon bump, now measured. The official cx.ring 509
+  library *does* export `getContactMetadata`/`setContactMetadata` (743 exports against the 712 the
+  bindings declare), so the bump unblocks this and nothing else of substance. It costs regenerated
+  bindings plus five renamed call sites — the four `ExposedService` → `SharedService` calls and
+  `Callback_onConferenceInfosUpdated` — each a rename that aborts at startup rather than failing to
+  compile. `doc/daemon-upgrade.md` → "What moving to 509 means". Note the daemon treats contact
+  metadata as *account-private* registers never shared with the contact, so "lists" are private
+  annotations, not a shared property.
 - **Chat plugins** — Jami plugin system not ported to KMP. Menu item shows a "not yet supported" snackbar.
 - **OsmMapView (Desktop/macOS)** — no viable JVM or AppKit map library in scope; shows coordinate text instead of a map.
 - **Desktop DaemonBridge** — all 100+ methods are no-ops. Architectural blocker: SWIG-generated JNI classes conflict with KMP's Android plugin, requiring a separate JVM module. Deprioritised.

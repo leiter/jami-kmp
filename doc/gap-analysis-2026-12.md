@@ -156,31 +156,42 @@ Worth recording as checked, since assuming either way is how § B happened.
 - **`444aae0ec` "tv: request camera permission for video calls"** — no TV surface here yet. This
   is a known pitfall for `doc/plan_tv.md` rather than a gap.
 
-## F. The daemon, which is the thing to decide
+## F. The daemon — the question is now answered
 
-The two projects are still not on the same daemon, and this window widened it: upstream moved its
-pin twice and now runs `9096f4f3f`, while jami-kmp runs the library from the official cx.ring
-**507** APK (712 exports, matching its bindings exactly).
+The two projects are still not on the same daemon: upstream moved its pin twice this window and
+runs `9096f4f3f`, while jami-kmp runs the library from the official cx.ring **507** APK.
 
-That library is what makes the gap list above shaped the way it is — feeds unblocked, contact
-lists blocked — so the single highest-leverage non-Mac action is **extracting the library from the
-official 509 APK and checking its exports against the bindings**. If `ContactMetadata` appears, the
-contact-lists work unblocks and the bindings need regenerating; if the export count has moved, the
-bindings must be regenerated regardless, and `swarmLoaded`/`SharedService` are the known breaks
-(`doc/daemon-upgrade.md` → "STATE"). `official-apks/` currently holds 503 and 507 only.
+**Measured on 2026-12-28** by downloading the official **509** APK and diffing its exports (full
+write-up in `daemon-upgrade.md` → "What moving to 509 means"; library archived, not installed):
 
----
+    507: 712 JNI exports        509: 743
+
+- **It unblocks contact lists.** `getContactMetadata`/`setContactMetadata` are present, with
+  `getAccountMetadata`/`setAccountMetadata`, two new callbacks, and a `BlobMap` container. The
+  daemon's own comments describe contact metadata as *account-private binary registers attached to
+  a contact, synced only to this account's own devices and never shared with the contact* — a
+  private annotation store, which is the right shape for lists and not what "labels" implied.
+- **It costs five call sites plus regenerated bindings.** `addExposedService`,
+  `getExposedServices`, `removeExposedService` and `updateExposedService` are gone, renamed to
+  `SharedService` — jami-kmp calls all four — and `Callback_onConferenceInfosUpdated` lost its
+  `on` prefix. All five are renames, so nothing warns: the app links and aborts at startup. 743 ≠
+  712 means the bindings must be regenerated regardless.
+- **Feeds do not need it.** The 1-argument `startFeedConversation` that 507 exports is still
+  there; 509 only adds an overload taking a profile and an invite-all-contacts flag.
+
+So § C's shape is confirmed from the library rather than inferred: feeds ready now, contact lists
+behind one scoped bump that buys exactly that feature and two callbacks.
 
 ## Punch list
 
 | # | Item | Blocked by | Size |
 |---|---|---|---|
 | 1 | **Feeds** — resample upstream's six commits | nothing | large |
-| 2 | **Extract and verify the cx.ring 509 library** | nothing | small |
+| 2 | ~~Extract and verify the cx.ring 509 library~~ | **done 2026-12-28** | — |
 | 3 | **Message threads** | nothing | medium |
 | 4 | **Bodo (`brx`) and Odia (`or`) locales** | nothing | trivial |
 | 5 | Small unused daemon APIs (§ C) | nothing | trivial each |
-| 6 | **Contact lists** (as `lists`, with Qt's key) | item 2 | medium |
+| 6 | **Contact lists** (as `lists`, with Qt's key) | the 509 bump — scoped, see below | medium |
 | 7 | **Plugin system** | a product decision | large |
 | 8 | Android-17 backup hardening | the AGP 9 stage (needs a Mac) | small |
 

@@ -65,6 +65,67 @@ Counts on the libraries kept in `../so-archive/` (see its README):
 `x86_64/` in `android-app/src/androidMain/jniLibs/` still holds the February 2026 libraries and is
 stale; only `arm64-v8a` has been brought forward.
 
+## What moving to 509 means — measured, 2026-12-28
+
+The official **cx.ring 509** APK (`20261218-01`, F-Droid) was downloaded and its library compared
+symbol-by-symbol against the 507 library this repo runs. The result is the concrete answer to "what
+does the next bump cost and buy", replacing the guesswork this document carried before. The library
+is archived at `../so-archive/official-cx.ring-509-arm64/` and is **not installed**.
+
+    507: 712 JNI exports      (pairs with the committed bindings)
+    509: 743 JNI exports      (does not — would abort in JNI_OnLoad)
+
+### It buys: contact and account metadata — and that is what unblocks contact lists
+
+Six new entry points plus the container they need:
+
+- `getContactMetadata` / `setContactMetadata`, `getAccountMetadata` / `setAccountMetadata`
+- the `ContactMetadataChanged` and `AccountMetadataChanged` callbacks
+- `BlobMap`, a new SWIG container (15 of the 38 new symbols are its iterator plumbing) carrying the
+  `MetadataMap` these APIs take
+
+Read the daemon's own header comments before designing anything on this: contact metadata is
+**account-private binary registers attached to an active contact, synchronized only with this
+account's own devices and never shared with the contact**. Removing or banning a contact discards
+it silently; re-adding starts empty; device syncs and account archives carry it. Writes are a
+PATCH with per-key millisecond stamps, and a successful no-op returns true *without* emitting the
+change callback. So this is a private annotation store, not a shared property — which is exactly
+the right shape for contact lists, and quite different from what a name like "labels" suggests.
+
+Also new: a `conversationAdded` conversation callback, an `outgoingFileTransferEvent` transfer
+callback, and a second `startFeedConversation` overload taking `(accountId, profile,
+inviteAllContacts)` — the 1-argument form that 507 exports is still there, so **feeds do not need
+this bump** (see `plan_feeds.md`); the overload only adds creating a feed with a profile and
+inviting current *and future* contacts without enrolling them until they subscribe.
+
+### It costs: five call sites that break, and regenerated bindings
+
+Seven symbols disappear, and jami-kmp calls five of them:
+
+| Gone in 509 | Replacement | jami-kmp calls it |
+|---|---|---|
+| `addExposedService` | `addSharedService` | **yes** |
+| `getExposedServices` | `getSharedServices` | **yes** |
+| `removeExposedService` | `removeSharedService` | **yes** |
+| `updateExposedService` | `updateSharedService` | **yes** |
+| `Callback_onConferenceInfosUpdated` | `Callback_conferenceInfosUpdated` | **yes** (the `on` prefix is dropped) |
+| `startFeedConversation` (1-arg symbol) | two SWIG overloads | not yet |
+
+This confirms the long-standing note that `ExposedService` became `SharedService`: it is now
+measured rather than expected. The rename is mechanical, but it is a *rename*, so nothing warns —
+the app links and then aborts at startup.
+
+**The bindings must be regenerated** regardless of the renames, because 743 ≠ 712 and the pairing
+is checked by count. Everything in "What the newer daemon requires" below still applies, including
+the `swarmLoaded` fifth-argument change.
+
+### Reading of it
+
+This is a real piece of work, not a drop-in: regenerate 743 bindings, fix five call sites, re-verify
+the pairing, and re-test calls on hardware — against a verification queue that is already deferred.
+It buys exactly one blocked feature (contact lists) plus two callbacks. So it is worth doing
+deliberately, and worth **not** coupling to feature work that does not need it.
+
 ## Why this document exists
 
 Not to be confused with `plan_daemon_stability_sync.md` (2026-09-06), which is about *how* this
