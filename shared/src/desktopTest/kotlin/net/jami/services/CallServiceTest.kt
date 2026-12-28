@@ -10,9 +10,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class CallServiceTest {
+
 
     private fun createTestCallService(
         daemonBridge: StubDaemonBridge = StubDaemonBridge()
@@ -305,6 +307,37 @@ class CallServiceTest {
         // Wait for the mute update to be emitted
         val updatedCall = service.callUpdates.first { it.daemonId == "call123" && it.isVideoMuted }
         assertTrue(updatedCall.isVideoMuted)
+    }
+
+    /**
+     * A received [Call] is the service's own live object, not a snapshot of it.
+     *
+     * Found while fixing the update/list ordering on 2026-12-28. `_callUpdates` has `replay = 1`
+     * and `onCallStateChanged` mutates the call in place, so the value in the replay cache
+     * changes status underneath anyone holding it: `callUpdates.first { it.callStatus == OVER }`
+     * can be satisfied by an *earlier* emission the instant the service mutates it, before the
+     * end of the call has actually been handled.
+     *
+     * Recorded, not fixed. Making the flow carry snapshots touches every consumer of `Call` and
+     * is not part of a flaky-test fix. Until then, a consumer cannot get the status-at-emission
+     * from this flow, and a test must await `currentCalls` rather than match on a received call's
+     * status — which is what `testOnCallEnded` would otherwise be doing.
+     */
+    @Test
+    fun aReceivedCallIsTheServicesLiveObject() = runTest {
+        val service = createTestCallService()
+
+        service.onIncomingCall("account1", "alias_probe", "jami:peer", emptyList())
+        val announced = service.callUpdates.first { it.daemonId == "alias_probe" }
+        val listed = service.currentCalls.value.first { it.daemonId == "alias_probe" }
+
+        // One instance, held by both the flow and the list.
+        assertSame(announced, listed)
+
+        // So ending the call changes what the earlier emission reports about itself.
+        service.onCallStateChanged("account1", "alias_probe", "OVER", 0)
+        service.currentCalls.first { calls -> calls.none { it.daemonId == "alias_probe" } }
+        assertEquals(Call.CallStatus.OVER, announced.callStatus)
     }
 
     @Test

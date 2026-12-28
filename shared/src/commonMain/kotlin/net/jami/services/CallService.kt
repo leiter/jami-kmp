@@ -761,16 +761,18 @@ class CallService(
                 }
 
                 if (call != null) {
-                    _callUpdates.emit(call)
-                    updateCurrentCalls()
-
+                    // Teardown, then the published list, then the event — see the note on
+                    // [updateCurrentCalls]. Announcing an OVER call while it is still in
+                    // `currentCalls` told every consumer "this ended" about a call they could
+                    // still find listed as active.
                     if (call.callStatus == CallStatus.OVER) {
                         calls.remove(call.daemonId)
                         conferences.remove(call.daemonId)
                         call.daemonId?.let { locallyPlacedCalls.remove(it) }
                         call.daemonId?.let { clearInCallMessages(it) }
-                        updateCurrentCalls()
                     }
+                    updateCurrentCalls()
+                    _callUpdates.emit(call)
                 }
             }
         }
@@ -814,8 +816,8 @@ class CallService(
                     // or announced in some other race: take it down for every consumer.
                     calls.remove(callId)?.let { announced ->
                         announced.setCallState(CallStatus.OVER)
-                        _callUpdates.emit(announced)
                         updateCurrentCalls()
+                        _callUpdates.emit(announced)
                     }
                 }
                 daemonBridge.refuse(accountId, callId)
@@ -826,8 +828,8 @@ class CallService(
             mutex.withLock {
                 val medias = mediaList.map { Media(it) }
                 val call = addCall(accountId, callId, peerUri, Direction.INCOMING, medias)
-                _callUpdates.emit(call)
                 updateCurrentCalls()
+                _callUpdates.emit(call)
             }
             // Auto-answer outside the lock to allow the accept() call to also acquire it
             val callSettings = settingsRepository.callSettings.value
@@ -1041,9 +1043,9 @@ class CallService(
                     val lastCall = remaining.first()
                     lastCall.confId = null
                     conferences.remove(confId)
-                    _callUpdates.emit(lastCall)
                     updateCurrentCalls()
                     updateCurrentConferences()
+                    _callUpdates.emit(lastCall)
                     return@withLock
                 }
                 _conferenceUpdates.emit(conf)
@@ -1152,6 +1154,21 @@ class CallService(
         return call
     }
 
+    /**
+     * Publish the call list.
+     *
+     * **Call this before emitting on `_callUpdates`, never after.** `emit` suspends until
+     * subscribers have received the value, so a consumer woken by an update and reading
+     * [currentCalls] runs while the emitter is still inside `emit` — it would see the list as it
+     * was *before* the event it was just handed. `callUpdates` has several independent consumers
+     * (the notification via `ConversationFacade`, the call UI, Android's Telecom
+     * `ConnectionService`, iOS CallKit), and each of them is entitled to read consistent state.
+     *
+     * This was the wrong way round at four sites until 2026-12-28, where it surfaced as
+     * `CallServiceTest.testOnCallEnded` failing on a loaded CI runner after passing locally and
+     * on five earlier runs — the test asserted exactly this guarantee and the code did not make
+     * it.
+     */
     private fun updateCurrentCalls() {
         _currentCalls.value = calls.values.toList()
     }
