@@ -300,7 +300,14 @@ class ContactDetailsViewModel(
                 val canAddMember = conversation?.canAddMember() != false
                 val canBanUnbanMember = conversation?.canBanUnbanMember() != false
                 val canUpdateProfile = conversation?.canUpdateProfile() != false
-                val canLeave = conversation?.canLeave() != false
+                // Not conversation.canLeave(). Leaving is removeConversation(), a local
+                // removal, and the daemon reports no `leave` grant on a feed — so gating on
+                // one made a feed impossible to leave for everybody, admin and follower alike
+                // (measured 2026-12-29, doc/verification-queue.md entry 16). The reference has
+                // no `leave` permission at all: ConversationActionsFragment always shows the
+                // control and calls removeConversation, which is what we call too. Leave() and
+                // canLeave() stay for the daemon key they name; nothing reads them now.
+                val canLeave = conversation?.isSwarm != false
                 val memberUris = if (isSwarm) {
                     conversation!!.roles.keys.toList()
                 } else emptyList()

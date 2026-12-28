@@ -113,6 +113,22 @@ open class FeedDetailsAffordancesTest {
         assertTrue(state.isGroup, "gates block and delete")
     }
 
+    /**
+     * The reference has no `leave` permission at all — `ConversationActionsFragment` always
+     * shows the control and calls `removeConversation`, which is what we call too. Gating ours
+     * on the daemon's `leave` grant made a feed unleavable for everybody, because the daemon
+     * reports no such grant on one.
+     */
+    @Test
+    fun aFeedCanBeLeft() = runTest {
+        assertTrue(detailsFor(MODE_FEED).state.value.canLeave)
+    }
+
+    @Test
+    fun aGroupCanBeLeftToo() = runTest {
+        assertTrue(detailsFor(MODE_GROUP).state.value.canLeave)
+    }
+
     @Test
     fun aGroupKeepsItsCallButtonsButNotTheContactActions() = runTest {
         val state = detailsFor(MODE_GROUP).state.value

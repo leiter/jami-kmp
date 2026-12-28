@@ -314,28 +314,34 @@ ships).
     because it picks a member from the contact list rather than accepting typed input, and
     changing that is a UI redesign rather than a fix.
 
-16. **A feed cannot be left** (found 2026-12-29). `canLeave` keys off the daemon's `leave`
-    grant, and the daemon does not give one for a feed. Measured on the Pixel 7a, the same
-    account, two conversations side by side:
+16. ~~**A feed cannot be left**~~ — **found and fixed 2026-12-29**, within hours of being
+    written down. `canLeave` was gated on the daemon's `leave` grant, and the daemon reports
+    none for a feed. Measured on the Pixel 7a, one account, two conversations:
 
         group  [text, textReply, file, fileReply, reaction, hostConference, edit, delete,
                 deleteFile, createDocument, deleteDocument, leave, addMember]
         feed   [text, textReply, file, fileReply, reaction, edit, delete, deleteFile,
                 addMember, banUnbanMember, updateProfile]
 
-    The group has `leave`; the feed has none. The follower's set on the Pixel 2 has none
-    either, so this is not an admin-versus-member distinction: **nobody can leave a feed from
-    the UI**, and a follower who wants out of an announcement space has no way to take it.
+    The follower's set on the Pixel 2 had none either, so it was not admin-versus-member:
+    nobody could leave a feed, and a follower had no way out of an announcement space.
 
-    `leave_feed`, `leave_feed_title` and `leave_feed_message` are wired behind that grant and
-    are therefore **unreachable code today** — correct as far as it goes, never once rendered.
-    They are upstream's own keys, and upstream having them suggests it expects a feed to be
-    leavable, so the likeliest explanations are a newer daemon than the cx.ring 507 library in
-    the tree, or a different call upstream uses for this. Neither is established here.
+    **The gate was ours.** The reference has no `leave` permission in its enum at all —
+    `ConversationPermission` there stops at the document grants, and nothing in it reads a
+    `canLeave`. `ConversationActionsFragment` always shows the control, labels it `leave_feed`
+    for a feed, and calls `removeConversation`. Ours calls `removeConversation` too: the gate
+    sat over a **local removal**, keyed to a daemon grant that governs something else. So this
+    was never the cx.ring 507 library, and the 509 bump would not have answered it — reading
+    the reference did.
 
-    What to settle, in order: whether a later libjami grants `leave` on a feed (the 509 bump in
-    STATUS.md would answer it); failing that, what jami-client-android actually calls when its
-    "Leave Feed" is tapped. Only then is it clear whether this is our gap or the daemon's.
+    Now gated on `isSwarm`. `ConversationPermission.Leave` and `Conversation.canLeave()` are
+    left in place for the daemon key they name; nothing reads them. Verified on the device:
+    "Leave Feed" renders on a feed's details, which also makes `leave_feed` the first of those
+    three strings to have been seen at all.
+
+    Still open, and small: the feed strings render in English on a German device. Upstream has
+    no German for `leave_feed`, `leave_feed_title`, `leave_feed_message` or `feed_name` either,
+    so `sync_android_strings` has nothing to import and it needs hand-translation.
 
 ---
 
