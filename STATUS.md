@@ -1,10 +1,15 @@
 # Jami KMP - Implementation Status
 
-**Last Updated:** 2026-12-08 (counts, the Android daemon-library state and the iOS daemon revision
-re-checked against the code and the tree; no code has changed since 2026-11-27 `3f7bb3a`. iOS is on
-daemon `8e1637a66`, *not* `4117f880c`, which broke calls — the header said otherwise until today.
-The current open-task list is `doc/open-tasks-2026-11-24.md`; everything owed a device verdict is
-collected in `doc/verification-queue.md`, deliberately deferred)
+**Last Updated:** 2026-12-28. Counts recounted against the source today and corrected — the
+2026-12-08 figures were taken three days before collaborative documents landed, so every one of
+them was low. The 2026-12-08 header also said "no code has changed since 2026-11-27", which
+stopped being true on 2026-12-11; a "nothing has changed" claim in a header ages badly and is not
+repeated here. iOS is on daemon `8e1637a66`, *not* `4117f880c`, which broke calls.
+
+Where to look: the open-task list is `doc/open-tasks-2026-11-24.md`; everything owed a device
+verdict is in `doc/verification-queue.md`, deliberately deferred; `doc/README.md` says which of
+the 57 documents are current and which are history.
+
 **Version:** In Development
 **Primary Platforms:** Android, iOS
 
@@ -45,6 +50,18 @@ See `doc/apple-bridge-rebuild.md`.
     — see `doc/findings-protocol-2026-11.md` → "Video call test session (build 48…)" for the
     symptom/cause table, and `~/.claude/plans/ios-video-receive-end.md` for the plan items.
   - PiP still not done. See `doc/ios-video-pipeline.md` §0.
+- **Android backup — closed for cloud 2026-12-28; device-to-device transfer deliberately off.**
+  The manifest declared `allowBackup="true"` with no rules of any kind, so Android auto-backup
+  was free to copy the daemon's files directory — account private keys, every swarm's git
+  repository, the message history and the SQLDelight database — to the user's Google Drive, and
+  to restore it onto another device, which would leave two devices presenting one identity.
+  `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml` now exclude every domain,
+  and `hasFragileUserData="true"` asks before data is removed on uninstall.
+  **Still open:** the reference client *does* permit device-to-device transfer, but only behind
+  `JamiBackupAgent`, which gates on the transfer flags, quiesces the daemon and stages what it
+  exports. That agent is not ported, so transfer stays excluded here — we are stricter than the
+  reference, on purpose. Porting it is the task if D2D transfer is ever wanted; account export
+  and device linking already move an account between devices with the daemon participating.
 - **Chat plugins** — Jami plugin system not ported to KMP. Menu item shows a "not yet supported" snackbar.
 - **OsmMapView (Desktop/macOS)** — no viable JVM or AppKit map library in scope; shows coordinate text instead of a map.
 - **Desktop DaemonBridge** — all 100+ methods are no-ops. Architectural blocker: SWIG-generated JNI classes conflict with KMP's Android plugin, requiring a separate JVM module. Deprioritised.
@@ -56,8 +73,8 @@ See `doc/apple-bridge-rebuild.md`.
 ## ✅ Fully Implemented & Working
 
 ### UI / Navigation
-- 32 screen files with type-safe navigation (32 routes), 20 ViewModels, 34 services
-  (recounted 2026-12-08)
+- 37 screen files with type-safe navigation (33 routes), 23 ViewModels, 36 services
+  (recounted 2026-12-28)
 - Loading, Onboarding, and Main navigation graphs
 - Material 3 design with JamiTheme (semantic + component token layers)
 - Reusable UI components (buttons, inputs, avatars, dialogs, etc.)

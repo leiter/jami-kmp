@@ -384,6 +384,14 @@ capabilities and no audio devices, while the Android `HardwareService` seeds `co
 from a live snapshot in `init` and routes the speaker via `availableCommunicationDevices` — so
 unconfigured it came up offline and refused the speaker.
 
-**Still open:** the Robolectric SDK is pinned to 34 rather than the project's `compileSdk` 36,
-because Robolectric ships a prebuilt runtime per API level and lags the SDK. Nothing here
-branches on 34 versus 36.
+**~~Still open:~~ closed 2026-12-08, and this note was stale until 2026-12-28.** The Robolectric
+SDK was pinned to 34 while 4.14.1 shipped no runtime past API 35. Robolectric 4.16.1 landed on
+2026-12-08 and the pin went to the project's `compileSdk`: `ROBOLECTRIC_SDK = 36` in
+`RobolectricAndroidActualsTest.kt`, with three TV classes carrying `@Config(sdk = [36])` of
+their own. `STATUS.md` has said so since; this line had not caught up.
+
+Worth knowing rather than rediscovering: **SDK 36 is why the build needs JDK 21.** Robolectric
+refuses to build a sandbox for it on anything older — "Android SDK 36 requires Java 21 (have
+Java 17)" — which is a different thing from the project's `jvmTarget`, still 17. Locally that
+is invisible because `JAVA_HOME` is Android Studio's bundled JBR 21; it surfaced the first time
+CI ran on a JDK of its own (2026-12-28), and `.github/workflows/ci.yml` now sets up 21.

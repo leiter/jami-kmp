@@ -1,5 +1,29 @@
 # Known Issues
 
+## Two claims in `../gap-analysis-2026-11.md` are wrong
+
+**Status:** Noted 2026-12-28, the file itself not edited (it lives outside this repository)
+**Impact:** Both would misdirect planning, in opposite directions
+
+- **"Feeds depend on daemon support that neither checkout has"** (punch list P3 #6). They do not.
+  `startFeedConversation` is in the committed SWIG bindings
+  (`shared/src/androidMain/java/net/jami/daemon/JamiService.java`) and in
+  `conversation_interface.h` for the Apple side. Feeds are callable on the library already in
+  the tree. Upstream has since shipped the whole feed UI — post cards with inline comments,
+  attachments, membership-notice filtering, invitation retention — in six commits in December
+  2026, so the reference implementation now exists too. This is an unblocked feature, not a
+  blocked one.
+- **"Localization: 95 vs 113, ~18 behind"** (section B). Nearer two. Six of those eighteen are
+  not locales at all — `values-night`, `values-v27`, `values-v29`, `values-sw600dp`,
+  `values-w820dp`, `values-h500dp-land` are Android resource qualifiers — and most of the rest
+  are region or BCP-47 variants that compose-resources spells differently. The genuinely missing
+  languages are Bodo (`brx`) and Odia (`or`).
+
+Also worth carrying: **contact labels were renamed to "lists" upstream** (`contacts: rename
+labels to lists`, `contacts: use the same list key as Qt`). Building P2 #2 from the gap analysis
+as written would use the wrong name and the wrong storage key. It remains blocked here anyway —
+`setContactMetadata` is absent from the 712-native bindings in the tree.
+
 ## Web/JS target does not compile
 
 **Status:** Open, not scheduled (2026-12-28)
