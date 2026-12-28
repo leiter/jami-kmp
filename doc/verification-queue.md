@@ -250,35 +250,55 @@ ships).
     - During a transfer the **daemon must be down**: no calls ring, and a push arriving mid-way
       does not start it (`RuntimeServiceGuard` should log the rejected start).
 
-14. **Feeds** (built 2026-12-28, `doc/plan_feeds.md`, all six phases on `main` and CI-green).
-    Needs two phones. Creating a feed is Android-only, so the Pixel 7a creates and the Pixel 2
-    follows — the roles are not interchangeable here. The daemon call is present in the installed
-    cx.ring 507 library (`nm -D` finds one `FeedConversation` symbol), so this is expected to
-    work; that expectation is exactly what has never been tested.
-    - **Creating one at all.** "New Feed" beside "New Group" in search, a name and description,
-      then the feed opens. The name must actually be *on* it: the id comes back from the daemon
-      before the name is written, and those are two steps. If the name is missing but the feed
-      exists, the profile write failed — tap Create again and confirm a **second feed is not
-      made** (`NewConversationViewModel` holds the id for this; the test is a unit test, so the
-      daemon's half of it is unverified).
-    - **A post renders as a card, not a bubble**, and a reply renders as a comment collapsed
-      under it with a count. Expanding keeps its place in the list while more posts arrive.
-    - **Attachments behave identically in a post and in a comment** — same open, save, share and
-      long-press menu. They render from one slot, so a divergence here would mean the slot is not
-      reaching one of the two paths. This is the thing upstream needed a follow-up commit for.
-    - **The invitation.** The second phone is invited, and the feed appears under "Joinable
-      feeds" rather than among conversation requests. After **leaving** it, the invitation is
-      still there and still joinable until accepted or dismissed.
-    - **A feed whose history is only membership notices must not stay blank.** Join a feed that
-      has had members come and go but few posts; the list draws nothing at first and must page
-      itself until posts appear. If it stays empty, `shouldPageWithoutScrolling` is not firing —
-      and it will look like a sync failure, not a paging one.
-    - **The Feeds filter** shows only feeds, and the **Groups filter does not list them**.
-    - **A follower who may comment but not post** sees the composer say "Write a comment" only
-      when replying, and cannot post at top level. This is the whole point of an announcement
-      space and rests on `sendText`/`sendTextReply` being reported separately by the daemon —
-      worth checking the daemon actually does so for a feed, since the client's half is tested
-      and the daemon's is assumed.
+14. ~~**Feeds**~~ — **mostly verified on hardware 2026-12-28.** Pixel 7a (`unitedhumans`) as
+    the feed owner, Pixel 2 (`peace4us`) as the follower, driven over adb with
+    `scripts/uiprobe` (see `doc/device-testing.md`). Everything below was watched on the
+    screens, not inferred. The run log and screenshots are in `tmp/uiprobe/s5/`, which is
+    gitignored, so the verdicts rather than the artefacts are what survive here.
+    - **Creating one** — verified. "New Feed" sits beside "Neue Gruppe" in search and renders in
+      **English on a German device**, because the feeds keys have no `values-de` entry. Create is
+      correctly **disabled while the name is blank**. The feed opened with its name on it, so the
+      two-step id-then-profile write succeeded first time. *The retry-makes-no-second-feed path
+      was therefore never exercised — it still rests only on its unit test.*
+    - **A post renders as a card** — verified. The card carries the post, "No comments yet" and a
+      "Comment" action; a comment collapses under it as "1 comment" / "2 comments" (the plural
+      resolves), expands to "Hide comments", and the comment shows its reply quote.
+    - **Attachments identical in a post and a comment** — **NOT tested.** Only text was sent.
+    - **The invitation** — **partly verified.** The second phone was invited, the request arrived,
+      and accepting it joined the feed with its name and full history, comment included. But the
+      request appeared as an ordinary conversation request showing the *inviter's* name and
+      fingerprint, under no heading and **not** named for the feed. The "Joinable feeds" heading
+      only renders when both kinds of request are pending at once, which never happened here, so
+      **whether `requestMode` reaches the UI is still undemonstrated** — it was neither confirmed
+      nor refuted. Needs a device holding a feed request and a conversation request together.
+      The leave-and-still-joinable half was not tested either.
+    - **A feed of only membership notices must not stay blank** — **NOT tested.** The feed had a
+      post from the start, so `shouldPageWithoutScrolling` never had to fire.
+    - **The Feeds filter** — verified. The Feeds chip appears only once a feed exists, shows only
+      the feed, and the Groups filter correctly **excludes** it while still listing the group.
+    - **A follower who may comment but not post** — **verified, and the assumption behind it is
+      now observed.** The daemon reports the two permission sets separately for a feed:
+
+          owner     [text, textReply, file, fileReply, reaction, edit, delete,
+                     deleteFile, addMember, banUnbanMember, updateProfile]
+          follower  [textReply, fileReply, reaction, edit, delete, deleteFile]
+
+      `text` is absent for the follower and `textReply` is present. On the follower the composer
+      reads "In dieser Unterhaltung kann nicht geschrieben werden", switches to "Write a comment"
+      on tapping Comment, accepts the comment, and reverts to the disabled state afterwards. This
+      was the one piece of the feeds work that was flagged as assumed rather than observed.
+
+15. **Adding a member by registered name fails silently** (found 2026-12-28, the one real bug of
+    that run). In a feed's details, "Mitglied hinzufügen" accepts any non-empty text and enables
+    the confirm button. Typing a registered name produces, in the daemon log only:
+
+        E conversation_interface.cpp: addConversationMember: invalid contact URI `peace4us`
+
+    The dialog closes, nothing is added, and **the user is told nothing**. The same name resolves
+    fine in the main search field, which does do a name lookup, so the two entry points disagree.
+    Re-entering the 40-hex fingerprint worked immediately. Two things are wrong and either would
+    fix the symptom: the field should resolve a name the way search does, and a rejected add
+    should surface an error.
 
 ---
 

@@ -90,6 +90,20 @@ this reason.
 
 ---
 
+## Where the label rule does not apply
+
+The collaborative-document editor is a Quill page in a `WebView`. Its body is a single
+unlabeled `android.webkit.WebView` / `android.widget.EditText` filling
+`[0,415][1080,2337]` — one node, no label, not even `clickable`. There is nothing for
+`tap` to address, so the caret is placed with a bare `adb shell input tap` at a point
+**derived from that same dump**, and the text is read back from the `EditText` node's
+`text` attribute to confirm it landed.
+
+The toolbar above it is fine — `Fett`, `Kursiv`, `Unterstreichen` and the rest all carry
+content descriptions and resolve normally. It is only the document canvas that is opaque.
+
+---
+
 ## Safety
 
 `tap` refuses any label matching `DENY`, checked case-insensitively as a

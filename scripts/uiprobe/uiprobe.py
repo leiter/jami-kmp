@@ -145,7 +145,10 @@ DENY = [
     "verlassen",
     "delete conversation", "delete group", "delete feed",
     "unterhaltung löschen", "gruppe löschen", "feed löschen",
-    "clear history", "clear conversation", "verlauf löschen",
+    # "leeren" (empty) and "löschen" (delete) are both used by this UI: the feed
+    # options menu says "Verlauf leeren" while other screens say "löschen".
+    # Measured on device A, 2026-12-28 — the first list only had "löschen".
+    "clear history", "clear conversation", "verlauf löschen", "verlauf leeren",
     # Blocking and contact removal are local but need the peer to re-invite.
     # "block" also catches the German "blockieren" as a substring.
     "block", "unblock", "remove contact", "delete contact",

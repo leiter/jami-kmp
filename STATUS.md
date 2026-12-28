@@ -73,15 +73,23 @@ See `doc/apple-bridge-rebuild.md`.
   `FullRestoreDataInput` transport check on restore, and `onEstimateFullBackupBytes`. Both are
   marked in the source. **No transfer has been performed on hardware** — see
   `doc/verification-queue.md`.
-- **~~Feeds~~ — built 2026-12-28, never run on hardware.** All six phases of
+- **~~Feeds~~ — built and run on two phones, 2026-12-28.** All six phases of
   `doc/plan_feeds.md` are on `main` and CI-green: daemon mode 5, the posts-and-comments
   projection, post-card rendering, history paging, invitation grouping, and the creation flow
   with a Feeds filter. Creating one is **Android-only** — `supportsFeedCreation` is false where
   the bridge is a stub, and the entry point is left out there rather than offered as a button
   that does nothing; reading and taking part in someone else's feed works on every platform.
   Two upstream fixes turned out not to apply here and two defects upstream never had did:
-  see phases 4 and 5 in the plan. **No feed has been created or read on a device** — see
-  `doc/verification-queue.md` entry 14.
+  see phases 4 and 5 in the plan.
+  A feed was **created, posted to, commented on, invited to, joined and filtered on hardware**
+  (Pixel 7a + Pixel 2). The piece that had only ever been assumed is now measured: the daemon
+  reports `text` and `textReply` **separately** for a feed, so a follower genuinely gets
+  `[textReply, fileReply, reaction, edit, delete, deleteFile]` without `text`, and the
+  comment-only composer behaves accordingly. Still untested: attachments inside a post versus a
+  comment, a feed whose history is only membership notices, the create-retry path, and whether
+  the "Joinable feeds" heading ever renders — that last one needs a device holding a feed
+  request and a conversation request at the same time. See `doc/verification-queue.md` entry 14,
+  and entry 15 for the one bug the run found.
 - **Message threads** — upstream has thread state and a threading test; jami-kmp has no reference
   to `threadId` anywhere. Open and unstarted.
 - **Contact lists** — blocked on one scoped daemon bump, now measured. The official cx.ring 509
