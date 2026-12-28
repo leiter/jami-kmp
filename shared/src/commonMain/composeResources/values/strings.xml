@@ -997,6 +997,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
          does not. The
          English therefore differs from upstream's by that one character, so sync_android_strings
          will not match it and this plural's translations must be imported by hand or aliased. -->
+    <string name="joinable_feeds">Joinable feeds</string>
     <string name="feed_write_comment">Write a comment</string>
     <string name="feed_comment">Comment</string>
     <string name="feed_no_comments">No comments yet</string>

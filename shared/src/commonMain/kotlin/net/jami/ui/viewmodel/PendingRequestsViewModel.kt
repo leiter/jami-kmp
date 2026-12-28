@@ -24,6 +24,13 @@ data class PendingRequestItem(
     val displayName: String,
     val ringId: String,
     val avatarBytes: ByteArray? = null,
+    /**
+     * An invitation to a feed rather than to a conversation.
+     *
+     * Grouped apart in the list, because joining an announcement space is a different decision
+     * from accepting someone's conversation: it is not reciprocal and carries no contact.
+     */
+    val isFeed: Boolean = false,
 ) {
     // ByteArray equality would break equals; suppress
     override fun equals(other: Any?): Boolean {
@@ -37,7 +44,15 @@ data class PendingRequestItem(
 data class PendingRequestsState(
     val requests: List<PendingRequestItem> = emptyList(),
     val isLoading: Boolean = false,
-)
+) {
+    /** Invitations to feeds, shown under their own heading. */
+    val joinableFeeds: List<PendingRequestItem>
+        get() = requests.filter { it.isFeed }
+
+    /** Everything else: invitations to conversations and groups. */
+    val conversationRequests: List<PendingRequestItem>
+        get() = requests.filter { !it.isFeed }
+}
 
 class PendingRequestsViewModel(
     private val accountService: AccountService,
@@ -90,6 +105,7 @@ class PendingRequestsViewModel(
                             conversationUri = conv.uri,
                             displayName = contact.displayUsername.ifEmpty { contact.uri.rawRingId },
                             ringId = contact.uri.rawRingId,
+                            isFeed = conv.isFeedRequest,
                         ))
                     }
                 }
@@ -111,6 +127,11 @@ class PendingRequestsViewModel(
                             conversationUri = convUri,
                             displayName = contact.displayUsername.ifEmpty { fromUri.rawRingId },
                             ringId = fromUri.rawRingId,
+                            // Straight from the daemon's metadata: a request found by this poll
+                            // may never have passed through the live callback, so the model's
+                            // requestMode can be unset for it.
+                            isFeed = Conversation.Mode.fromDaemonOrNull(req["mode"]) ==
+                                Conversation.Mode.Feed,
                         ))
                     }
                 }

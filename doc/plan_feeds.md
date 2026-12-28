@@ -134,6 +134,32 @@ A feed left by a follower stays joinable until accepted or dismissed, which upst
 serialize against removal and readiness callbacks (`ad6af156b`). Reuses the existing request UI; a
 "Joinable feeds" grouping in the conversation list.
 
+**Done 2026-12-28.** As with phase 4, the hard part was already here and the gap was elsewhere.
+
+- **The serialization needs nothing.** `ad6af156b` is one line — `dispatch` →
+  `dispatchAndClose` on `conversationRemoved` — and `DaemonCallbacksImpl` already does exactly
+  that: a per-(account, conversation) FIFO route whose key is torn down after `Removed`, so a
+  later request for the same conversation starts a fresh generation instead of queueing behind a
+  dead one. Its comment already cites `ConversationCallbackDispatcher`. `removeSwarm` also leaves
+  `pending` untouched, so leaving a feed does not drop its invitation.
+- **The gap was that a feed invitation could not be told apart from any other.**
+  `seedPendingRequest` sets `Mode.Request` and discarded `metadata["mode"]`, so nothing
+  downstream could know what the invitation was *to* until it was accepted — and "Joinable feeds"
+  had nothing to filter on.
+
+The fix keeps the daemon's mode in `Conversation.requestMode`, which already existed for exactly
+this purpose with `Syncing`; its documentation now covers both placeholder states. `isFeedRequest`
+reads it, `PendingRequestItem.isFeed` carries it, and `PendingRequestsState` exposes
+`joinableFeeds` / `conversationRequests`.
+
+Two details worth keeping:
+
+- The daemon poll sets `isFeed` from the request metadata directly, not from the model: a request
+  that poll finds may never have passed through the live callback, so `requestMode` can be unset
+  for it.
+- The headings appear only when both kinds are present, and an unknown mode is never assumed to be
+  a feed — otherwise a stranger's conversation request would be filed under "Joinable feeds".
+
 ### 6. Creation and filtering
 
 A create-feed flow (name, then `startFeedConversation`) and a "Feeds" filter in the conversation

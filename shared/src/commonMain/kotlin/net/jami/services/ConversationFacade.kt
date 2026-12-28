@@ -1669,6 +1669,12 @@ class ConversationFacade(
         val conversation = account.getSwarm(conversationId)
             ?: account.newSwarm(conversationId, Conversation.Mode.Request)
         conversation.setMode(Conversation.Mode.Request)
+        // Keep what the daemon said this is an invitation *to*. Mode.Request overwrites it above
+        // because a pending request is a local state here, so without this the kind of
+        // conversation is only learned on accepting it — and a feed invitation cannot be told
+        // apart from a group one. Absent or unparsable metadata leaves it null rather than
+        // guessing a mode.
+        Conversation.Mode.fromDaemonOrNull(metadata["mode"])?.let { conversation.requestMode = it }
 
         // Set title/description from metadata if available
         val title = metadata["title"]

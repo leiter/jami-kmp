@@ -38,12 +38,17 @@ import jami_kmp.shared.generated.resources.block
 import jami_kmp.shared.generated.resources.decline
 import jami_kmp.shared.generated.resources.home_no_pending_requests
 import jami_kmp.shared.generated.resources.invitation_card_title
+import jami_kmp.shared.generated.resources.joinable_feeds
+import org.jetbrains.compose.resources.StringResource
+import jami_kmp.shared.generated.resources.invitation_card_title
 import net.jami.di.getViewModel
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.theme.rememberTvFocusMemory
 import net.jami.ui.theme.tvFocusRestorable
+import androidx.compose.foundation.lazy.LazyListScope
+import net.jami.ui.components.content.JamiSectionTitle
 import net.jami.ui.viewmodel.PendingRequestItem
 import net.jami.ui.viewmodel.PendingRequestsViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -104,23 +109,44 @@ fun PendingRequestsScreen(
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
-                items(state.requests, key = { it.conversationUri.uri }) { item ->
-                    PendingRequestRow(
-                        item = item,
-                        modifier = Modifier.tvFocusRestorable(
-                            requestFocusMemory,
-                            item.conversationUri.uri,
-                            initial = item == state.requests.firstOrNull(),
-                        ),
-                        onAccept = {
-                            viewModel.accept(item)
-                            onConversationOpened(item.conversationUri.rawRingId)
-                        },
-                        onRefuse = { viewModel.discard(item) },
-                        onBlock = { viewModel.block(item) },
-                    )
-                    HorizontalDivider(color = JamiTheme.colors.outline.copy(alpha = 0.5f))
+                // Headed only when both kinds are present: a single heading over a list that is
+                // all one kind says nothing the rows do not already say.
+                val grouped = state.joinableFeeds.isNotEmpty() &&
+                    state.conversationRequests.isNotEmpty()
+
+                fun LazyListScope.section(
+                    heading: StringResource,
+                    items: List<PendingRequestItem>,
+                ) {
+                    if (items.isEmpty()) return
+                    if (grouped) {
+                        item(key = "heading_${heading.key}") {
+                            JamiSectionTitle(title = stringResource(heading))
+                        }
+                    }
+                    items(items, key = { it.conversationUri.uri }) { item ->
+                        PendingRequestRow(
+                            item = item,
+                            modifier = Modifier.tvFocusRestorable(
+                                requestFocusMemory,
+                                item.conversationUri.uri,
+                                initial = item == state.requests.firstOrNull(),
+                            ),
+                            onAccept = {
+                                viewModel.accept(item)
+                                onConversationOpened(item.conversationUri.rawRingId)
+                            },
+                            onRefuse = { viewModel.discard(item) },
+                            onBlock = { viewModel.block(item) },
+                        )
+                        HorizontalDivider(color = JamiTheme.colors.outline.copy(alpha = 0.5f))
+                    }
                 }
+
+                // Feeds first: joining one is the lighter decision, and a follower who has just
+                // left a feed sees it still offered here rather than gone.
+                section(Res.string.joinable_feeds, state.joinableFeeds)
+                section(Res.string.invitation_card_title, state.conversationRequests)
             }
         }
     }

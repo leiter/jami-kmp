@@ -54,6 +54,13 @@ class Conversation(
     val modeFlow: StateFlow<Mode> = _mode.asStateFlow()
     val mode: Mode get() = _mode.value
 
+    /**
+     * The daemon's own mode, kept beside a local placeholder state.
+     *
+     * [mode] holds `Syncing` or `Request` for a conversation this client is still waiting on,
+     * and neither is a daemon mode, so the real one would otherwise be lost until the placeholder
+     * resolves. Null when unknown — an older daemon, or metadata that carried no mode.
+     */
     var requestMode: Mode? = null
         internal set
 
@@ -317,6 +324,17 @@ class Conversation(
      */
     val isFeed: Boolean
         get() = mode == Mode.Feed
+
+    /**
+     * A pending invitation to a feed, which groups apart from ordinary requests.
+     *
+     * Reads [requestMode] because [mode] cannot carry this: a pending request is held as
+     * [Mode.Request], a local state of this client rather than a daemon mode, so without the
+     * daemon's own mode kept beside it an invitation to a feed is indistinguishable from one to a
+     * group until it is accepted.
+     */
+    val isFeedRequest: Boolean
+        get() = mode == Mode.Request && requestMode == Mode.Feed
 
     val isSyncing: Boolean
         get() = mode == Mode.Syncing
