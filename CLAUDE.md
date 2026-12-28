@@ -52,14 +52,14 @@ jami-kmp/
 │       │   ├── model/        # Domain data classes (Account, Call, Conversation, …)
 │       │   │   ├── interaction/   # TextMessage, DataTransfer, CallHistory, …
 │       │   │   └── settings/      # @Serializable settings models
-│       │   ├── services/     # 34 services including ConversationFacade, SendQueueService
+│       │   ├── services/     # 36 services including ConversationFacade, SendQueueService
 │       │   ├── repository/   # SettingsRepository, DraftRepository
 │       │   ├── domain/       # Use cases
 │       │   ├── ui/
 │       │   │   ├── JamiApp.kt           # Root Compose entry point (all platforms)
-│       │   │   ├── navigation/          # Screen (32 routes), JamiNavigation
-│       │   │   ├── screens/             # 32 screen files
-│       │   │   ├── viewmodel/           # 20 ViewModels
+│       │   │   ├── navigation/          # Screen (33 routes), JamiNavigation
+│       │   │   ├── screens/             # 37 screen files
+│       │   │   ├── viewmodel/           # 23 ViewModels
 │       │   │   ├── components/          # Reusable components
 │       │   │   │   ├── actions/         # JamiButton, JamiIconButton, JamiFilterChip
 │       │   │   │   ├── content/         # JamiAvatar, JamiBadge, JamiToggle, JamiSectionTitle
@@ -69,7 +69,7 @@ jami-kmp/
 │       │   │   │   └── notification/    # JamiAlertDialog
 │       │   │   └── theme/               # JamiTheme, JamiColors, JamiTypography, ThemeTokens
 │       │   └── utils/        # Log, FileUtils, QRCodeUtils, HashUtils, StringUtils, …
-│       ├── commonTest/       # 112 test files (ViewModel + model + service + utility tests)
+│       ├── commonTest/       # 120 test files (ViewModel + model + service + utility tests)
 │       ├── androidMain/      # JNI bridge, Android services, SharedPreferences, JNI libs
 │       ├── iosMain/          # C interop bridge, Foundation/AVFoundation services
 │       ├── appleMain/        # Darwin code shared by iOS and macOS (DaemonBridge, Settings, utils)
@@ -95,10 +95,14 @@ jami-kmp/
 
 ### Key Tech Versions
 
-- Kotlin 2.1.20 · Compose Multiplatform 1.9.0 · Koin 4.1.0
+- Kotlin 2.2.21 · Compose Multiplatform 1.9.3 · Koin 4.1.0
 - Navigation Compose 2.9.1 · SQLDelight 2.0.2 · Coroutines 1.10.1
-- Android Gradle Plugin 8.7.3
+- Android Gradle Plugin 8.7.3 · Gradle 9.9.4
 - Android min/compile/target SDK: 24 / 36 / 36 · JVM target 17
+- **Gradle runs on JDK 21, not 17.** "JVM target 17" is the bytecode the compilers emit; it is
+  not the JDK the build runs on. `ROBOLECTRIC_SDK` is 36 and Robolectric refuses to build a
+  sandbox for that on anything older ("Android SDK 36 requires Java 21"). Locally this is
+  invisible because `JAVA_HOME` is Android Studio's bundled JBR 21.
 
 ---
 
@@ -155,6 +159,56 @@ The task is deliberately not wired into the build.
 
 ---
 
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push and pull request to `main`, and on `ci/**` so a
+change to the workflow can prove itself without going through `main`. One job, sequential steps:
+
+    :shared:desktopTest              common + desktop, Compose UI tests included
+    :shared:testDebugUnitTest        the common suite against the Android actuals, Robolectric
+    :android-app:assembleStandardDebug
+    :desktop-app:assemble
+    :e2e-protocol:assemble + :e2e-runner:assemble
+
+Run the same thing locally before pushing; the tasks are the whole gate, in that order.
+
+**It cannot see iOS or macOS.** Apple targets are host-disabled on a Linux runner, so their
+absence is silence, not a pass — they are still verified only on the Mac. The APK it builds has
+no `libjami-core-jni.so` (gitignored) and cannot run. Web/JS is excluded because `jsMain` does
+not compile.
+
+**Two environment facts the gate depends on**, both of which cost a red run to learn:
+
+- **Xvfb with a 24-bit screen.** The desktop suite needs a display, and not only for the Compose
+  UI tests: on desktop, resolving a string resource reaches Compose's density calculation, which
+  asks AWT for the screen resolution and throws `HeadlessException` without one. Inside a
+  ViewModel `launch` that throw is swallowed, so the symptom is an empty name or a null error
+  message, not a stack trace. `xvfb-run`'s default screen is 8-bit, which Skiko will not render
+  on, so the depth is explicit.
+- **JDK 21**, for the reason in "Key Tech Versions" above.
+
+A failing run emits one annotation per failing test plus a job summary, so a red run is legible
+from the run page and in a pull request without downloading the artifact. Full reports are
+uploaded as `test-reports` on failure.
+
+**Tests must not assert properties of the host.** Two did, and both passed everywhere until a
+runner ran them: one asserted the machine has a microphone, the other that a conversation row
+has four accessibility actions when a 1:1 has five.
+
+---
+
+## Documentation
+
+**`doc/README.md` says which of the 57 Markdown files describe the project as it is, and which
+are history.** Read it before trusting any document that is not named in this file — several
+carry dates in their filenames that say nothing about whether they are still true, and every
+count written before 2026-12-11 is low, because collaborative documents landed that day.
+
+When you write a document, give it a status line in its first three lines and add it to that
+index. When you supersede one, say so at the top of the file you superseded.
+
+---
+
 ## Known Gaps
 
 Current gaps and their status (push delivery, macOS unverified features, iOS video verification, desktop/web bridges, …) are tracked in **`STATUS.md` → "Known Gaps"**. Read it before starting work on any of those areas.
@@ -167,9 +221,11 @@ have been tried.
 
 ## Daemon Bridge
 
-The `DaemonBridge` expect class is the gateway to `libjami`. `DaemonBridgeApi` declares **168 methods**
-(plus **72** event methods in `DaemonCallbacks`), and the Android actual calls **156 distinct
-`JamiService.*` entry points** (all counted 2026-12-08). The older "235 methods" figure here counted
+The `DaemonBridge` expect class is the gateway to `libjami`. `DaemonBridgeApi` declares **183 methods**
+(plus **79** event methods in `DaemonCallbacks`), and the Android actual calls **171 distinct
+`JamiService.*` entry points** (all recounted 2026-12-28; the previous figures, 168/72/156, were
+taken on 2026-12-08, three days before collaborative documents landed and added 15 functions and
+7 callbacks — which accounts for the whole difference). The older "235 methods" figure here counted
 every `fun` declaration in `DaemonBridge.kt` — interface, callbacks and helpers together — so it is
 not comparable; count the interface body if you want to reproduce this one.
 
@@ -179,7 +235,7 @@ not comparable; count the interface body if you want to reproduce this one.
 | iOS | Kotlin/Native C interop via `JamiBridge.def` / `JamiBridgeWrapper.mm` | Working |
 | macOS | Kotlin/Native C interop, shared with iOS via `appleMain` | Runs (`macos-app/`); TestFlight 1.0 (1) on 2026-12-11; calls/video unverified — see `doc/plan_macos.md` |
 | Desktop | JVM FFI or socket bridge | No-op stubs (deprioritised) |
-| Web/JS | WebSocket / HTTP | REST stubs (experimental) |
+| Web/JS | WebSocket / HTTP | **Does not compile** — 107 errors in `jsMain`, see `doc/KNOWN-ISSUES.md` |
 
 When adding a new daemon capability, add the method to `DaemonBridge` and implement it in at minimum the Android and iOS source sets. Other platforms are best-effort.
 
