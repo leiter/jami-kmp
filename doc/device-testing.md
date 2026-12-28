@@ -90,6 +90,33 @@ this reason.
 
 ---
 
+## A measured regression expectation: the filter chips
+
+Stored pixels are an input to nothing, but they make a fair *expectation*. The home screen's
+filter chips are the one place this has already paid off.
+
+When the Feeds chip took the row to five, the fifth chip had nowhere to go — the row was a
+plain `Row(Modifier.fillMaxWidth())`, which squeezes rather than scrolls:
+
+| Chip | Pixel 7a, before | Pixel 2, before | After (LazyRow) |
+|------|------------------|-----------------|-----------------|
+| Alle / Ungelesen / Gruppen / Feeds | h=37 | h=43 | unchanged |
+| **Anfragen** | **90x79** (two lines) | **29x337** (a one-character sliver) | **113x43**, 203x43 once scrolled |
+
+The Pixel 2 is the harsher case only because of its 1.15 font scale.
+
+Two lessons worth keeping:
+
+- **`targets` prints centre points, not sizes.** Every dump of that screen looked fine; the
+  defect was invisible until the bounds were read as widths and heights. When checking layout
+  rather than behaviour, read `bounds`, not the target list.
+- **`targets` also omits text with no clickable ancestor.** An empty requests screen looked
+  blank in the target list and was nearly reported as a bug; the empty state
+  ("Keine ausstehenden Einladungen") was there all along, just not tappable. Dump every node
+  with a `text` or `content-desc` before concluding something is missing.
+
+---
+
 ## Where the label rule does not apply
 
 The collaborative-document editor is a Quill page in a `WebView`. Its body is a single
