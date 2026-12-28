@@ -65,7 +65,7 @@ See `doc/apple-bridge-rebuild.md`.
 - **Chat plugins** — Jami plugin system not ported to KMP. Menu item shows a "not yet supported" snackbar.
 - **OsmMapView (Desktop/macOS)** — no viable JVM or AppKit map library in scope; shows coordinate text instead of a map.
 - **Desktop DaemonBridge** — all 100+ methods are no-ops. Architectural blocker: SWIG-generated JNI classes conflict with KMP's Android plugin, requiring a separate JVM module. Deprioritised.
-- **Web/JS platform** — entire daemon bridge is REST stubs. Explicitly experimental; candidate for removal if a REST bridge server is not developed.
+- **~~Web/JS platform~~ — dropped 2026-12-28.** The Kotlin/JS target, `shared/src/jsMain` (44 files), the `web-app` module, `kotlin-js-store/` and `docs/REST_BRIDGE_API.md` were removed. The daemon bridge there was never more than REST stubs against a server that was never written, and the source set had stopped compiling (107 errors) while `commonMain` moved on. `git log` keeps all of it; reviving it starts with the bridge server, not the client.
 - **~~Sending into a not-yet-live 1:1 swarm~~ — closed 2026-09-18.** The daemon never delivers a message committed into a 1:1 swarm that has no peer device, so such sends are no longer handed to it: `SendQueueService` + `OutboxStore` hold them while the conversation is `Syncing` or the peer's role is `invited`, persist them, and send once the conversation is live — on `ConversationReady`, on the peer joining, or after the next smartlist load, so they survive a restart. Started from both hosts (`JamiApplication`, `IOSApplicationHelper`). Still outstanding: UI-driven verification on real devices — the `send-before-member-join` e2e scenario bypasses the outbox. See `doc/stabilization-findings-2026-09-04.md` (F1/F4).
 
 ---
@@ -309,7 +309,6 @@ and have moved to the list after them.
 ### Desktop & Web Platforms
 - Desktop DaemonBridge — all 100+ methods are no-ops; architectural blocker (SWIG/KMP conflict)
 - Desktop/Web VideoSurface — placeholders only
-- Web/JS daemon bridge — REST stubs throughout; explicitly experimental
 
 ---
 

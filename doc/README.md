@@ -99,12 +99,11 @@ them.** Each is superseded by something in "Start here".
   [`status-note-open-ends.md`](status-note-open-ends.md) — test plans and session records.
   `verification-queue.md` is what collects the steps still owed.
 
-## `docs/` — a second folder, two files
+## `docs/` — a second folder, now one file
 
-[`../docs/REST_BRIDGE_API.md`](../docs/REST_BRIDGE_API.md) (an 839-line spec for a REST bridge
-server that does not exist) and [`../docs/refine-video-call.md`](../docs/refine-video-call.md).
-Both are history. The split between `doc/` and `docs/` is an accident, not a convention; new
-documents go in `doc/`.
+[`../docs/refine-video-call.md`](../docs/refine-video-call.md), which is history.
+`docs/REST_BRIDGE_API.md` went with the Web/JS target on 2026-12-28. The split between `doc/`
+and `docs/` is an accident, not a convention; new documents go in `doc/`.
 
 ## Not in this repository
 

@@ -2,7 +2,7 @@
 
 ## Objective
 
-Build a full-featured, cross-platform Jami client in **Kotlin Multiplatform + Compose Multiplatform**. The primary targets are **Android and iOS**. Desktop (JVM), macOS, and Web (JS) are secondary — if a platform hits a hard architectural wall (daemon bridge, platform API, toolchain), it may be deprioritised or dropped rather than blocking mobile progress.
+Build a full-featured, cross-platform Jami client in **Kotlin Multiplatform + Compose Multiplatform**. The primary targets are **Android and iOS**. Desktop (JVM) and macOS are secondary — if a platform hits a hard architectural wall (daemon bridge, platform API, toolchain), it may be deprioritised or dropped rather than blocking mobile progress. **Web/JS was dropped on 2026-12-28** (see below); that rule has been exercised once and holds.
 
 ---
 
@@ -23,7 +23,7 @@ Build a full-featured, cross-platform Jami client in **Kotlin Multiplatform + Co
 | 2 | iOS | Primary — must work |
 | 3 | Desktop (JVM) | Secondary — best effort |
 | 4 | macOS | Secondary — best effort |
-| 5 | Web/JS | Experimental — may be dropped |
+| — | ~~Web/JS~~ | **Dropped 2026-12-28.** The target, `shared/src/jsMain`, `web-app/` and the REST-bridge spec are gone; `git log` keeps them. It never had a working daemon bridge and had stopped compiling (107 errors). Reviving it means a REST bridge server first. |
 
 If a non-mobile platform requires disproportionate effort or hits a structural wall (e.g. daemon bridge cannot be realised), document the blocker and move on rather than compromising mobile quality.
 
@@ -75,11 +75,9 @@ jami-kmp/
 │       ├── appleMain/        # Darwin code shared by iOS and macOS (DaemonBridge, Settings, utils)
 │       ├── macosMain/        # macOS AppKit services
 │       ├── desktopMain/      # JVM/FFI daemon bridge, AWT/Swing helpers
-│       └── jsMain/           # WebSocket daemon bridge (WIP), Web API services
 ├── android-app/          # Android host — thin shell, wires Koin + renders JamiApp
 ├── macos-app/            # macOS host — native AppKit app (Kotlin/Native), App Store packaging
 ├── desktop-app/          # Desktop JVM host — Compose Desktop window + entry point
-└── web-app/              # Web host — Kotlin/JS entry point
 ```
 
 ### Key Patterns
@@ -174,8 +172,7 @@ Run the same thing locally before pushing; the tasks are the whole gate, in that
 
 **It cannot see iOS or macOS.** Apple targets are host-disabled on a Linux runner, so their
 absence is silence, not a pass — they are still verified only on the Mac. The APK it builds has
-no `libjami-core-jni.so` (gitignored) and cannot run. Web/JS is excluded because `jsMain` does
-not compile.
+no `libjami-core-jni.so` (gitignored) and cannot run.
 
 **Two environment facts the gate depends on**, both of which cost a red run to learn:
 
@@ -235,7 +232,6 @@ not comparable; count the interface body if you want to reproduce this one.
 | iOS | Kotlin/Native C interop via `JamiBridge.def` / `JamiBridgeWrapper.mm` | Working |
 | macOS | Kotlin/Native C interop, shared with iOS via `appleMain` | Runs (`macos-app/`); TestFlight 1.0 (1) on 2026-12-11; calls/video unverified — see `doc/plan_macos.md` |
 | Desktop | JVM FFI or socket bridge | No-op stubs (deprioritised) |
-| Web/JS | WebSocket / HTTP | **Does not compile** — 107 errors in `jsMain`, see `doc/KNOWN-ISSUES.md` |
 
 When adding a new daemon capability, add the method to `DaemonBridge` and implement it in at minimum the Android and iOS source sets. Other platforms are best-effort.
 

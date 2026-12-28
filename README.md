@@ -110,7 +110,6 @@ Mobile is the priority; the honest answer varies sharply by platform.
 | **iOS** | ✅ | Kotlin/Native C interop (`JamiBridge.def` / `JamiBridgeWrapper.mm`) | 🟡 Builds, links and runs on the simulator; no remote video rendering yet |
 | **macOS** | ⚠️ | Kotlin/Native C interop (same as iOS) | 🟠 Mirrors iOS in source, but the target does not compile (~95 errors) |
 | **Desktop (JVM)** | ✅ | — | 🟠 Shell only — all bridge methods are no-ops |
-| **Web (JS)** | ⚠️ | REST stubs | 🔴 Experimental |
 
 Non-mobile platforms are best-effort. Where one hits a structural wall, the blocker is
 documented and work moves on rather than compromising mobile quality.
@@ -156,10 +155,8 @@ jami-kmp/
 │       ├── iosMain/     # C interop bridge, Foundation/AVFoundation services
 │       ├── macosMain/   # C interop bridge, AppKit services
 │       ├── desktopMain/ # JVM bridge (stubs), AWT/Swing helpers
-│       └── jsMain/      # WebSocket/REST bridge (experimental)
 ├── android-app/         # Android host — thin shell, wires Koin + renders JamiApp
 ├── desktop-app/         # Compose Desktop window + entry point
-├── web-app/             # Kotlin/JS entry point
 ├── ios-app/             # Xcode project (iosApp.xcodeproj)
 ├── e2e-protocol/        # Shared protocol for the on-device test harness
 └── e2e-runner/          # Host-side driver for real-device end-to-end scenarios
@@ -206,14 +203,6 @@ Firebase credentials.
 ```
 
 The UI renders, but the daemon bridge is stubbed, so nothing network-facing works.
-
-### Web
-
-```sh
-./gradlew :web-app:jsBrowserDevelopmentRun
-```
-
-Experimental; the bridge is REST stubs.
 
 ### iOS / macOS — read this before a fresh checkout
 
@@ -308,8 +297,10 @@ tests assert logic in isolation, the harness asserts real behaviour against the 
   "not yet supported" snackbar.
 - **Map view on Desktop/macOS** — no viable JVM or AppKit map library in scope; coordinates are
   shown as text.
-- **Web/JS** — the entire bridge is REST stubs. Candidate for removal if a REST bridge server is
-  not developed.
+- **Web/JS** — **dropped on 2026-12-28.** The target, `shared/src/jsMain`, the `web-app` module
+  and the REST-bridge spec were removed: the bridge was stubs against a server nobody wrote, and
+  the source set had stopped compiling while `commonMain` moved on. `git log` keeps it. Reviving
+  it starts with the bridge server, not the client.
 
 Current issue list: [`doc/KNOWN-ISSUES.md`](doc/KNOWN-ISSUES.md) ·
 [`doc/TODO.md`](doc/TODO.md)
