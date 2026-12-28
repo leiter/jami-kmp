@@ -105,12 +105,33 @@ android {
         }
     }
 
+    // The shared debug keystore is gitignored (`.gitignore:6`), so it is present only on a
+    // machine that already had it. Requiring it unconditionally meant a fresh clone could not
+    // build the debug APK at all — it configured fine and then failed late, in
+    // `packageStandardDebug`, which is how it first showed up on CI (2026-12-28).
+    //
+    // When it is there we keep using it, so every device that already has a build installed
+    // keeps the same signature and updates in place. When it is not, AGP's own auto-generated
+    // `~/.android/debug.keystore` is used instead: the APK still builds and still runs, but it
+    // is signed with a different key, so installing it over one from the shared keystore will
+    // be refused until the old one is uninstalled. Warned about rather than left to puzzle over.
+    val sharedDebugKeystore = file("debug.keystore")
+    val hasSharedDebugKeystore = sharedDebugKeystore.exists()
+
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "jami-kmp-debug"
-            keyAlias = "jami-kmp-debug"
-            keyPassword = "jami-kmp-debug"
+        if (hasSharedDebugKeystore) {
+            getByName("debug") {
+                storeFile = sharedDebugKeystore
+                storePassword = "jami-kmp-debug"
+                keyAlias = "jami-kmp-debug"
+                keyPassword = "jami-kmp-debug"
+            }
+        } else {
+            logger.lifecycle(
+                "android-app: no debug.keystore in ${sharedDebugKeystore.parentFile}; " +
+                    "falling back to AGP's default debug signing. The APK will not update over " +
+                    "one signed with the shared keystore."
+            )
         }
     }
 
