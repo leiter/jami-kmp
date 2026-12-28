@@ -11,9 +11,9 @@ package net.jami.ui.utils
 import androidx.compose.runtime.Composable
 import jami_kmp.shared.generated.resources.Res
 import jami_kmp.shared.generated.resources.*
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime

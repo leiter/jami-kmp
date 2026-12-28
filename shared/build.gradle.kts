@@ -112,6 +112,14 @@ kotlin {
     // Apply default hierarchy template
     applyDefaultHierarchyTemplate()
 
+    // `Instant` and `Clock` moved out of kotlinx-datetime and into the standard library in
+    // kotlinx-datetime 0.7; in Kotlin 2.2 their new home `kotlin.time` is still annotated
+    // @ExperimentalTime. Opting in once here keeps the annotation off every call site. Revisit
+    // when the Kotlin version that stabilises them lands — the opt-in becomes a no-op then.
+    sourceSets.all {
+        languageSettings.optIn("kotlin.time.ExperimentalTime")
+    }
+
     sourceSets {
         val commonMain by getting {
             dependencies {

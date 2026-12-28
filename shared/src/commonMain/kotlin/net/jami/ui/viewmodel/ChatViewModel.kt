@@ -45,8 +45,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import net.jami.services.VCardService
 import net.jami.services.AccountEvent
 import net.jami.services.expect.AudioRecorderService
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
