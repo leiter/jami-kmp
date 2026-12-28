@@ -288,17 +288,31 @@ ships).
       on tapping Comment, accepts the comment, and reverts to the disabled state afterwards. This
       was the one piece of the feeds work that was flagged as assumed rather than observed.
 
-15. **Adding a member by registered name fails silently** (found 2026-12-28, the one real bug of
-    that run). In a feed's details, "Mitglied hinzufügen" accepts any non-empty text and enables
-    the confirm button. Typing a registered name produces, in the daemon log only:
+15. ~~**Adding a member by registered name fails silently**~~ — **found and fixed 2026-12-28.**
+    In a swarm's details, "Mitglied hinzufügen" took free text and enabled its confirm button for
+    anything non-empty. The daemon accepts a 40-hex account id and nothing else; given a name it
+    logged, to its own log only:
 
         E conversation_interface.cpp: addConversationMember: invalid contact URI `peace4us`
 
-    The dialog closes, nothing is added, and **the user is told nothing**. The same name resolves
-    fine in the main search field, which does do a name lookup, so the two entry points disagree.
-    Re-entering the 40-hex fingerprint worked immediately. Two things are wrong and either would
-    fix the symptom: the field should resolve a name the way search does, and a rejected add
-    should surface an error.
+    and returned with no callback, so the dialog closed, nobody was added, and the user was told
+    nothing. The main search field resolves the same name fine, so the two entry points disagreed.
+
+    Fixed by resolving a non-id through `findRegistrationByName` — the lookup search already
+    uses — before handing the address to the daemon, and by reporting the outcome through
+    `ContactDetailsState.addMemberResult`. The dialog now stays open until the add is accepted,
+    keeps what was typed, shows the failure in place, and tells "no such name" apart from "could
+    not reach the name server", since only the second is worth retrying. A lookup is bounded at
+    10s because the underlying flow simply never emits when the name server is unreachable.
+
+    Verified on the Pixel 7a: a name that does not exist leaves the dialog open with the error
+    and the text intact, editing the field clears the error, and `peace4us` resolved to
+    `d9f8c7f0…` with no `invalid contact URI` in the log. Covered by `AddMemberByNameTest`
+    (6 tests, desktop and Robolectric).
+
+    Left alone deliberately: the field still takes free text at all. Upstream has no such bug
+    because it picks a member from the contact list rather than accepting typed input, and
+    changing that is a UI redesign rather than a fix.
 
 ---
 

@@ -275,6 +275,7 @@ android {
 tasks.withType<Test>().matching { it.name.endsWith("UnitTest") }.configureEach {
     filter {
         excludeTestsMatching("net.jami.services.HardwareServiceTest")
+        excludeTestsMatching("net.jami.viewmodel.AddMemberByNameTest")
         excludeTestsMatching("net.jami.viewmodel.AppSettingsViewModelTest")
         excludeTestsMatching("net.jami.viewmodel.AppViewModelTest")
         excludeTestsMatching("net.jami.viewmodel.CallViewModelTest")

@@ -517,6 +517,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="gallery_error_message">No application found on device to open Gallery</string>
 
     <string name="generic_error">An unknown error occurred.</string>
+
+    <!--
+      Adding a member to a swarm. The daemon takes a 40-hex account id only, so a registered
+      name typed into the add dialog is resolved against the name server first; these two say
+      how that went. No upstream equivalent: the reference client picks a member from the
+      contact list instead of accepting free text, so it never needs to report a bad name here.
+    -->
+    <string name="group_add_member_not_found">No account is registered under that name. Check the spelling, or paste the 40-character Jami ID instead.</string>
+    <string name="group_add_member_lookup_failed">Could not reach the name server. Check your connection and try again.</string>
     <string name="debug_dump_daemon_state">Dump daemon state to log</string>
     <string name="debug_restart_daemon">Restart daemon</string>
     <string name="debug_clear_logs">Clear logs</string>

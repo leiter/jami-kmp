@@ -57,6 +57,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -114,6 +115,7 @@ import net.jami.ui.theme.tvFocusRestorable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
+import net.jami.ui.viewmodel.AddMemberResult
 import net.jami.ui.viewmodel.ContactDetailsViewModel
 import net.jami.utils.FileUtils
 import net.jami.utils.QRCodeColors
@@ -594,6 +596,7 @@ fun ConversationDetailsScreen(
                     onDeleteClick = { viewModel.removeContact() },
                     onLeaveConversation = { viewModel.leaveConversation() },
                     onAddMember = { uri -> viewModel.addMember(uri) },
+                    onAddMemberHandled = { viewModel.clearAddMemberResult() },
                     onRemoveMember = { uri -> viewModel.removeMember(uri) },
                     onUnbanMember = { uri -> viewModel.unbanMember(uri) },
                     onCopyIdentifier = { copyToClipboard(state.identityHash) },
@@ -692,6 +695,8 @@ private fun DetailsTabContent(
     onCopySwarmId: () -> Unit,
     onLeaveConversation: () -> Unit = {},
     onAddMember: (String) -> Unit = {},
+    /** Called once the add dialog has shown [ContactDetailsState.addMemberResult] to the user. */
+    onAddMemberHandled: () -> Unit = {},
     onRemoveMember: (String) -> Unit = {},
     onUnbanMember: (String) -> Unit = {},
 ) {
@@ -821,6 +826,8 @@ private fun DetailsTabContent(
                 isAdmin = state.isAdmin,
                 onLeave = onLeaveConversation,
                 onAdd = onAddMember,
+                addResult = state.addMemberResult,
+                onAddHandled = onAddMemberHandled,
                 onRemove = onRemoveMember,
                 onUnban = onUnbanMember,
             )
@@ -907,6 +914,9 @@ private fun GroupMemberSection(
     onAdd: (String) -> Unit,
     onRemove: (String) -> Unit,
     onUnban: (String) -> Unit = {},
+    /** Outcome of the last [onAdd]; the dialog stays open until it reports success. */
+    addResult: AddMemberResult = AddMemberResult.Idle,
+    onAddHandled: () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var showRemoveUri by remember { mutableStateOf<String?>(null) }
@@ -1021,37 +1031,66 @@ private fun GroupMemberSection(
     }
 
     if (showAddDialog) {
+        val working = addResult == AddMemberResult.Working
+        // A name has to go to the name server before the daemon will take it, so the dialog
+        // cannot close on the tap any more: it waits for the answer and reports a bad name in
+        // place, with what was typed still there to correct. It used to close immediately and
+        // discard the input, which is what made the failure invisible.
+        val errorText = when (addResult) {
+            AddMemberResult.NotFound -> stringResource(Res.string.group_add_member_not_found)
+            AddMemberResult.LookupFailed -> stringResource(Res.string.group_add_member_lookup_failed)
+            else -> null
+        }
+        val dismiss = {
+            showAddDialog = false
+            newMemberInput = ""
+            onAddHandled()
+        }
+        val submit = {
+            if (newMemberInput.isNotBlank() && !working) onAdd(newMemberInput.trim())
+        }
+
+        LaunchedEffect(addResult) {
+            if (addResult == AddMemberResult.Added) dismiss()
+        }
+
         AlertDialog(
-            onDismissRequest = { showAddDialog = false; newMemberInput = "" },
+            // Dismissing mid-lookup abandons the wait; the add itself is already past
+            // recalling, so this only stops the dialog reporting on it.
+            onDismissRequest = dismiss,
             title = { Text(stringResource(Res.string.group_add_member)) },
             text = {
-                OutlinedTextField(
-                    value = newMemberInput,
-                    onValueChange = { newMemberInput = it },
-                    label = { Text(stringResource(Res.string.group_enter_jami_id)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = {
-                        if (newMemberInput.isNotBlank()) {
-                            onAdd(newMemberInput.trim())
-                            newMemberInput = ""
-                            showAddDialog = false
-                        }
-                    }),
-                )
+                Column {
+                    OutlinedTextField(
+                        value = newMemberInput,
+                        onValueChange = {
+                            newMemberInput = it
+                            // Editing after a rejection clears it, so the message belongs to
+                            // what is in the field rather than to something typed before.
+                            if (errorText != null) onAddHandled()
+                        },
+                        label = { Text(stringResource(Res.string.group_enter_jami_id)) },
+                        singleLine = true,
+                        enabled = !working,
+                        isError = errorText != null,
+                        supportingText = errorText?.let { { Text(it) } },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                    )
+                    if (working) {
+                        Spacer(Modifier.height(JamiTheme.spacing.s))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
             },
             confirmButton = {
                 Button(
-                    enabled = newMemberInput.isNotBlank(),
-                    onClick = {
-                        onAdd(newMemberInput.trim())
-                        newMemberInput = ""
-                        showAddDialog = false
-                    },
+                    enabled = newMemberInput.isNotBlank() && !working,
+                    onClick = submit,
                 ) { Text(stringResource(Res.string.bottomSheet_add_participants_btn)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false; newMemberInput = "" }) {
+                TextButton(onClick = dismiss) {
                     Text(stringResource(Res.string.action_cancel))
                 }
             },

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import net.jami.model.Contact
 import net.jami.model.Conversation
 import net.jami.model.MemberRole
@@ -37,6 +38,7 @@ import net.jami.services.ContactEvent
 import net.jami.services.ContactService
 import net.jami.services.ConversationFacade
 import net.jami.services.DeviceRuntimeService
+import net.jami.services.LookupState
 import net.jami.utils.VCardUtils
 import jami_kmp.shared.generated.resources.Res
 import jami_kmp.shared.generated.resources.*
@@ -45,6 +47,43 @@ import org.jetbrains.compose.resources.getString
 /**
  * State for the contact details screen.
  */
+/**
+ * How the last "add member" attempt went.
+ *
+ * The dialog takes free text, and the daemon takes a 40-hex account id and nothing else: it
+ * answers a registered name with `addConversationMember: invalid contact URI` on its own log
+ * and no callback at all, so a name typed here used to close the dialog and silently do
+ * nothing (measured on a device, 2026-12-28). The name is therefore resolved first, and the
+ * outcome has to reach the UI, which is what this is for.
+ *
+ * It is a state value rather than an event so that recomposing on it twice is harmless, as
+ * with [ContactDetailsState.isGone].
+ */
+/**
+ * How long to wait for the name server before calling an add a failure.
+ *
+ * The lookup suspends on a flow that simply never emits when the daemon cannot reach the
+ * name server, so without a bound the dialog would sit on its spinner indefinitely.
+ */
+private const val NAME_LOOKUP_TIMEOUT_MS = 10_000L
+
+sealed interface AddMemberResult {
+    /** No attempt since the dialog was last opened or dismissed. */
+    data object Idle : AddMemberResult
+
+    /** Waiting on the name server. The dialog stays open and its confirm button is disabled. */
+    data object Working : AddMemberResult
+
+    /** Handed to the daemon. The dialog closes. */
+    data object Added : AddMemberResult
+
+    /** The name server has no such name, or will not accept it as one. */
+    data object NotFound : AddMemberResult
+
+    /** The name server could not be reached, or did not answer in time. Worth retrying. */
+    data object LookupFailed : AddMemberResult
+}
+
 data class ContactDetailsState(
     val displayName: String = "",
     val username: String = "",
@@ -109,6 +148,8 @@ data class ContactDetailsState(
      * true; it is a state flag rather than an event so that acting on it twice is harmless.
      */
     val isGone: Boolean = false,
+    /** How the last [ContactDetailsViewModel.addMember] call went; drives the add dialog. */
+    val addMemberResult: AddMemberResult = AddMemberResult.Idle,
 )
 
 /**
@@ -369,10 +410,64 @@ class ContactDetailsViewModel(
         }
     }
 
+    /**
+     * Add a member, given either a 40-hex account id or a registered name.
+     *
+     * The daemon only accepts the id. Given anything else it logs `addConversationMember:
+     * invalid contact URI` and returns, with no error callback, so the caller cannot tell a
+     * rejected add from an accepted one. A name is therefore resolved against the name server
+     * here first — the same lookup the search field already does, which is why typing a name
+     * worked there and not here.
+     *
+     * Reports through [ContactDetailsState.addMemberResult]; the dialog stays open until this
+     * reaches [AddMemberResult.Added].
+     */
     fun addMember(memberUri: String) {
         val accountId = currentAccountId ?: return
         val swarmId = _state.value.swarmId.takeIf { it.isNotEmpty() } ?: return
-        conversationFacade.addConversationMember(accountId, swarmId, memberUri)
+        val typed = memberUri.trim()
+        if (typed.isEmpty()) return
+
+        // An id, with or without a scheme, goes straight through: no round trip to ask the name
+        // server about something it was never told.
+        if (Uri.fromString(typed).isHexId) {
+            conversationFacade.addConversationMember(accountId, swarmId, typed)
+            _state.value = _state.value.copy(addMemberResult = AddMemberResult.Added)
+            return
+        }
+
+        _state.value = _state.value.copy(addMemberResult = AddMemberResult.Working)
+        scope.launch {
+            // findRegistrationByName suspends on a flow until the daemon answers, and nothing
+            // answers when the network is gone, so it needs a bound of its own.
+            val found = withTimeoutOrNull(NAME_LOOKUP_TIMEOUT_MS) {
+                accountService.findRegistrationByName(accountId, "", typed)
+            }
+            val result = when {
+                found == null -> AddMemberResult.LookupFailed
+                found.state == LookupState.Success && found.address.isNotEmpty() -> {
+                    conversationFacade.addConversationMember(accountId, swarmId, found.address)
+                    AddMemberResult.Added
+                }
+                found.state == LookupState.Success -> {
+                    // Success with no address should not happen; treat it as not found rather
+                    // than handing the daemon an empty string, which it would reject the same
+                    // silent way as the name did.
+                    AddMemberResult.NotFound
+                }
+                found.state == LookupState.NotFound || found.state == LookupState.Invalid ->
+                    AddMemberResult.NotFound
+                else -> AddMemberResult.LookupFailed
+            }
+            _state.value = _state.value.copy(addMemberResult = result)
+        }
+    }
+
+    /** Put the add dialog back to its resting state, on dismissal or after a shown error. */
+    fun clearAddMemberResult() {
+        if (_state.value.addMemberResult != AddMemberResult.Idle) {
+            _state.value = _state.value.copy(addMemberResult = AddMemberResult.Idle)
+        }
     }
 
     /**
