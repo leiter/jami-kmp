@@ -211,6 +211,8 @@ index. When you supersede one, say so at the top of the file you superseded.
 
 Current gaps and their status (push delivery, macOS unverified features, iOS video verification, desktop/web bridges, …) are tracked in **`STATUS.md` → "Known Gaps"**. Read it before starting work on any of those areas.
 The whole open-task list, checked against the code, is **`doc/open-tasks-2026-11-24.md`**.
+Parity against the reference client, with the punch list, is **`doc/gap-analysis-2026-12.md`** —
+read that rather than the older analyses one level up, which are history and wrong in two places.
 
 Features that are written and compile but have **never been watched run on hardware** are collected
 in **`doc/verification-queue.md`** — deferred on purpose, and not a coding backlog. Check it before

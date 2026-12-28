@@ -31,6 +31,7 @@ Two things to know before trusting any file here:
 | [`verification-queue.md`](verification-queue.md) | Written, compiles, **never watched run on hardware**. Deferred by decision on 2026-12-08. Not a coding backlog — check it before "fixing" something that was simply never tried. |
 | [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) | Live defects, newest first. |
 | [`../Permissions.md`](../Permissions.md) | Android permissions and the platform behaviour behind them. |
+| [`gap-analysis-2026-12.md`](gap-analysis-2026-12.md) | **Current parity analysis** against `jami-client-android` @ `444aae0ec`. Corrects two claims the November one got wrong. Carries the punch list. |
 | [`mini-plans/README.md`](mini-plans/README.md) | Index for the six daemon-API audits in `mini-plans/` — 89 findings, **one still open** (the plugin system). Read its caveats before planning off any finding. |
 
 ## Decisions
@@ -107,6 +108,7 @@ and `docs/` is an accident, not a convention; new documents go in `doc/`.
 
 ## Not in this repository
 
-The cross-client gap analyses live one level up, beside the reference checkouts:
-`../gap-analysis-2026-11.md` (current of 2026-11-20) and its two superseded predecessors.
-Two of its claims are known wrong as of 2026-12-28 — see `KNOWN-ISSUES.md`.
+The older cross-client gap analyses live one level up, beside the reference checkouts:
+`../gap-analysis-2026-11.md`, `../gap-analysis-2026-08.md` and `../gap-analysis.md`. **All three
+are history**, superseded by `gap-analysis-2026-12.md` above, which is in the repository precisely
+because that outside location is part of why the November one stayed wrong for five weeks.

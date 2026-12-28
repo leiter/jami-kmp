@@ -73,6 +73,19 @@ See `doc/apple-bridge-rebuild.md`.
   `FullRestoreDataInput` transport check on restore, and `onEstimateFullBackupBytes`. Both are
   marked in the source. **No transfer has been performed on hardware** — see
   `doc/verification-queue.md`.
+- **Feeds — not started, and not blocked.** Upstream shipped the whole feature in December
+  (post cards with inline comments, attachments, membership-notice filtering, invitation
+  retention). jami-kmp has none of it: every `feed` match in `commonMain` is *haptic feedback*.
+  It was believed daemon-blocked until 2026-12-28; it is not — the installed cx.ring 507 library
+  exports `FeedConversation`, so it is callable on what is already in the tree. With a complete
+  upstream reference to resample, this is the largest piece of ready-to-build work.
+  `doc/gap-analysis-2026-12.md` § C.
+- **Message threads** — upstream has thread state and a threading test; jami-kmp has no reference
+  to `threadId` anywhere. Open and unstarted.
+- **Contact lists** — genuinely blocked: `getContactMetadata`/`setContactMetadata` are absent
+  from both the 712 bindings and the installed library's exports. Upstream also renamed these
+  from "labels" to "lists" and aligned the storage key with Qt, so the November punch list's
+  naming is now wrong. Needs the daemon to move first.
 - **Chat plugins** — Jami plugin system not ported to KMP. Menu item shows a "not yet supported" snackbar.
 - **OsmMapView (Desktop/macOS)** — no viable JVM or AppKit map library in scope; shows coordinate text instead of a map.
 - **Desktop DaemonBridge** — all 100+ methods are no-ops. Architectural blocker: SWIG-generated JNI classes conflict with KMP's Android plugin, requiring a separate JVM module. Deprioritised.
