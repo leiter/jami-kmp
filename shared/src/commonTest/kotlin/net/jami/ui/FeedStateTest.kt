@@ -105,6 +105,76 @@ class FeedStateTest {
     }
 
     @Test
+    fun aFeedOfOnlyMembershipNoticesDrawsNothing() {
+        val state = ChatState(
+            isFeed = true,
+            messages = listOf(membership("e1"), membership("e2")),
+        )
+        assertEquals(0, state.renderedRowCount)
+    }
+
+    @Test
+    fun aFeedThatDrawsNothingKeepsAskingForHistory() {
+        // The bug this prevents: with no rows there is nothing to scroll, so the near-the-top
+        // trigger can never fire and the feed stays blank with its posts unread on disk.
+        val state = ChatState(
+            isFeed = true,
+            messages = listOf(membership("e1")),
+            hasMoreHistory = true,
+            isLoadingMore = false,
+        )
+        assertTrue(state.shouldPageWithoutScrolling)
+    }
+
+    @Test
+    fun pagingWithoutScrollingStopsOnceAPostIsDrawn() {
+        val state = ChatState(
+            isFeed = true,
+            messages = listOf(membership("e1"), message("p1")),
+            hasMoreHistory = true,
+        )
+        assertEquals(1, state.renderedRowCount)
+        assertFalse(state.shouldPageWithoutScrolling)
+    }
+
+    @Test
+    fun pagingWithoutScrollingStopsWhenHistoryIsExhausted() {
+        // Otherwise an empty feed with nothing left to load would ask forever.
+        val state = ChatState(
+            isFeed = true,
+            messages = listOf(membership("e1")),
+            hasMoreHistory = false,
+        )
+        assertFalse(state.shouldPageWithoutScrolling)
+    }
+
+    @Test
+    fun pagingWithoutScrollingWaitsForTheLoadInFlight() {
+        val state = ChatState(
+            isFeed = true,
+            messages = listOf(membership("e1")),
+            hasMoreHistory = true,
+            isLoadingMore = true,
+        )
+        assertFalse(state.shouldPageWithoutScrolling)
+    }
+
+    @Test
+    fun anEmptyOrdinaryConversationAlsoAsksForHistory() {
+        // Not feed-specific: an empty list cannot be scrolled whatever the conversation is.
+        val state = ChatState(isFeed = false, messages = emptyList(), hasMoreHistory = true)
+        assertEquals(0, state.renderedRowCount)
+        assertTrue(state.shouldPageWithoutScrolling)
+    }
+
+    @Test
+    fun anOrdinaryConversationCountsEveryMessageAsARow() {
+        // Membership notices are hidden only in a feed; a conversation shows them.
+        val state = ChatState(isFeed = false, messages = listOf(membership("e1"), message("m1")))
+        assertEquals(2, state.renderedRowCount)
+    }
+
+    @Test
     fun followersWhoMayOnlyCommentAreExpressibleWithExistingPermissions() {
         // This is what makes a feed an announcement space, and it needed no new concept: the
         // permission model already separates a top-level message from a reply.

@@ -547,7 +547,12 @@ fun ChatScreen(
             val lastVisibleItem = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
             (totalItems > 0 && lastVisibleItem >= totalItems - 5)
         }.collect { nearTop ->
-            if (nearTop && !state.isLoadingMore && state.hasMoreHistory) {
+            // A feed that has drawn nothing yet has nothing to scroll, so `nearTop` can never
+            // become true and the first page would never be asked for; see
+            // ChatState.shouldPageWithoutScrolling.
+            if ((nearTop || state.shouldPageWithoutScrolling) &&
+                !state.isLoadingMore && state.hasMoreHistory
+            ) {
                 Log.d("ChatScreen", "Pagination triggered: loading more history")
                 viewModel.loadMore()
             }

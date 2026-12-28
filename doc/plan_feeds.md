@@ -108,6 +108,26 @@ upstream hit (`ae1743bd3`): a history page can contain *only* hidden events, and
 "exhausted" silently truncates the feed. Paging must continue past such a page, and must do so on
 the next render rather than recursively.
 
+**Done 2026-12-28.** The hiding itself landed in 3a. What remained was the paging, and the defect
+here turned out to be a different one from upstream's:
+
+- **Upstream's truncation cannot happen in this client.** `loadMore` sets
+  `hasMoreHistory = newCount > previousCount` over `messages`, which holds every message including
+  the hidden ones, so a page of only membership notices still counts as progress. Nothing needed
+  changing there.
+- **The trigger was the real fault.** It required `totalItems > 0`, so a feed whose loaded history
+  is entirely membership notices drew no rows, had nothing to scroll, and therefore never asked
+  for its first page — it would have stayed blank forever with its posts sitting unread on disk.
+  Not a truncated feed, an empty one.
+
+The fix is `ChatState.shouldPageWithoutScrolling`, derived from `renderedRowCount` (which counts
+drawn rows, not messages). Put on the state rather than in the `snapshotFlow` so it is unit-
+testable without Compose. It terminates because `hasMoreHistory` clears once a page adds no
+messages, and it advances on that state change rather than by recursing, as the plan asked.
+
+It also fixes the same thing for an ordinary conversation, where an empty list likewise cannot be
+scrolled.
+
 ### 5. Invitations
 
 A feed left by a follower stays joinable until accepted or dismissed, which upstream had to

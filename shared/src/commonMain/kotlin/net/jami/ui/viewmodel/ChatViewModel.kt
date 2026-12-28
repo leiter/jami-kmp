@@ -435,6 +435,27 @@ data class ChatState(
             isRow = { it.contactEventType == null && it.type != MessageType.DateSeparator },
         )
 
+    /**
+     * How many rows the list actually draws.
+     *
+     * Not [messages] size: a feed hides creation and membership notices, so a conversation can
+     * hold history and still draw nothing.
+     */
+    val renderedRowCount: Int
+        get() = if (isFeed) feedPosts.size else messages.size
+
+    /**
+     * Whether more history should be requested even though the user has not scrolled.
+     *
+     * A feed whose loaded history is entirely membership notices draws no rows, so there is
+     * nothing to scroll and the usual near-the-top trigger can never fire — the feed would stay
+     * blank with its posts still unread on disk. Paging continues until a page adds no messages
+     * at all, which is what clears [hasMoreHistory]; it is driven by that state changing rather
+     * than by recursing.
+     */
+    val shouldPageWithoutScrolling: Boolean
+        get() = hasMoreHistory && !isLoadingMore && renderedRowCount == 0
+
     /** Whether [postId]'s comments are showing. */
     fun isPostExpanded(postId: String): Boolean = postId in expandedPosts
 
