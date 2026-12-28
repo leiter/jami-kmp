@@ -71,7 +71,7 @@ import jami_kmp.shared.generated.resources.collab_remove_locally_title
 import jami_kmp.shared.generated.resources.collab_remove_message
 import jami_kmp.shared.generated.resources.collab_remove_title
 import jami_kmp.shared.generated.resources.collab_untitled
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import net.jami.ui.components.notification.JamiAlertDialog

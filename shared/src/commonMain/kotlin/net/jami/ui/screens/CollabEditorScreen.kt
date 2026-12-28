@@ -159,7 +159,7 @@ import jami_kmp.shared.generated.resources.collab_format_image
 import jami_kmp.shared.generated.resources.collab_format_image_delete
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import net.jami.di.getViewModel
