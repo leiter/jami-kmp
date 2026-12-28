@@ -1,0 +1,117 @@
+# Plan: Feeds
+
+**Status (2026-12-28): NOT STARTED.** Agreed as the next feature after the gap analysis
+(`gap-analysis-2026-12.md` § C) established it is unblocked. Builds on the **cx.ring 507 library
+already installed** — the 509 bump is not a prerequisite (`daemon-upgrade.md` → "What moving to 509
+means").
+
+## What a feed is
+
+An announcement space. Upstream's own wording: *"A dedicated space for sharing announcements and
+updates."* You create one with a name, people are invited and **join** it, and the timeline renders
+as **post cards** instead of chat bubbles. Comments sit collapsed under each post with a count, and
+expand inline. Closer to a channel than to a group chat.
+
+Technically it is **not a new transport**. A feed is a swarm conversation in a new mode:
+
+- `Conversation.Mode` gains an eighth value, `Feed`, which the daemon numbers **5** (note 4 is
+  skipped). It counts as both a swarm and a group.
+- Creation is one call, `startFeedConversation(accountId)`, returning a conversation id.
+- **A post is an ordinary swarm message; a comment is an ordinary reply** — a message whose
+  `replyToId` points at the post. Nothing new goes over the wire.
+
+## What already exists here
+
+This is why the feature is moderate rather than large. jami-kmp already has:
+
+| Needed | Where it already is |
+|---|---|
+| Replies, with reply rendering | `ChatScreen.kt` (`message.replyTo`), 13 files |
+| Reactions | 8 files; upstream reuses the ordinary reaction picker for feeds too |
+| Member roles, admin checks | `Conversation.kt` (`roles`, `MemberRole`) |
+| Swarm groups, invitations, requests | the conversation request flow |
+| **Per-reply write permissions** | `ConversationPermission` — see below |
+
+The last one is the happy accident. The permission enum already distinguishes `Text` from
+`TextReply` and `File` from `FileReply`, and `Conversation.canSendText(replyTo)` /
+`canSendFile(replyTo)` already take the reply target. Upstream gates a feed's composer with exactly
+those two predicates and nothing else — the only feed-specific behaviour is the hint string. **So
+"followers may comment but not post" is already expressible**: deny `Text`, allow `TextReply`. No
+new permission concept, no feed-specific role check.
+
+## What is not needed, despite appearances
+
+Upstream built feeds on top of its **threading** implementation (`ConversationThreadState`,
+`ConversationThreads`, thread roots), and jami-kmp has no threading at all. That looks like a
+prerequisite and is not: for a feed, upstream's `openThread` does not navigate anywhere — it adds
+the post id to `expandedFeedPosts` and re-renders inline. The thread *navigation* surface (separate
+thread screen, thread drafts, scroll restoration) is bypassed entirely. What feeds need is the
+reply **grouping**, computed from `replyToId`. Upstream reused threading because it had it.
+
+General message threading stays a separate, still-open item.
+
+## Phases
+
+### 1. Model and daemon
+
+- `Conversation.Mode`: add `Feed`; include it in `isSwarm` and `isGroup`; map daemon value `5` in
+  `fromDaemonOrNull`. Today an unknown mode throws, so a feed arriving from the daemon is a crash
+  waiting to happen — this phase alone is worth landing.
+- `DaemonBridgeApi.startFeedConversation(accountId): String` + the Android actual; `commonMain`
+  no-op for the stub platforms, as with every other bridge method.
+- `Conversation.isFeed()` and the smartlist equivalent.
+
+### 2. Timeline projection
+
+A pure function from the message list to posts-with-comments: top-level messages in order, each
+carrying its replies and a count. Keyed by `replyToId`, no daemon involvement, no UI. Lives beside
+the other conversation logic in `commonMain` and is unit-testable without Compose, which is where
+the correctness of this feature actually lives.
+
+### 3. Feed rendering
+
+The bulk of the work, in `ChatScreen` or a feed-specific sibling:
+
+- post cards rather than bubbles, over the feed timeline background;
+- comments collapsed under their post, expanded per-post, position preserved while scrolling;
+- a comment count and a comment/react affordance per card;
+- composer hint "Write a post" at top level, "Write a comment" when replying — gated by the
+  existing `canSendText`/`canSendFile`.
+
+Attachments render the same in a post and in a comment; upstream needed a follow-up commit
+(`881f8d7a2`) to align them, so build them from one path.
+
+### 4. Timeline filtering
+
+Creation and membership events stay in history but do not render as feed rows. The subtlety
+upstream hit (`ae1743bd3`): a history page can contain *only* hidden events, and treating that as
+"exhausted" silently truncates the feed. Paging must continue past such a page, and must do so on
+the next render rather than recursively.
+
+### 5. Invitations
+
+A feed left by a follower stays joinable until accepted or dismissed, which upstream had to
+serialize against removal and readiness callbacks (`ad6af156b`). Reuses the existing request UI; a
+"Joinable feeds" grouping in the conversation list.
+
+### 6. Creation and filtering
+
+A create-feed flow (name, then `startFeedConversation`) and a "Feeds" filter in the conversation
+list.
+
+## Deliberately out of scope
+
+- **The 3-argument `startFeedConversation`** — `(accountId, profile, inviteAllContacts)`, which
+  creates a feed with a profile and invites current *and future* contacts without enrolling them
+  until they subscribe. It needs the 509 bump. The 1-argument form is enough for every phase above,
+  and the overload is additive, so this costs nothing later.
+- **General message threading**, per the note above.
+- **Android TV**, which has no feed surface here because it has no surface at all yet.
+
+## Strings
+
+Reuse upstream's keys, per the string-resource rule in `CLAUDE.md`: `new_feed`, `create_feed`,
+`feed_name`, `feed_creation_hint`, `feed_created`, `feed_created_at`, `feed_details`,
+`feed_conversation_name`, `feed_write_post`, `feed_write_comment`, `feed_comment`,
+`feed_comment_count` (plural), `feed_reply`, `feed_comments_expanded`, `feed_comments_collapsed`,
+`joinable_feeds`, `joinable_feed_message`, `join_feed`, `conversation_filter_feeds`.

@@ -311,6 +311,13 @@ class Conversation(
     val isLegacy: Boolean
         get() = mode == Mode.Legacy
 
+    /**
+     * An announcement space. Reads [Mode] directly rather than going through [isGroup], because a
+     * feed is a feed regardless of how many members have joined it yet.
+     */
+    val isFeed: Boolean
+        get() = mode == Mode.Feed
+
     val isSyncing: Boolean
         get() = mode == Mode.Syncing
 
@@ -959,6 +966,15 @@ class Conversation(
         UPDATE, REMOVE, ADD
     }
 
+    /**
+     * How a conversation behaves.
+     *
+     * **Two numbering systems meet in this enum, and only some of it comes from the daemon.**
+     * `OneToOne`, `AdminInvitesOnly`, `InvitesOnly`, `Public` and `Feed` are the daemon's
+     * persisted modes; `Syncing`, `Legacy` and `Request` are local states this client assigns and
+     * the daemon never reports. Parse a daemon value only through [fromDaemon] or
+     * [fromDaemonOrNull] — the local states are deliberately absent from both.
+     */
     enum class Mode {
         OneToOne,
         AdminInvitesOnly,
@@ -966,24 +982,62 @@ class Conversation(
         Syncing,
         Public,
         Legacy,
-        Request;
+        Request,
+
+        /**
+         * An announcement space: posts at the top level, replies rendered as inline comments.
+         * A swarm group like any other on the wire — see `doc/plan_feeds.md`.
+         */
+        Feed;
 
         val isSwarm: Boolean
-            get() = this == OneToOne || this == InvitesOnly || this == Public
+            get() = this == OneToOne || this == InvitesOnly || this == Public || this == Feed
 
         val isGroup: Boolean
-            get() = this == AdminInvitesOnly || this == InvitesOnly || this == Public
+            get() = this == AdminInvitesOnly || this == InvitesOnly || this == Public ||
+                this == Feed
+
+        val isFeed: Boolean
+            get() = this == Feed
 
         companion object {
-            fun fromInt(value: Int): Mode = when (value) {
+            /**
+             * The daemon's own mode numbering. Note that **4 is absent** and 5 is [Feed]: the
+             * daemon does not number these contiguously, and this client's local states do not
+             * appear here at all.
+             */
+            fun fromDaemonOrNull(value: Int): Mode? = when (value) {
                 0 -> OneToOne
                 1 -> AdminInvitesOnly
                 2 -> InvitesOnly
                 3 -> Public
-                4 -> Syncing
-                5 -> Legacy
-                else -> Request
+                5 -> Feed
+                else -> null
             }
+
+            fun fromDaemonOrNull(value: String?): Mode? =
+                value?.toIntOrNull()?.let { fromDaemonOrNull(it) }
+
+            /**
+             * A daemon mode, falling back to [OneToOne] for anything unrecognised.
+             *
+             * The fallback is kept because it is what every call site already did, but it is a
+             * poor one and the log line is the point: an unknown mode presented as a one-to-one
+             * conversation is how a feed would have been rendered as a 1:1 before `Feed` existed
+             * here. A new daemon mode will do the same again, so say so loudly.
+             */
+            fun fromDaemon(value: String?): Mode = fromDaemonOrNull(value) ?: run {
+                if (value != null) {
+                    Log.w("Conversation.Mode", "unknown daemon conversation mode '$value', treating as OneToOne")
+                }
+                OneToOne
+            }
+
+            @Deprecated(
+                "Mixes the daemon's numbering with this client's local states; use fromDaemon.",
+                ReplaceWith("fromDaemonOrNull(value)")
+            )
+            fun fromInt(value: Int): Mode = fromDaemonOrNull(value) ?: Request
         }
     }
 

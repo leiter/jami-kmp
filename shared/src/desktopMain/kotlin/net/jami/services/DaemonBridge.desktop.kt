@@ -301,6 +301,11 @@ actual class DaemonBridge() : DaemonBridgeApi {
         return ""
     }
 
+    override fun startFeedConversation(accountId: String): String {
+        Log.d(TAG, "startFeedConversation called (stub): $accountId")
+        return ""
+    }
+
     override fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int) {
         Log.d(TAG, "sendMessage called (stub): $conversationId")
     }

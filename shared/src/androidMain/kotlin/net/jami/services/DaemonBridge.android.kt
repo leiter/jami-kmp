@@ -464,6 +464,10 @@ actual class DaemonBridge(private val context: Context) : DaemonBridgeApi, KoinC
         return JamiService.startConversation(accountId)
     }
 
+    override fun startFeedConversation(accountId: String): String {
+        return JamiService.startFeedConversation(accountId)
+    }
+
     override fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int) {
         JamiService.sendMessage(accountId, conversationId, message, replyTo, flag)
     }

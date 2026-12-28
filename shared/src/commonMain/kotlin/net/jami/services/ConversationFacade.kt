@@ -951,13 +951,7 @@ class ConversationFacade(
                     // (mirrors libjamiclient AccountService.loadAccount) instead of defaulting to
                     // OneToOne and presenting a not-yet-bootstrapped conversation as ready.
                     val isSyncing = info["syncing"] == "true"
-                    val realMode = when (info["mode"]) {
-                        "0" -> Conversation.Mode.OneToOne
-                        "1" -> Conversation.Mode.AdminInvitesOnly
-                        "2" -> Conversation.Mode.InvitesOnly
-                        "3" -> Conversation.Mode.Public
-                        else -> Conversation.Mode.OneToOne
-                    }
+                    val realMode = Conversation.Mode.fromDaemon(info["mode"])
                     val mode = if (isSyncing) Conversation.Mode.Syncing else realMode
                     val conversation = account.getSwarm(convId)
                         ?: account.newSwarm(convId, mode)
@@ -1525,13 +1519,7 @@ class ConversationFacade(
             emptyMap()
         }
         val isSyncing = info["syncing"] == "true"
-        val realMode = when (info["mode"]) {
-            "0" -> Conversation.Mode.OneToOne
-            "1" -> Conversation.Mode.AdminInvitesOnly
-            "2" -> Conversation.Mode.InvitesOnly
-            "3" -> Conversation.Mode.Public
-            else -> Conversation.Mode.OneToOne
-        }
+        val realMode = Conversation.Mode.fromDaemon(info["mode"])
         val mode = if (isSyncing) Conversation.Mode.Syncing else realMode
         val conversation = account.newSwarm(conversationId, mode)
         conversation.setMode(mode)
@@ -1579,13 +1567,7 @@ class ConversationFacade(
             Log.e(TAG, "onConversationReady: failed to load conversation info", e)
             emptyMap()
         }
-        val mode = when (info["mode"]) {
-            "0" -> Conversation.Mode.OneToOne
-            "1" -> Conversation.Mode.AdminInvitesOnly
-            "2" -> Conversation.Mode.InvitesOnly
-            "3" -> Conversation.Mode.Public
-            else -> Conversation.Mode.OneToOne
-        }
+        val mode = Conversation.Mode.fromDaemon(info["mode"])
 
         val existing = account.getSwarm(conversationId)
         val conversation = existing ?: account.newSwarm(conversationId, mode)

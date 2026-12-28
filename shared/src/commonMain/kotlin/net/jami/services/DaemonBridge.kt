@@ -146,6 +146,16 @@ interface DaemonBridgeApi {
     // ==================== Conversation Operations ====================
     fun getConversations(accountId: String): List<String>
     fun startConversation(accountId: String): String
+
+    /**
+     * Create an announcement space, returning its conversation id.
+     *
+     * The daemon also exposes a three-argument overload taking a profile and an
+     * invite-all-contacts flag, which the installed cx.ring 507 library does not export; it
+     * arrives with the 509 bump and is additive, so nothing here needs to change for it. See
+     * `doc/daemon-upgrade.md`.
+     */
+    fun startFeedConversation(accountId: String): String
     fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int)
     fun loadConversation(accountId: String, conversationId: String, fromMessage: String, size: Int)
     fun getConversationMembers(accountId: String, conversationId: String): List<Map<String, String>>
@@ -1004,6 +1014,7 @@ class StubDaemonBridge : DaemonBridgeApi {
     var addAccountResult: String = ""
     var placeCallResult: String = ""
     var startConversationResult: String = ""
+    var startFeedConversationResult: String = ""
     var running: Boolean = false
     // Daemon lifecycle controls for tests
     var initSucceeds: Boolean = true
@@ -1258,6 +1269,8 @@ class StubDaemonBridge : DaemonBridgeApi {
 
     override fun getConversations(accountId: String): List<String> = conversations[accountId] ?: emptyList()
     override fun startConversation(accountId: String): String = startConversationResult
+
+    override fun startFeedConversation(accountId: String): String = startFeedConversationResult
     override fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int) {
         sentMessages.add(SentMessage(accountId, conversationId, message, replyTo, flag))
     }
