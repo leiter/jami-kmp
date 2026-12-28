@@ -25,7 +25,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ci/** so a change to this file can prove itself on a branch instead of on main.
+    branches: [main, 'ci/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -56,10 +57,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The desktop suite needs a display, and a GitHub runner has none. It is not only the
+      # Compose UI tests: on desktop, resolving a string resource reaches Compose's density
+      # calculation, which asks AWT for the screen resolution and throws HeadlessException
+      # without one. In a ViewModel that throw is swallowed inside `launch`, so the symptom is
+      # an empty display name or a null error message rather than a stack trace — the same way
+      # the missing Android resource Context presented in November (see PlatformTestKoin.android.kt).
+      # Without Xvfb, 16 tests across five classes fail: TvCallScreenTest and TvHomeScreenTest
+      # throw outright, while ContactDetailsViewModelTest, GroupMemberBanTest and
+      # ImportAccountViewModelTest report wrong values. Verified by unsetting DISPLAY locally.
+      # Installed explicitly rather than trusted to the runner image.
+      - name: Install Xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb
+
       # Run the suites before the assemblies: a failing test is the more informative failure,
       # and this way it is not hidden behind a compile step that takes longer.
       - name: Shared tests (common + desktop, incl. Compose UI tests)
-        run: ./gradlew :shared:desktopTest --console=plain
+        run: xvfb-run -a ./gradlew :shared:desktopTest --console=plain
 
       - name: Shared tests on the Android actuals (Robolectric)
         run: ./gradlew :shared:testDebugUnitTest --console=plain
