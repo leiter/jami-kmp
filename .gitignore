@@ -34,3 +34,7 @@ google-services.json
 **/fastlane/Preview.html
 **/fastlane/test_output/
 gradle/config.properties
+
+# Python bytecode from running the probe tools
+__pycache__/
+*.pyc

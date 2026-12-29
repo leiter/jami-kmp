@@ -105,15 +105,27 @@ plain `Row(Modifier.fillMaxWidth())`, which squeezes rather than scrolls:
 
 The Pixel 2 is the harsher case only because of its 1.15 font scale.
 
-Two lessons worth keeping:
+Both of these were missed because `targets` was the wrong tool. It answers **what can be
+pressed**: it drops any label with no clickable ancestor, and prints centre points, not sizes.
+Twice in one session that misled —
 
-- **`targets` prints centre points, not sizes.** Every dump of that screen looked fine; the
-  defect was invisible until the bounds were read as widths and heights. When checking layout
-  rather than behaviour, read `bounds`, not the target list.
-- **`targets` also omits text with no clickable ancestor.** An empty requests screen looked
-  blank in the target list and was nearly reported as a bug; the empty state
-  ("Keine ausstehenden Einladungen") was there all along, just not tappable. Dump every node
-  with a `text` or `content-desc` before concluding something is missing.
+- an empty requests screen printed nothing and read as blank, when
+  "Keine ausstehenden Einladungen" had been rendering correctly all along;
+- a chip squeezed to a one-character sliver looked no different from a healthy one.
+
+So there is now a second command. **`targets` for what can be pressed, `labels` for what is on
+the screen:**
+
+    python3 scripts/uiprobe/uiprobe.py labels tmp/uiprobe/s5/44-B-home.xml
+
+      * Alle                                            54x37      [84,342][138,379]
+      * Anfragen                                        29x337     [968,242][997,579]
+        Keine ausstehenden Einladungen                 692x56      [194,1164][886,1220]
+
+`*` marks the tappable. Every label is listed with width, height and bounds, so a broken layout
+shows up as a number out of line with its neighbours rather than having to be found by hand in
+the XML. `json-labels` gives the same thing as JSON. Checking a layout, or whether something is
+on screen at all, starts here.
 
 ---
 
