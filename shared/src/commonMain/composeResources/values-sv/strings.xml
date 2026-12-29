@@ -540,4 +540,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Adress</string>
     <string name="collab_link_add">Lägg till</string>
     <string name="collab_link_remove">Ta bort</string>
+    <string name="searchbar_hint">Sök eller lägg till</string>
 </resources>

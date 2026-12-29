@@ -476,4 +476,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Helbidea</string>
     <string name="collab_link_add">Gehitu</string>
     <string name="collab_link_remove">Kendu</string>
+    <string name="searchbar_hint">Bilatu edo gehitu</string>
 </resources>

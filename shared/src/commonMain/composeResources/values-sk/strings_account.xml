@@ -345,4 +345,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">Odomknúť</string>
     <string name="biometric_unlock_title">Odomknúť Jami</string>
     <string name="error_no_account">Nie je vybraný žiadny účet</string>
+    <string name="account_edit_profile">Upraviť profil</string>
 </resources>

@@ -369,6 +369,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="swarm_group_action_leave">Leave group</string>
     <string name="swarm_group_action_leave_title">Leave this group?</string>
     <string name="swarm_group_action_leave_message">This will remove the conversation from your conversations list</string>
+
+    <!--
+      Leaving a feed, and naming one. A feed is a group as far as Conversation.Mode is
+      concerned, so without these it was offered "Leave group" and "Edit group title".
+      Upstream's own keys and English, so sync_android_strings can pick up its translations.
+    -->
+    <string name="leave_feed">Leave Feed</string>
+    <string name="leave_feed_title">Leave this Feed?</string>
+    <string name="leave_feed_message">This will remove the Feed from your conversations list.</string>
     <string name="conversation_action_copy_peer_number">Copy contact identifier</string>
     <string name="copied_to_clipboard">%1$s copied to clipboard.</string>
     <string name="conversation_action_select_peer_number">Select a number</string>
@@ -516,6 +525,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="gallery_error_title">No Gallery app found</string>
     <string name="gallery_error_message">No application found on device to open Gallery</string>
 
+    <!--
+      Shown when the daemon will not start at all. The reference has no equivalent: it has no
+      bounded-retry state to report, so there is no upstream key to reuse here.
+    -->
+    <string name="daemon_failed_title">Jami could not start</string>
+    <string name="daemon_failed_body">The messaging service on this device failed to start after %1$d attempts. Without it Jami cannot sign in, send or receive anything.</string>
+    <string name="daemon_failed_retry">Try again</string>
     <string name="generic_error">An unknown error occurred.</string>
 
     <!--

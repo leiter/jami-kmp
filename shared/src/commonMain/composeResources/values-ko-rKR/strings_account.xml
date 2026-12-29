@@ -236,4 +236,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="screen_title_account_settings">계정 설정</string>
     <string name="screen_title_blocked_contacts">차단된 연락처</string>
     <string name="certificates_status_banned">차단</string>
+    <string name="account_edit_profile">프로필 수정</string>
 </resources>

@@ -345,4 +345,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">Ontgrendelen</string>
     <string name="biometric_unlock_title">Jami ontgrendelen</string>
     <string name="error_no_account">Geen account geselecteerd</string>
+    <string name="account_edit_profile">Profiel bewerken</string>
 </resources>

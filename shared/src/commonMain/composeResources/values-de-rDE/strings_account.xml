@@ -136,4 +136,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="screen_title_account_settings">Konto-Einstellungen</string>
     <string name="account_update_needed">Aktualisierung erforderlich</string>
     <string name="account_status_connecting">Verbindet…</string>
+    <string name="account_export_title">Konto mit anderen Geräten verknüpfen</string>
 </resources>

@@ -344,4 +344,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">잠금 해제</string>
     <string name="biometric_unlock_title">Jami 잠금 해제</string>
     <string name="error_no_account">선택된 계정 없음</string>
+    <string name="account_edit_profile">프로필 수정</string>
 </resources>

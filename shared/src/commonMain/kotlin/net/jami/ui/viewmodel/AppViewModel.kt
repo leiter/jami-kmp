@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import net.jami.services.AccountEvent
 import net.jami.services.AccountService
+import net.jami.services.DaemonLifecycleService
+import net.jami.services.DaemonLifecycleState
 import net.jami.services.BiometricResult
 import net.jami.services.BiometricService
 import net.jami.utils.Log
@@ -43,12 +45,28 @@ sealed class AppState {
     data object NoAccounts : AppState()
     data object Onboarding : AppState()
     data class HasAccounts(val needsMigration: Boolean = false) : AppState()
+
+    /**
+     * The daemon could not be started and has stopped retrying. Without this the app sat on
+     * the loading spinner for ever: everything downstream waits on
+     * `accountService.daemonAccountsReady`, which a daemon that never starts never fires, and
+     * `DaemonLifecycleService` already had the failure — only the debug log read it. Measured
+     * on a Huawei BAH-L09 on 2026-12-28, where the native library wanted a `libaaudio.so` the
+     * device does not have: five attempts, then silence, with nothing on screen.
+     */
+    data class DaemonFailed(val reason: String, val attempts: Int) : AppState()
 }
 
 class AppViewModel(
     private val accountService: AccountService,
     private val biometricService: BiometricService,
-    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /**
+     * Optional, and last, so the existing test call sites keep working — the same reason
+     * PendingActivityResultTracker is an object. Null simply means nothing reports a daemon
+     * that will not start, which is the behaviour every test but the daemon ones wants.
+     */
+    private val daemonLifecycle: DaemonLifecycleService? = null,
 ) : ViewModel() {
     private val scope = scope
     private val _appState = MutableStateFlow<AppState>(AppState.Loading)
@@ -73,6 +91,19 @@ class AppViewModel(
     // result arrives, silently dropping it. See PendingActivityResultTracker's kdoc.
     private var lockPending = false
 
+    /**
+     * Try the daemon again after a reported failure, putting the app back to Loading so a
+     * success is picked up by the collector below as usual.
+     */
+    fun retryDaemonStart() {
+        val lifecycle = daemonLifecycle ?: return
+        _appState.value = AppState.Loading
+        scope.launch {
+            Log.d(TAG, "retrying daemon start on the user's request")
+            lifecycle.ensureRunning()
+        }
+    }
+
     init {
         // Apply a deferred lock the moment the in-flight Activity result clears, whether it
         // resolved or was cancelled — never left pending indefinitely.
@@ -82,6 +113,25 @@ class AppViewModel(
                     lockPending = false
                     Log.d(TAG, "deferred lockIfNeeded: pending activity result cleared, locking now")
                     _isLocked.value = true
+                }
+            }
+        }
+
+        // A daemon that gives up must say so rather than leave the spinner running. Only while
+        // still Loading: once the app is up, a later failure is the connectivity banner's and
+        // the retry machinery's business, and throwing the user out of a running app to an
+        // error screen would be worse than the lag.
+        daemonLifecycle?.let { lifecycle ->
+            scope.launch {
+                lifecycle.state.collect { daemonState ->
+                    if (daemonState is DaemonLifecycleState.Failed &&
+                        _appState.value is AppState.Loading
+                    ) {
+                        Log.w(TAG, "daemon failed to start after ${daemonState.attempts} " +
+                                "attempts: ${daemonState.reason}")
+                        _appState.value =
+                            AppState.DaemonFailed(daemonState.reason, daemonState.attempts)
+                    }
                 }
             }
         }

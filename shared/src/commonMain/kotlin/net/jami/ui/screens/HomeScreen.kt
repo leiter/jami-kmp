@@ -24,6 +24,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -329,48 +331,71 @@ fun HomeScreen(
                 }
             }
 
-            // Filter chips
-            Row(
+            // Filter chips.
+            //
+            // A LazyRow, not a Row, because five of these do not fit across a phone and a
+            // fixed Row has nowhere to put the overflow: it squeezes the last chip instead.
+            // Measured on 2026-12-28, once the Feeds chip made five of them — "Anfragen"
+            // came out 90x79 on the Pixel 7a, wrapped onto two lines, and 29x337 on the
+            // Pixel 2, a vertical sliver one character wide, because that device runs at
+            // font scale 1.15. Both were unreadable, and neither was visible in a
+            // centre-point dump. SearchScreen's chip row is a LazyRow for the same reason.
+            //
+            // The horizontal inset is contentPadding rather than a Modifier.padding, so it
+            // belongs to the scrolled content: with it on the modifier the first and last
+            // chips disappear under the inset instead of scrolling clear of it.
+            LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = JamiTheme.spacing.l, vertical = JamiTheme.spacing.xs),
+                    .padding(vertical = JamiTheme.spacing.xs),
+                contentPadding = PaddingValues(horizontal = JamiTheme.spacing.l),
                 horizontalArrangement = Arrangement.spacedBy(JamiTheme.spacing.s),
             ) {
-                JamiFilterChip(
-                    text = stringResource(Res.string.filter_all),
-                    selected = state.activeFilter == ConversationFilter.ALL,
-                    onClick = { viewModel.setFilter(ConversationFilter.ALL) },
-                )
-                JamiFilterChip(
-                    text = stringResource(Res.string.filter_unread),
-                    selected = state.activeFilter == ConversationFilter.UNREAD,
-                    onClick = { viewModel.setFilter(ConversationFilter.UNREAD) },
-                )
-                JamiFilterChip(
-                    text = stringResource(Res.string.filter_groups),
-                    selected = state.activeFilter == ConversationFilter.GROUPS,
-                    onClick = { viewModel.setFilter(ConversationFilter.GROUPS) },
-                )
+                item {
+                    JamiFilterChip(
+                        text = stringResource(Res.string.filter_all),
+                        selected = state.activeFilter == ConversationFilter.ALL,
+                        onClick = { viewModel.setFilter(ConversationFilter.ALL) },
+                    )
+                }
+                item {
+                    JamiFilterChip(
+                        text = stringResource(Res.string.filter_unread),
+                        selected = state.activeFilter == ConversationFilter.UNREAD,
+                        onClick = { viewModel.setFilter(ConversationFilter.UNREAD) },
+                    )
+                }
+                item {
+                    JamiFilterChip(
+                        text = stringResource(Res.string.filter_groups),
+                        selected = state.activeFilter == ConversationFilter.GROUPS,
+                        onClick = { viewModel.setFilter(ConversationFilter.GROUPS) },
+                    )
+                }
                 // Only once there is a feed to filter to, or while it is the active filter: an
                 // empty chip would be a dead end for everyone who does not use feeds. The
                 // Requests chip below follows the same rule.
                 if (state.hasFeeds || state.activeFilter == ConversationFilter.FEEDS) {
-                    JamiFilterChip(
-                        text = stringResource(Res.string.conversation_filter_feeds),
-                        selected = state.activeFilter == ConversationFilter.FEEDS,
-                        onClick = { viewModel.setFilter(ConversationFilter.FEEDS) },
-                    )
+                    item {
+                        JamiFilterChip(
+                            text = stringResource(Res.string.conversation_filter_feeds),
+                            selected = state.activeFilter == ConversationFilter.FEEDS,
+                            onClick = { viewModel.setFilter(ConversationFilter.FEEDS) },
+                        )
+                    }
                 }
                 if (state.pendingRequests > 0 || state.activeFilter == ConversationFilter.REQUESTS) {
-                    val requestsLabel = if (state.pendingRequests > 0)
-                        "${stringResource(Res.string.filter_requests)} (${state.pendingRequests})"
-                    else
-                        stringResource(Res.string.filter_requests)
-                    JamiFilterChip(
-                        text = requestsLabel,
-                        selected = state.activeFilter == ConversationFilter.REQUESTS,
-                        onClick = { viewModel.setFilter(ConversationFilter.REQUESTS) },
-                    )
+                    item {
+                        val requestsLabel = if (state.pendingRequests > 0)
+                            "${stringResource(Res.string.filter_requests)} (${state.pendingRequests})"
+                        else
+                            stringResource(Res.string.filter_requests)
+                        JamiFilterChip(
+                            text = requestsLabel,
+                            selected = state.activeFilter == ConversationFilter.REQUESTS,
+                            onClick = { viewModel.setFilter(ConversationFilter.REQUESTS) },
+                        )
+                    }
                 }
             }
 

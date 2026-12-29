@@ -392,15 +392,48 @@ def find(ts, label, scope=None):
     return out
 
 
-def all_labels(path):
-    """Every label on screen, tappable or not — the vocabulary a step asserts on."""
-    root, _ = _parse(path)
-    out = set()
+def labelled_nodes(path):
+    """Every labelled node, tappable or not, with its geometry.
+
+    `targets` is for tapping and drops a label with no clickable ancestor, because there is
+    nothing to tap. That makes it the wrong tool for *reading* a screen, and twice in one
+    session it misled:
+
+      - An empty requests list printed nothing and read as a blank screen. It was rendering
+        "Keine ausstehenden Einladungen" correctly the whole time; the string has no clickable
+        ancestor, so `targets` never showed it (2026-12-28).
+      - `targets` prints centre points and no sizes, so a filter chip squeezed to 29x337 — a
+        one-character vertical sliver — looked no different from a healthy one.
+
+    So this returns every label with width, height and bounds, and says which can be tapped.
+    Reach for it when asking what is on the screen; reach for `targets` when asking what can
+    be pressed.
+    """
+    root, parent = _parse(path)
+    out = []
     for n in root.iter("node"):
         lab = n.get("text") or n.get("content-desc")
-        if lab:
-            out.add(lab)
+        if not lab:
+            continue
+        anc = _ancestors(n, parent)
+        clickable = n.get("clickable") == "true" or any(
+            a.get("clickable") == "true" for a in anc)
+        l, t, r, b = _box(n)
+        out.append({
+            "label": lab,
+            "box": [l, t, r, b],
+            "size": [r - l, b - t],
+            "point": [(l + r) // 2, (t + b) // 2],
+            "tappable": clickable,
+            "enabled": n.get("enabled") == "true",
+            "in_scrollable": any(a.get("scrollable") == "true" for a in anc),
+        })
     return out
+
+
+def all_labels(path):
+    """Every label on screen, tappable or not — the vocabulary a step asserts on."""
+    return {n["label"] for n in labelled_nodes(path)}
 
 
 def diff(path_a, path_b):
@@ -788,8 +821,10 @@ USAGE = """uiprobe — tap and inspect by label, over adb
   uiprobe.py devices
   uiprobe.py envelope <serial>
   uiprobe.py snap     <serial> <name> [run]
-  uiprobe.py targets  <xml>
+  uiprobe.py targets  <xml>                    # what can be TAPPED, with tap points
+  uiprobe.py labels   <xml>                    # what is ON SCREEN, with sizes and bounds
   uiprobe.py json     <xml>
+  uiprobe.py json-labels <xml>
   uiprobe.py tap      <serial> <label> [scope|-] [index]
   uiprobe.py type     <serial> <text>          # ASCII only
   uiprobe.py key      <serial> <keyevent>      # e.g. BACK
@@ -834,8 +869,20 @@ def main(argv):
             off = "" if t["enabled"] else "   (disabled)"
             print(f"{t['label'][:46]:48} {t['point'][0]:5},{t['point'][1]:5}{sc}{off}")
 
+    elif cmd == "labels":
+        # Everything on screen, not only what can be tapped. "*" marks the tappable.
+        for n in labelled_nodes(argv[2]):
+            mark = "*" if n["tappable"] else " "
+            off = "  (disabled)" if not n["enabled"] else ""
+            l, t, r, b = n["box"]
+            print(f"{mark} {n['label'][:42]:44} {n['size'][0]:>5}x{n['size'][1]:<6} "
+                  f"[{l},{t}][{r},{b}]{off}")
+
     elif cmd == "json":
         print(json.dumps(targets(argv[2]), indent=1, ensure_ascii=False))
+
+    elif cmd == "json-labels":
+        print(json.dumps(labelled_nodes(argv[2]), indent=1, ensure_ascii=False))
 
     elif cmd == "tap":
         # scope may be "-" to skip straight to an index, mirroring `rec`.

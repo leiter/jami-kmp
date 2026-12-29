@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import net.jami.model.Account
 import net.jami.model.Conversation
 import net.jami.model.Uri
 import net.jami.services.AccountEvent
@@ -32,6 +33,84 @@ data class PendingRequestItem(
      */
     val isFeed: Boolean = false,
 ) {
+    companion object {
+        /**
+         * One invitation from the account's in-memory pending set.
+         *
+         * Null when the conversation carries no contact — [seedPendingRequest] associates the
+         * sender precisely so this does not happen, and an item with no contact could not be
+         * accepted or blocked anyway.
+         */
+        fun fromPending(accountId: String, conv: Conversation): PendingRequestItem? {
+            val contact = conv.contactOrNull ?: return null
+            return PendingRequestItem(
+                accountId = accountId,
+                conversationUri = conv.uri,
+                displayName = nameFor(
+                    isFeed = conv.isFeedRequest,
+                    // The profile name ConversationFacade.seedPendingRequest() wrote from the
+                    // daemon's metadata["title"]. Conversation.title falls back to the one
+                    // other member when there is no profile name, so a feed invitation the
+                    // daemon sent untitled still reads as the inviter rather than as a swarm id.
+                    feedTitle = conv.title,
+                    contactName = contact.displayUsername,
+                    fallback = contact.uri.rawRingId,
+                ),
+                ringId = contact.uri.rawRingId,
+                isFeed = conv.isFeedRequest,
+            )
+        }
+
+        /**
+         * One invitation straight from the daemon's own request map, for requests that arrived
+         * before the app started and so never passed through the live callback.
+         *
+         * Null when the daemon's entry has no id or no sender. [isFeed] comes from the
+         * daemon's `mode` rather than the model, because a request found by this poll may
+         * never have had its `requestMode` set.
+         */
+        fun fromDaemonRequest(
+            accountId: String,
+            account: Account,
+            req: Map<String, String>,
+        ): PendingRequestItem? {
+            val convId = req["id"] ?: return null
+            val fromId = req["from"] ?: return null
+            val fromUri = Uri.fromId(fromId)
+            val contact = account.getContactFromCache(fromUri)
+            val isFeed = Conversation.Mode.fromDaemonOrNull(req["mode"]) == Conversation.Mode.Feed
+            return PendingRequestItem(
+                accountId = accountId,
+                conversationUri = Uri(Uri.SWARM_SCHEME, convId),
+                displayName = nameFor(
+                    isFeed = isFeed,
+                    // No conversation profile exists on this path: the daemon's own title is
+                    // all there is.
+                    feedTitle = req["title"].orEmpty(),
+                    contactName = contact.displayUsername,
+                    fallback = fromUri.rawRingId,
+                ),
+                ringId = fromUri.rawRingId,
+                isFeed = isFeed,
+            )
+        }
+
+        /**
+         * What to call an invitation. A feed invitation is to the feed, not to whoever sent it,
+         * which is how the reference names one too: `ActionHelper.launchAcceptInvitation` takes
+         * the conversation's title for a feed and the contact's username for anything else.
+         */
+        private fun nameFor(
+            isFeed: Boolean,
+            feedTitle: String,
+            contactName: String,
+            fallback: String,
+        ): String = when {
+            isFeed -> feedTitle.ifEmpty { contactName }.ifEmpty { fallback }
+            else -> contactName.ifEmpty { fallback }
+        }
+    }
+
     // ByteArray equality would break equals; suppress
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -97,17 +176,8 @@ class PendingRequestsViewModel(
 
                 // In-memory pending map (populated by onConversationRequestReceived while running)
                 for (conv in account.getPending()) {
-                    val contact = conv.contactOrNull ?: continue
-                    val convId = conv.uri.rawRingId  // raw ID without scheme prefix
-                    if (seen.add(convId)) {
-                        pending.add(PendingRequestItem(
-                            accountId = account.accountId,
-                            conversationUri = conv.uri,
-                            displayName = contact.displayUsername.ifEmpty { contact.uri.rawRingId },
-                            ringId = contact.uri.rawRingId,
-                            isFeed = conv.isFeedRequest,
-                        ))
-                    }
+                    val item = PendingRequestItem.fromPending(account.accountId, conv) ?: continue
+                    if (seen.add(item.conversationUri.rawRingId)) pending.add(item)
                 }
 
                 // Daemon poll: catches requests that arrived before the app started
@@ -116,24 +186,9 @@ class PendingRequestsViewModel(
                 // "block unknown contacts" filter.
                 val daemonRequests = conversationFacade.getConversationRequests(account.accountId)
                 for (req in daemonRequests) {
-                    val convId = req["id"] ?: continue
-                    val fromId = req["from"] ?: continue
-                    if (seen.add(convId)) {
-                        val convUri = Uri(Uri.SWARM_SCHEME, convId)
-                        val fromUri = Uri.fromId(fromId)
-                        val contact = account.getContactFromCache(fromUri)
-                        pending.add(PendingRequestItem(
-                            accountId = account.accountId,
-                            conversationUri = convUri,
-                            displayName = contact.displayUsername.ifEmpty { fromUri.rawRingId },
-                            ringId = fromUri.rawRingId,
-                            // Straight from the daemon's metadata: a request found by this poll
-                            // may never have passed through the live callback, so the model's
-                            // requestMode can be unset for it.
-                            isFeed = Conversation.Mode.fromDaemonOrNull(req["mode"]) ==
-                                Conversation.Mode.Feed,
-                        ))
-                    }
+                    val item = PendingRequestItem
+                        .fromDaemonRequest(account.accountId, account, req) ?: continue
+                    if (seen.add(item.conversationUri.rawRingId)) pending.add(item)
                 }
 
                 Log.d(TAG, "load: found ${pending.size} pending request(s)")

@@ -475,4 +475,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">ವಿಳಾಸ</string>
     <string name="collab_link_add">ಸೇರಿಸಿ</string>
     <string name="collab_link_remove">ತೆಗೆದುಹಾಕಿ</string>
+    <string name="searchbar_hint">ಹುಡುಕಿ ಅಥವಾ ಸೇರಿಸಿ</string>
 </resources>

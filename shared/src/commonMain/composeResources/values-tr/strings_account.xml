@@ -348,4 +348,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">Kilidi aç</string>
     <string name="biometric_unlock_title">Jami kilidini aç</string>
     <string name="error_no_account">Hesap seçilmedi</string>
+    <string name="account_edit_profile">Profili düzenle</string>
 </resources>

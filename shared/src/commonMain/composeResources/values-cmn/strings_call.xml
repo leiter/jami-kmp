@@ -64,4 +64,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_loss_retry">重試</string>
     <string name="video_loss_audio_only">僅音訊</string>
     <string name="conference_waiting_participants">正在等候參與者…</string>
+    <string name="call_error_no_microphone">通话已取消。未检测到麦克风。</string>
+    <string name="call_error_no_camera_no_microphone">通话已取消。未检测到摄像头或麦克风。</string>
 </resources>

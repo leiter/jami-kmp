@@ -308,4 +308,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">解鎖</string>
     <string name="biometric_unlock_title">解鎖 Jami</string>
     <string name="error_no_account">未選擇帳號</string>
+    <string name="account_tv_settings_header">账户设置</string>
+    <string name="account_tv_add_contact">添加联系人</string>
 </resources>

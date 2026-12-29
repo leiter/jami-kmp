@@ -337,4 +337,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Seoladh</string>
     <string name="collab_link_add">Cuir leis</string>
     <string name="collab_link_remove">Cúlghairm</string>
+    <string name="searchbar_hint">Cuardaigh nó cuir leis</string>
 </resources>
