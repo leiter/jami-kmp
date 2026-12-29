@@ -2533,6 +2533,12 @@ static std::shared_ptr<Renderer> findRenderer(const std::string& sinkId) {
     return toNSString(conversationId);
 }
 
+- (NSString *)startFeedConversation:(NSString *)accountId {
+    std::string conversationId = libjami::startFeedConversation(toCppString(accountId));
+    FILE_LOG_I("JamiBridge", @"startFeedConversation: result=%s", conversationId.c_str());
+    return toNSString(conversationId);
+}
+
 - (void)removeConversation:(NSString *)accountId conversationId:(NSString *)conversationId {
     NSLog(@"[JamiBridge] removeConversation: %@ conversationId: %@", accountId, conversationId);
     libjami::removeConversation(toCppString(accountId), toCppString(conversationId));

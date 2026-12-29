@@ -638,6 +638,9 @@ typedef NS_ENUM(NSInteger, JBMemberEventType) {
 
 - (NSString *)startConversation:(NSString *)accountId;
 
+/// Creates a feed: a swarm only its admins post to. Returns the conversation id, empty on failure.
+- (NSString *)startFeedConversation:(NSString *)accountId;
+
 - (void)removeConversation:(NSString *)accountId conversationId:(NSString *)conversationId;
 
 - (NSDictionary<NSString *, NSString *> *)getConversationInfo:(NSString *)accountId

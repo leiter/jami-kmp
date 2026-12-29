@@ -76,9 +76,9 @@ See `doc/apple-bridge-rebuild.md`.
 - **~~Feeds~~ — built and run on two phones, 2026-12-28.** All six phases of
   `doc/plan_feeds.md` are on `main` and CI-green: daemon mode 5, the posts-and-comments
   projection, post-card rendering, history paging, invitation grouping, and the creation flow
-  with a Feeds filter. Creating one is **Android-only** — `supportsFeedCreation` is false where
-  the bridge is a stub, and the entry point is left out there rather than offered as a button
-  that does nothing; reading and taking part in someone else's feed works on every platform.
+  with a Feeds filter. Creating one works on Android and is wired on iOS and macOS (the Apple
+  wrapper gained the call on 2026-12-28; **not yet run there**) — `supportsFeedCreation` is false only where the bridge is a
+  stub (desktop), and the entry point is left out there; reading and taking part in someone else's feed works on every platform.
   Two upstream fixes turned out not to apply here and two defects upstream never had did:
   see phases 4 and 5 in the plan.
   A feed was **created, posted to, commented on, invited to, joined and filtered on hardware**

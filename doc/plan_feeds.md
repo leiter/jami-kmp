@@ -3,7 +3,7 @@
 **Status (2026-12-28): DONE — all six phases on `main`, each CI-green. Never run on hardware**
 (`verification-queue.md` entry 14). Built on the **cx.ring 507 library already installed** — the
 509 bump was not a prerequisite (`daemon-upgrade.md` → "What moving to 509 means"). Creating a feed
-is Android-only, because the desktop and Apple bridges are stubs; reading one works everywhere.
+works on Android, is wired but not yet run on iOS and macOS, and is absent on desktop, whose bridge is a stub; reading one works everywhere.
 
 Each phase records below what the code decided, including the two places where upstream's own
 fixes did not apply here and two defects upstream never had.
@@ -176,7 +176,7 @@ list, and the chip appears only once the account has a feed.
 
 Four things the code decided:
 
-- **Creation is Android-only, and says so by omission.** `DaemonBridgeApi.supportsFeedCreation`
+- **Creation is left out where it cannot work** (desktop; Apple too until 2026-12-28). `DaemonBridgeApi.supportsFeedCreation`
   is false where the bridge is a stub, and the chip is left out there rather than offered as a
   button that does nothing. Reading and taking part in someone else's feed needs no such call and
   works everywhere.

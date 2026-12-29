@@ -476,17 +476,10 @@ actual class DaemonBridge() : DaemonBridgeApi, IOSVideoFrameBridge {
         return bridge.startConversation(accountId) ?: ""
     }
 
-    /**
-     * Not yet wired on Apple: `JamiBridgeWrapper` has no `startFeedConversation`, and adding one
-     * means editing the Obj-C++ wrapper and rebuilding its committed archives, which needs a Mac
-     * (`doc/apple-bridge-rebuild.md`). Returning empty keeps the daemon untouched, so a feed
-     * simply cannot be created here rather than being created wrongly. Reading an existing feed
-     * does not go through this method and works on Apple already, since a feed is an ordinary
-     * swarm on the wire.
-     */
+    override val supportsFeedCreation: Boolean get() = true
+
     override fun startFeedConversation(accountId: String): String {
-        Log.w(TAG, "startFeedConversation: not available in the Apple wrapper; needs a rebuild")
-        return ""
+        return bridge.startFeedConversation(accountId) ?: ""
     }
 
     override fun sendMessage(

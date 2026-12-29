@@ -175,7 +175,7 @@ fun SearchScreen(
                     )
                 }
                 // Left out where the bridge cannot create one, rather than offered as a button
-                // that silently does nothing: desktop and Apple are stubs. Joining a feed someone
+                // that silently does nothing: desktop is a stub. Joining a feed someone
                 // else made works everywhere.
                 if (viewModel.canCreateFeed) item {
                     JamiFilterChip(
