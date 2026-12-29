@@ -477,4 +477,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Alamat</string>
     <string name="collab_link_add">Tambah</string>
     <string name="collab_link_remove">Hapus</string>
+    <string name="searchbar_hint">Cari atau tambahkan</string>
 </resources>

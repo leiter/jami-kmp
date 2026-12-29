@@ -237,4 +237,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="screen_title_account_settings">Nastavenia účtu</string>
     <string name="screen_title_blocked_contacts">Blokované kontakty</string>
     <string name="certificates_status_banned">Blokovať</string>
+    <string name="account_edit_profile">Upraviť profil</string>
 </resources>

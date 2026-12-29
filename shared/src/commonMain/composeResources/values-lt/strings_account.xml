@@ -353,4 +353,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">Atrakinti</string>
     <string name="biometric_unlock_title">Atrakinti Jami</string>
     <string name="error_no_account">Nepasirinkta jokia paskyra</string>
+    <string name="account_export_title">Susieti paskyrą su kitais įrenginiais</string>
 </resources>

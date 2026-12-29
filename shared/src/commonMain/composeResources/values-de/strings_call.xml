@@ -69,4 +69,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_loss_retry">Erneut versuchen</string>
     <string name="video_loss_audio_only">Nur Audio</string>
     <string name="conference_waiting_participants">Warten auf Teilnehmer…</string>
+    <string name="call_answer">Annehmen</string>
+    <string name="call_decline">Ablehnen</string>
+    <string name="call_conference_participants">Konferenz (%1$d Teilnehmer)</string>
+    <string name="call_perm_microphone_required">Zum Annehmen ist eine Mikrofonberechtigung erforderlich</string>
 </resources>

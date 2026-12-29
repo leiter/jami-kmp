@@ -607,4 +607,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">“%1$s”已被其作者移除。</string>
     <string name="collab_document_removed_locally">文档已从此设备移除</string>
     <string name="collab_document_removed_locally_message">“%1$s”已不在此设备上。再次打开将重新下载。</string>
+    <string name="menu_item_contact_request">联系人请求</string>
+    <string name="conversation_input_speech_hint">说点什么…</string>
+    <string name="dialog_hint_description">描述</string>
 </resources>

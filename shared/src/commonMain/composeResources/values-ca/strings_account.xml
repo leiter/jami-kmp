@@ -345,4 +345,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">Desbloqueja</string>
     <string name="biometric_unlock_title">Desbloqueja Jami</string>
     <string name="error_no_account">Cap compte seleccionat</string>
+    <string name="account_edit_profile">Edita el perfil</string>
 </resources>

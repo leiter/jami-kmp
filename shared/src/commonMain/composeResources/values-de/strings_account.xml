@@ -380,4 +380,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_biometric_error_no_hardware">Biometrische Authentifizierung ist auf diesem Gerät nicht verfügbar.</string>
     <string name="account_biometric_error_not_enrolled">Auf diesem Gerät sind keine biometrischen Daten eingerichtet. Bitte in den Geräteeinstellungen einen Fingerabdruck oder ein Gesicht hinzufügen.</string>
     <string name="account_biometric_error_unavailable">Biometrische Authentifizierung ist derzeit nicht verfügbar.</string>
+    <string name="account_use_biometric">Biometrische Authentifizierung verwenden</string>
+    <string name="account_biometric_onboarding_title">Konto mit Biometrie schützen</string>
+    <string name="account_biometric_onboarding_message">Möchten Sie die biometrische Authentifizierung aktivieren? Damit können Sie Ihr Konto per Fingerabdruck oder Face ID entsperren, statt Ihr Passwort einzugeben.</string>
+    <string name="account_biometric_export_title">Konto exportieren</string>
+    <string name="account_biometric_export_description">Authentifizieren Sie sich, um die Sicherung Ihres Kontos zu exportieren</string>
+    <string name="account_biometric_error_cancelled">Biometrische Authentifizierung abgebrochen.</string>
+    <string name="account_link_device_linking">Gerät wird verknüpft …</string>
 </resources>

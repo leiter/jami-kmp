@@ -492,4 +492,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Διεύθυνση</string>
     <string name="collab_link_add">Προσθήκη</string>
     <string name="collab_link_remove">Απομακρύνετε</string>
+    <string name="searchbar_hint">Αναζήτηση ή προσθήκη</string>
 </resources>

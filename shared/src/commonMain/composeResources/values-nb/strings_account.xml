@@ -345,4 +345,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="biometric_unlock">Lås opp</string>
     <string name="biometric_unlock_title">Lås opp Jami</string>
     <string name="error_no_account">Ingen konto valgt</string>
+    <string name="account_edit_profile">Rediger profil</string>
 </resources>

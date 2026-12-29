@@ -474,4 +474,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Anwani</string>
     <string name="collab_link_add">Ongeza</string>
     <string name="collab_link_remove">Ondoa</string>
+    <string name="searchbar_hint">Tafuta au ongeza</string>
 </resources>

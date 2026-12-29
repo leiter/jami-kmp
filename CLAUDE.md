@@ -147,6 +147,21 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 - **Locale folders** (`values-de/`, `values-fr/`, …) mirror the same 5-file structure. A locale file only needs the keys it overrides; everything else falls back to `values/`.
 - `values/` is the canonical default (English). A key must exist there before it can be referenced as `Res.string.key` — adding it only in a locale folder will cause a compile error.
 - **Importing translations:** `python3 scripts/sync_android_strings.py <jami-client-android>` takes Android's translations for every used key whose English still matches (add-only by default; `--update`, `--new-locales`, `--dry-run`). A KMP-only key whose English equals an Android string under another name can be mapped in `scripts/android_string_aliases.txt` — review the meaning first; identical English is not identical meaning. Chinese folders are script-checked (Simplified vs Traditional) and take a right-script sibling's string when upstream's is in the wrong one.
+**Coverage, measured 2026-12-29.** 1479 canonical keys across 95 locale folders, and **no
+locale is complete**. The number that matters: **488 of those keys are KMP-only** — they do not
+exist in upstream's English at all, so `sync_android_strings.py` can never supply them. For the
+median locale, 476 keys are missing and 337 of those are KMP-only, i.e. about 70% of the gap is
+structurally out of the import's reach. German is the exception and is now effectively complete:
+its 40 remaining keys are all untranslatable by nature — URLs, `cacert.pem`, the `pref_*_key`
+preference keys, the default emoji, company and product names, an empty string, and two words
+that are the same in German ("Feeds", "Layout"). A key with no locale entry falls back to
+`values/` and renders correct English, so the gap is a polish problem, not a defect.
+
+Do **not** close the rest by machine translation. Nobody here can review 94 languages, and wrong
+wording in the call, permission and account screens is worse for a user than English that is
+right. The sustainable routes are contributing the KMP-only English upstream so its translators
+reach them, or standing up a translation workflow — both decisions, not tasks.
+
 - **Escaping:** Compose unescapes only `\n`, `\t`, `\uXXXX` and `\\`. Write `'`, `"`, `@` and `?` bare; `\'`, `\"`, `\@` and `\?` render with the backslash (`StringEscapingTest`).
 
 ---

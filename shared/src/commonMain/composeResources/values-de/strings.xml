@@ -740,4 +740,45 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">"%1$s" wurde von seinem Autor entfernt.</string>
     <string name="collab_document_removed_locally">Dokument von diesem Gerät entfernt</string>
     <string name="collab_document_removed_locally_message">"%1$s" ist nicht mehr auf diesem Gerät. Beim erneuten Öffnen wird es wieder heruntergeladen.</string>
+    <string name="acc_profile_photo_capture">Foto aufnehmen</string>
+    <string name="create_feed">Feed erstellen</string>
+    <string name="new_feed">Neuer Feed</string>
+    <string name="feed_name">Feed-Name</string>
+    <string name="feed_created">Feed erstellt</string>
+    <string name="feed_creation_hint">Ein eigener Bereich für Ankündigungen und Neuigkeiten.</string>
+    <string name="feed_comment">Kommentieren</string>
+    <string name="feed_write_comment">Kommentar schreiben</string>
+    <string name="feed_no_comments">Noch keine Kommentare</string>
+    <string name="feed_hide_comments">Kommentare ausblenden</string>
+    <string name="joinable_feeds">Feeds zum Beitreten</string>
+    <string name="leave_feed">Feed verlassen</string>
+    <string name="leave_feed_title">Diesen Feed verlassen?</string>
+    <string name="leave_feed_message">Dadurch wird der Feed aus Ihrer Unterhaltungsliste entfernt.</string>
+    <string name="daemon_failed_title">Jami konnte nicht gestartet werden</string>
+    <string name="daemon_failed_body">Der Nachrichtendienst auf diesem Gerät konnte nach %1$d Versuchen nicht gestartet werden. Ohne ihn kann sich Jami nicht anmelden und nichts senden oder empfangen.</string>
+    <string name="daemon_failed_retry">Erneut versuchen</string>
+    <string name="group_add_member_not_found">Unter diesem Namen ist kein Konto registriert. Prüfen Sie die Schreibweise oder fügen Sie stattdessen die 40-stellige Jami-ID ein.</string>
+    <string name="group_add_member_lookup_failed">Der Namensserver ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+    <string name="delete_conversation_confirmation">Möchten Sie diese Unterhaltung wirklich löschen?</string>
+    <string name="notif_reconnect_title">Jami synchronisiert …</string>
+    <string name="permission_dialog_post_notifications_message">Jami benötigt die Benachrichtigungsberechtigung, um Sie auch dann über eingehende Anrufe und Nachrichten zu informieren, wenn die App im Hintergrund läuft. Ohne sie können Ihnen Anrufe entgehen.</string>
+    <string name="location_share_about_message">Kartendaten von OpenStreetMap.\n\n© OpenStreetMap-Mitwirkende</string>
+    <string name="menu_hide_app">%1$s ausblenden</string>
+    <string name="menu_quit_app">%1$s beenden</string>
+    <string name="step_format">Schritt %1$d von %2$d: %3$s</string>
+    <string name="step_title_create_profile">Profil erstellen</string>
+    <string name="step_title_create_username">Benutzernamen erstellen</string>
+    <string name="step_title_set_password">Passwort festlegen</string>
+    <string name="switch_conversation">Unterhaltung wechseln</string>
+    <string name="switch_to_audio">Video deaktivieren</string>
+    <string name="switch_to_video">Video aktivieren</string>
+    <string name="test_push">Push testen</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d Kommentar</item>
+        <item quantity="other">%1$d Kommentare</item>
+    </plurals>
+    <plurals name="home_conferences_title">
+        <item quantity="one">%1$d Unterhaltung</item>
+        <item quantity="other">%1$d Unterhaltungen</item>
+    </plurals>
 </resources>

@@ -337,4 +337,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="audio_output_earpiece">Ohrlautsprecher</string>
     <string name="audio_output_headset">Headset</string>
     <string name="audio_output_bluetooth">Bluetooth</string>
+    <string name="conversation_input_speech_hint">Sagen Sie etwas ...</string>
 </resources>
