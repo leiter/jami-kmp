@@ -351,13 +351,16 @@ ships).
     the reference did.
 
     Now gated on `isSwarm`. `ConversationPermission.Leave` and `Conversation.canLeave()` are
-    left in place for the daemon key they name; nothing reads them. Verified on the device:
-    "Leave Feed" renders on a feed's details, which also makes `leave_feed` the first of those
-    three strings to have been seen at all.
+    left in place for the daemon key they name; nothing reads them.
 
-    Still open, and small: the feed strings render in English on a German device. Upstream has
-    no German for `leave_feed`, `leave_feed_title`, `leave_feed_message` or `feed_name` either,
-    so `sync_android_strings` has nothing to import and it needs hand-translation.
+    **Fully verified on the Pixel 7a, 2026-12-29**, including the part `7c9cec7f` recorded as
+    unverified. A feed was left end to end: the details screen offers "Feed verlassen", the
+    confirmation reads "Diesen Feed verlassen?" over "Dadurch wird der Feed aus Ihrer
+    Unterhaltungsliste entfernt.", with "Abbrechen" beside it — each matching
+    `values-de/strings.xml` character for character — and confirming removed the feed from the
+    list while every other conversation stayed. So all four of `leave_feed`,
+    `leave_feed_title`, `leave_feed_message` and `feed_name` have now been seen rendered in
+    German, and the German side of the feed UI is done.
 
 ---
 

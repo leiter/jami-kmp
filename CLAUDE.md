@@ -151,7 +151,8 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 locale is complete**. The number that matters: **488 of those keys are KMP-only** — they do not
 exist in upstream's English at all, so `sync_android_strings.py` can never supply them. For the
 median locale, 476 keys are missing and 337 of those are KMP-only, i.e. about 70% of the gap is
-structurally out of the import's reach. German is the exception and is now effectively complete:
+structurally out of the import's reach. German is the exception and is now effectively complete (and watched rendering on hardware,
+down to the feed-leave dialog):
 its 40 remaining keys are all untranslatable by nature — URLs, `cacert.pem`, the `pref_*_key`
 preference keys, the default emoji, company and product names, an empty string, and two words
 that are the same in German ("Feeds", "Layout"). A key with no locale entry falls back to
