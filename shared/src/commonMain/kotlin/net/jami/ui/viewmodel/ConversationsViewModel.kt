@@ -361,34 +361,16 @@ class ConversationsViewModel(
                 val seen = mutableSetOf<String>()
                 val pending = mutableListOf<PendingRequestItem>()
                 for (conv in account.getPending()) {
-                    val contact = conv.contactOrNull ?: continue
-                    val convId = conv.uri.rawRingId
-                    if (seen.add(convId)) {
-                        pending.add(PendingRequestItem(
-                            accountId = accountId,
-                            conversationUri = conv.uri,
-                            displayName = contact.displayUsername.ifEmpty { contact.uri.rawRingId },
-                            ringId = contact.uri.rawRingId,
-                        ))
-                    }
+                    val item = PendingRequestItem.fromPending(accountId, conv) ?: continue
+                    if (seen.add(item.conversationUri.rawRingId)) pending.add(item)
                 }
                 // Through the facade, not AccountService: the facade applies the
                 // "block unknown contacts" filter.
                 val daemonRequests = conversationFacade.getConversationRequests(accountId)
                 for (req in daemonRequests) {
-                    val convId = req["id"] ?: continue
-                    val fromId = req["from"] ?: continue
-                    if (seen.add(convId)) {
-                        val convUri = Uri(Uri.SWARM_SCHEME, convId)
-                        val fromUri = Uri.fromId(fromId)
-                        val contact = account.getContactFromCache(fromUri)
-                        pending.add(PendingRequestItem(
-                            accountId = accountId,
-                            conversationUri = convUri,
-                            displayName = contact.displayUsername.ifEmpty { fromUri.rawRingId },
-                            ringId = fromUri.rawRingId,
-                        ))
-                    }
+                    val item = PendingRequestItem.fromDaemonRequest(accountId, account, req)
+                        ?: continue
+                    if (seen.add(item.conversationUri.rawRingId)) pending.add(item)
                 }
                 cachedRequests = pending
                 val pendingCount = pending.size

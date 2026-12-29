@@ -264,13 +264,29 @@ ships).
       "Comment" action; a comment collapses under it as "1 comment" / "2 comments" (the plural
       resolves), expands to "Hide comments", and the comment shows its reply quote.
     - **Attachments identical in a post and a comment** — **NOT tested.** Only text was sent.
-    - **The invitation** — **partly verified.** The second phone was invited, the request arrived,
-      and accepting it joined the feed with its name and full history, comment included. But the
-      request appeared as an ordinary conversation request showing the *inviter's* name and
-      fingerprint, under no heading and **not** named for the feed. The "Joinable feeds" heading
-      only renders when both kinds of request are pending at once, which never happened here, so
-      **whether `requestMode` reaches the UI is still undemonstrated** — it was neither confirmed
-      nor refuted. Needs a device holding a feed request and a conversation request together.
+    - **The invitation** — ~~named for the inviter~~ **fixed 2026-12-29**, and the cause was not
+      where this entry guessed. The request did arrive and accepting it joined the feed with its
+      name and full history; it simply read "unitedhumans" and a fingerprint instead of the feed.
+
+      `metadata["title"]` was **not** unapplied, as suspected here: `seedPendingRequest()` wrote
+      it to the conversation's profile all along. The ViewModel never read it — it took
+      `contact.displayUsername` for every request, feed or not. The reference does distinguish
+      them (`ActionHelper.launchAcceptInvitation` takes the conversation's title for a feed and
+      the contact's username otherwise).
+
+      Behind that sat a worse one: **`PendingRequestItem` was built in two places that had
+      drifted.** `PendingRequestsViewModel` set `isFeed`; `ConversationsViewModel` — which feeds
+      the home screen's Requests filter, the list actually on screen — never set it at all. So on
+      that path nothing could be a feed, which is why the "Joinable feeds" heading was never
+      seen: on the home list it was unreachable, not merely untested. Both now go through one
+      `PendingRequestItem.fromPending`/`fromDaemonRequest`, with 8 tests on the builder.
+
+      Verified on the Pixel 2: the invitation reads "Chips Test", with the inviter's id still
+      beneath it so accepting and blocking still act on a person.
+
+      Still untested: the **daemon-poll** branch. The one live invitation came through the
+      in-memory path, so whether the daemon puts a `title` in `getConversationRequests` was never
+      observed; a test pins the untitled fallback (the inviter, never a bare swarm id).
       **The leave-and-still-joinable half cannot be tested at all** — see entry 16.
     - **A feed of only membership notices must not stay blank** — **NOT tested.** The feed had a
       post from the start, so `shouldPageWithoutScrolling` never had to fire.
