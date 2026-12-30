@@ -261,12 +261,12 @@ ships).
       two-step id-then-profile write succeeded first time. *The retry-makes-no-second-feed path
       was therefore never exercised — it still rests only on its unit test.*
     - **Creating one on iOS** — verified on an iPhone, reported by the user 2026-12-30: the feed
-      opened ready for its first post. **NOT tested:** the feed surviving an app restart there,
-      and anything on macOS.
-    - **An invite from iPhone to Android** — arrived, but **only after a network change** (from
-      the shared Wi-Fi to mobile data), reported by the user 2026-12-30. Suspected cause: two
-      different Jami daemons in use on the iPhone; not confirmed. To check: a new feed and
-      invite with one daemon on the iPhone and both phones on the Wi-Fi.
+      opened ready for its first post, and it survives an app restart (reported later the same
+      day). **NOT tested:** anything on macOS.
+    - **An invite from iPhone to Android** — works, with both phones on the shared Wi-Fi: reported
+      reliable by the user 2026-12-30. The first attempt that day arrived only after a network
+      change (Wi-Fi to mobile data). The cause was never established; the user suspected two
+      different Jami daemons in use on the iPhone.
     - **A post renders as a card** — verified. The card carries the post, "No comments yet" and a
       "Comment" action; a comment collapses under it as "1 comment" / "2 comments" (the plural
       resolves), expands to "Hide comments", and the comment shows its reply quote.
@@ -368,6 +368,18 @@ ships).
     list while every other conversation stayed. So all four of `leave_feed`,
     `leave_feed_title`, `leave_feed_message` and `feed_name` have now been seen rendered in
     German, and the German side of the feed UI is done.
+
+17. **iOS/macOS: switching networks without going offline** — found by reading, fixed 2026-12-30,
+    **not yet watched on a device**. The path monitor told the daemon only when the device went
+    offline or came back, so a direct Wi-Fi to mobile data switch (or Wi-Fi to Ethernet on a Mac)
+    could go unreported and leave it on sockets bound to the old network. `NetworkPathTracker` now
+    also reports a change of the preferred interface, but not the first path or repeats, because
+    each report re-registers the account. Android already reported every switch. The reference iOS
+    client checks only online/offline too, so here we differ from it on purpose.
+    **To check:** on an iPhone with Jami open on Wi-Fi, turn Wi-Fi off in Settings; the log should
+    read `Connectivity changed: connected=true interface=pdp_ip0`, or an offline/online pair, and
+    a message should then arrive both ways. Moving between two Wi-Fi networks without going
+    offline in between is still not detected.
 
 ---
 

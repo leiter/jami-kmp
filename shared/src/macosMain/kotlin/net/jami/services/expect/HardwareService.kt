@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import net.jami.services.NetworkPathTracker
+import net.jami.services.primaryInterfaceName
 import net.jami.model.Call
 import net.jami.model.Conference
 import net.jami.services.DaemonBridgeApi
@@ -90,6 +92,7 @@ actual class HardwareService : KoinComponent {
     private var previewSurface: Any? = null
     private var speakerphoneOn = false
     private var pathMonitor: nw_path_monitor_t = null
+    private val pathTracker = NetworkPathTracker()
     /** Last value reported by the path monitor; see [isMeteredNetwork]. */
     private var isExpensivePath = false
     private var logging = false
@@ -399,8 +402,9 @@ actual class HardwareService : KoinComponent {
             val connected = path != null && nw_path_get_status(path) == nw_path_status_satisfied
             // A path object is only valid inside this callback, so the flag is captured here.
             isExpensivePath = path != null && nw_path_is_expensive(path)
-            if (_connectivityState.value != connected) {
-                Log.d(tag, "Connectivity changed: connected=$connected")
+            val interfaceName = primaryInterfaceName(path)
+            if (pathTracker.update(connected, interfaceName)) {
+                Log.d(tag, "Connectivity changed: connected=$connected interface=$interfaceName")
                 connectivityChanged(connected)
             }
         }

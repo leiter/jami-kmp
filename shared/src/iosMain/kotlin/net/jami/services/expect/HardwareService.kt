@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import net.jami.services.NetworkPathTracker
+import net.jami.services.primaryInterfaceName
 import net.jami.model.Call
 import net.jami.model.Conference
 import net.jami.services.CameraState
@@ -128,6 +130,7 @@ actual class HardwareService : KoinComponent {
     private var speakerphoneOn = false
     private var routeObserver: Any? = null
     private var pathMonitor: nw_path_monitor_t = null
+    private val pathTracker = NetworkPathTracker()
     /** Last value reported by the path monitor; see [isMeteredNetwork]. */
     private var isExpensivePath = false
     private var audioSessionActive = false
@@ -738,9 +741,7 @@ actual class HardwareService : KoinComponent {
 
     actual fun connectivityChanged(isConnected: Boolean) {
         _connectivityState.value = isConnected
-        // Forward to the daemon so it re-evaluates transports (currently a no-op until
-        // JamiBridge exposes connectivityChanged; an NWPathMonitor still needs wiring to
-        // actually call this on iOS). See DaemonBridge.ios.kt.
+        // Forward to the daemon so it re-evaluates transports.
         daemonBridge.connectivityChanged()
     }
 
@@ -765,8 +766,9 @@ actual class HardwareService : KoinComponent {
         nw_path_monitor_set_update_handler(monitor) { path ->
             val connected = path != null && nw_path_get_status(path) == nw_path_status_satisfied
             isExpensivePath = path != null && nw_path_is_expensive(path)
-            if (_connectivityState.value != connected) {
-                Log.d(tag, "Connectivity changed: connected=$connected")
+            val interfaceName = primaryInterfaceName(path)
+            if (pathTracker.update(connected, interfaceName)) {
+                Log.d(tag, "Connectivity changed: connected=$connected interface=$interfaceName")
                 connectivityChanged(connected)
             }
         }
