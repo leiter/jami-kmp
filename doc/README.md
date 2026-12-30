@@ -49,7 +49,7 @@ Two things to know before trusting any file here:
 | [`plan_macos.md`](plan_macos.md) | **Live.** macOS runs and reached TestFlight 2026-12-11; calls and video unverified. |
 | [`plan_plugin_system.md`](plan_plugin_system.md) | **Blocked on a product decision** — are plugins wanted on mobile at all? |
 | [`plan_daemon_stability_sync.md`](plan_daemon_stability_sync.md) | 2026-09-06 comparison and improvement plan; partly absorbed by the mini-plans. |
-| [`plan_feeds.md`](plan_feeds.md) | **Done** — all six phases 2026-12-28, CI-green; never run on hardware, see the verification queue. |
+| [`plan_feeds.md`](plan_feeds.md) | **Done** — all six phases 2026-12-28, CI-green; run on Android phones and created on an iPhone, macOS not run; see the verification queue. |
 | [`plan_collaborative_documents.md`](plan_collaborative_documents.md) | **Done** — phases 0–6 implemented 2026-12-11. Android compiled but not run; see the verification queue. |
 | [`plan_call_recording.md`](plan_call_recording.md) | **Done on Android**; iOS and macOS still stubbed. |
 | [`plan_viewmodel_lifecycle_leak_fix.md`](plan_viewmodel_lifecycle_leak_fix.md) | **Done**, verified in source 2026-11-07. |

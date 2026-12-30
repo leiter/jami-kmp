@@ -4,8 +4,8 @@
 > 1428 `JamiBridgeWrapper` symbols, macOS 1384). The daemon was **not** rebuilt: `8e1637a66`
 > already exports the one-argument call in all three builds. The iOS simulator app links and
 > starts, and the macOS Release app links; both are on TestFlight since 2026-12-29 (iOS build 63,
-> macOS build 2). **Creating a feed has not been run on Apple yet**, nor has the macOS build been
-> started.
+> macOS build 2). A feed was created on an iPhone (reported 2026-12-30). **The macOS build has
+> not been started yet**, so creating one there is unverified.
 
 > **2026-11-11: the accumulated wrapper batch landed for iOS.** `JamiBridgeWrapper.{h,mm}` gained
 > `connectivityChanged`, `publishPresence:status:note:`, `setAudioMeterState:state:`,

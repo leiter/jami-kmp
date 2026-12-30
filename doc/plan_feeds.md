@@ -1,9 +1,9 @@
 # Plan: Feeds
 
-**Status (2026-12-28): DONE — all six phases on `main`, each CI-green. Never run on hardware**
-(`verification-queue.md` entry 14). Built on the **cx.ring 507 library already installed** — the
+**Status (2026-12-28): DONE — all six phases on `main`, each CI-green. Run on hardware**
+between two Android phones, and created on an iPhone (`verification-queue.md` entry 14). Built on the **cx.ring 507 library already installed** — the
 509 bump was not a prerequisite (`daemon-upgrade.md` → "What moving to 509 means"). Creating a feed
-works on Android, is wired but not yet run on iOS and macOS, and is absent on desktop, whose bridge is a stub; reading one works everywhere.
+works on Android and iOS, is wired but not yet run on macOS, and is absent on desktop, whose bridge is a stub; reading one works everywhere.
 
 Each phase records below what the code decided, including the two places where upstream's own
 fixes did not apply here and two defects upstream never had.

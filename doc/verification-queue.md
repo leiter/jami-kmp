@@ -260,6 +260,13 @@ ships).
       correctly **disabled while the name is blank**. The feed opened with its name on it, so the
       two-step id-then-profile write succeeded first time. *The retry-makes-no-second-feed path
       was therefore never exercised — it still rests only on its unit test.*
+    - **Creating one on iOS** — verified on an iPhone, reported by the user 2026-12-30: the feed
+      opened ready for its first post. **NOT tested:** the feed surviving an app restart there,
+      and anything on macOS.
+    - **An invite from iPhone to Android** — arrived, but **only after a network change** (from
+      the shared Wi-Fi to mobile data), reported by the user 2026-12-30. Suspected cause: two
+      different Jami daemons in use on the iPhone; not confirmed. To check: a new feed and
+      invite with one daemon on the iPhone and both phones on the Wi-Fi.
     - **A post renders as a card** — verified. The card carries the post, "No comments yet" and a
       "Comment" action; a comment collapses under it as "1 comment" / "2 comments" (the plural
       resolves), expands to "Hide comments", and the comment shows its reply quote.
