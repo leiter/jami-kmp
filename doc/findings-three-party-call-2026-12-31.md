@@ -187,3 +187,60 @@ are on.
 
 It also earns its keep as a guard. The two known failures are asserted, not deleted, so the suite
 cannot drift into blessing them, and it will say so the day either starts passing.
+
+## 6. The Huawei dies in a group call — native Binder refcount corruption (API 26 only)
+
+**Reported by the user, 2026-12-31; it happens on every join and is not caused by the scheme fix.**
+
+    Abort message: 'decWeak called on 0x75c45365e0 too many times'
+      #03 RefBase::weakref_type::decWeak      /system/lib64/libutils.so
+      #04 IPCThreadState::executeCommand      /system/lib64/libbinder.so
+      #05 IPCThreadState::getAndExecuteCommand
+
+The process dies on a **Binder thread** (`Binder:<pid>_4`), and **no Jami frame appears on the
+stack at all** — the whole backtrace is `libutils`/`libbinder`. Binder is being told to drop a
+weak reference on an object whose count is already zero, so the damage was done earlier and
+elsewhere; the abort is only where it is noticed.
+
+It has happened twice with two different signals, which is the signature of memory corruption
+rather than a single bad call site:
+
+| when | signal | where |
+|---|---|---|
+| 15:51:24 | SIGABRT — `decWeak … too many times` | `decWeak` ← `executeCommand` |
+| 16:35:21 | SIGSEGV at `0x0` | `decStrong` ← `processPendingDerefs` |
+
+**It is tied in time to Telecom's rejection.** The first crash landed **43 ms** after Telecom set
+`disconnectCause CANCELED` on our call:
+
+    15:51:24.703  Telecom: setting disconnectCause for call TC@1 to … CANCELED
+    15:51:24.746  F libc: Fatal signal 6 (SIGABRT) in Binder:15251_4
+
+So the user's reading — that the crash and the system warning are one event — is supported by the
+timing and by the thread it dies on. What is **not** established is the direction: whether
+Telecom's teardown of a rejected self-managed call over-releases something of ours, or whether our
+side releases twice and Telecom's rejection is a second symptom of the same confusion.
+
+**It is specific to this device.** Fatal signals this session: Pixel 7a 0, Pixel 2 0, Huawei 1
+(plus the later one). API 26 is the only platform here that both enforces Telecom's scheme check
+and runs this older `libbinder`.
+
+**The scheme fix did not stop it, and did not cause it.** The 15:51 crash predates the fix by
+forty minutes, and a crash recurred at 16:35 after it. See the note on that fix below.
+
+### What the URI-scheme fix did and did not do
+
+`JamiTelecomManager` now declares `ring jami swarm sip`, matching the reference, and `dumpsys
+telecom` confirms it on the device. That corrected a real and objectively wrong declaration: we
+were registering a `tel`-only account and handing it `swarm:` handles.
+
+**It did not make the dialog go away.** The scenario's step 14 still fails on the Huawei after the
+fix. So the misdeclaration was real but is not what produces "no valid number", and the first
+root-cause claim above is itself now only half right: the mechanism is consistent with what
+Telecom reports, but fixing the declaration did not change the outcome. The remaining candidates
+are the Binder corruption in § 6 taking the connection down before Telecom can use it, or
+something else in the self-managed path on API 26.
+
+The fix is kept because the declaration was wrong against the reference either way, the gate is
+green, and it is latent on every other device. It is **not** kept on the grounds that it fixed
+anything observable, because it did not.

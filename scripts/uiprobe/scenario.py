@@ -146,17 +146,27 @@ class Result:
         print()
         for n, role, verdict, what, detail in self.rows:
             mark = {"ok": "  ok  ", "KNOWN": " known", "FAIL": " FAIL ",
-                    "did": "  ..  ", "DRY": "  dry "}.get(verdict, verdict)
+                    "FIXED": " FIXED", "did": "  ..  ", "DRY": "  dry "}.get(verdict, verdict)
             line = f" {n:>3} {mark} {role:<6} {what}"
             print(line if not detail else f"{line}\n              {detail}")
         bad = [r for r in self.rows if r[2] == "FAIL"]
         known = [r for r in self.rows if r[2] == "KNOWN"]
+        fixed = [r for r in self.rows if r[2] == "FIXED"]
         print()
+        for n, role, _, what, _ in fixed:
+            # Said loudly on purpose. A known_fail that starts passing is the
+            # one result nobody is watching for, and leaving the marker on
+            # would turn a real fix into a permanent asterisk.
+            print(f"  FIXED — step {n} ({role}) passed, and is marked known_fail. "
+                  f"Drop the marker:\n           {what}")
+        if fixed:
+            print()
         if bad:
             print(f"  FAILED — {len(bad)} assertion(s) broke, "
                   f"{len(known)} known defect(s) still failing as predicted")
         else:
-            print(f"  passed — {len(known)} known defect(s) still failing as predicted")
+            print(f"  passed — {len(known)} known defect(s) still failing as predicted"
+                  + (f", {len(fixed)} now FIXED" if fixed else ""))
         return 1 if bad else 0
 
 
@@ -233,7 +243,8 @@ def run(name, bind, dry=False):
                     step.get("count", 1))
                 detail = sample if sample else f"no line matched {step['pattern']!r}"
                 if ok:
-                    res.add(i, role, "ok", what, detail)
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok",
+                            what, detail)
                 elif step.get("known_fail"):
                     res.add(i, role, "KNOWN", what,
                             f"{step['known_fail']} — saw {seen}, wanted {step.get('count',1)}"
@@ -245,7 +256,7 @@ def run(name, bind, dry=False):
             elif kind == "see":
                 ok = await_label(serial, step["label"], step.get("within", 15))
                 if ok:
-                    res.add(i, role, "ok", what)
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what)
                 elif step.get("known_fail"):
                     res.add(i, role, "KNOWN", what,
                             f"{step['known_fail']} — {step['label']!r} never appeared"
@@ -257,7 +268,7 @@ def run(name, bind, dry=False):
             elif kind == "absent":
                 ok = not await_label(serial, step["label"], step.get("within", 6))
                 if ok:
-                    res.add(i, role, "ok", what)
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what)
                 else:
                     detail = (f"{step['label']!r} was on screen and should not be"
                               f"\n              shot: {shoot(serial, role, i, run_id)}")

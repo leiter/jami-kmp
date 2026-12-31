@@ -130,6 +130,27 @@ class JamiTelecomManager(
                 PhoneAccount.CAPABILITY_SELF_MANAGED or
                 PhoneAccount.CAPABILITY_SUPPORTS_VIDEO_CALLING
             )
+            // The schemes of the handles we actually place calls with. Without
+            // these Telecom defaults the account to `tel` alone, and then
+            // rejects every call we make: it validates the handle against the
+            // account's schemes, finds a `swarm:` URI on a tel-only account and
+            // reports it as the only thing it can, "no valid number entered" --
+            // a dialog from com.android.server.telecom, over our own UI, while
+            // the call underneath connects perfectly well. Measured on a Huawei
+            // WAS-LX1A (API 26) on 2026-12-31; `dumpsys telecom` showed
+            // `Schemes: tel` for us beside `ring jami swarm sip` for the
+            // reference client, which is where this list comes from
+            // (JamiApplication.kt:308).
+            //
+            // Every Android version is affected, not only 26: the Pixels here
+            // register the same wrong scheme and place calls anyway, because
+            // their Telecom does not enforce the check for a self-managed
+            // account. That makes this latent rather than harmless -- a
+            // platform tightening the rule would break calling everywhere.
+            .addSupportedUriScheme("ring")
+            .addSupportedUriScheme("jami")
+            .addSupportedUriScheme("swarm")
+            .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
             .build()
         try {
             tm.registerPhoneAccount(account)
