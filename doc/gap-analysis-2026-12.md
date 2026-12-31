@@ -100,7 +100,7 @@ so the next reader can disagree cheaply.
 
 ## C. The real gaps, in the order they are worth doing
 
-0. **A member cannot join a hosted group call — found on hardware 2026-12-31, not by reading.**
+1. **A member cannot join a hosted group call — found on hardware 2026-12-31, not by reading.**
    A Jami group call rings nobody. The host opens a conference and the daemon announces it to the
    swarm; every other member is told a call is *active* and must **join** it. The host half is
    correct here, and was watched working end to end: `placeCall` on the conversation id returns an
@@ -124,7 +124,28 @@ so the next reader can disagree cheaply.
    that enters the existing conference. The daemon side is already wired.
 
 
-1. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
+2. **No bounded image cache — decoded pictures are never evicted. Found on hardware 2026-12-31.**
+   Image bitmaps are decoded by hand in a `LaunchedEffect` and held by `remember(path)` at four
+   sites (chat bubbles, gallery tiles, Files tiles, the viewer). Nothing bounds the total and
+   nothing evicts: on a Pixel 7a, scrolling a 17-image conversation drove Graphics memory to
+   161 MB, where it **stayed through a critical trim-memory**. Heap memory is released properly;
+   textures are not.
+
+   This is the remainder of the crash fixed in `32315804`. Decoding at preview size (that commit)
+   cut the per-image cost by roughly an order of magnitude and stopped the low-memory killer
+   reaping the app, which is why this is a gap rather than an emergency. But cost per image times
+   an unbounded count is still unbounded, so a long enough image-heavy conversation will grow
+   until it is killed again.
+
+   The fix is a shared bitmap cache with LRU eviction and a memory bound, keyed by path and
+   requested size, replacing the per-composable `remember`. That is what Coil does, and why most
+   Compose apps use it rather than hand-rolled decoding — the project already lists
+   `coil-compose` knowledge as available tooling. Decide between adopting Coil 3 (KMP-capable,
+   handles the Skia platforms too) and writing a small bounded cache behind the existing
+   `toPreviewImageBitmap` call sites; the second keeps the dependency count down and is a day's
+   work, the first is less code and better tested.
+
+3. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
    CI-green; see `plan_feeds.md` and `verification-queue.md` entry 14. The analysis below was
    right that it was unblocked and right about the single daemon entry point. It was wrong in one
    way worth recording: it assumed the work was *resampling* upstream. Two of the six phases found
@@ -137,14 +158,14 @@ so the next reader can disagree cheaply.
    (`startFeedConversation`, present in the bindings and exported by the installed library) plus
    conversation-preference handling. The UI is six upstream commits old and can be resampled the
    way this project resamples everything else. This is the largest piece of ready-to-build work.)
-2. **Contact lists — blocked on the library, not on effort.** `getContactMetadata` and
+4. **Contact lists — blocked on the library, not on effort.** `getContactMetadata` and
    `setContactMetadata` are **absent from jami-kmp's 712 bindings and absent from the 507
    library's exports**. Nothing can be built against them here until the daemon moves. Note also
    that building it from November's punch list as written would use the wrong name and the wrong
    storage key: upstream renamed `labels` to `lists` and aligned the key with Qt in this window.
-3. **Message threads — open, unstarted.** Zero files in jami-kmp reference `threadId` or a thread
+5. **Message threads — open, unstarted.** Zero files in jami-kmp reference `threadId` or a thread
    state; upstream has three plus a threading test.
-4. **Plugin system — still a product decision, not a technical one.** It is 20 of the 41
+6. **Plugin system — still a product decision, not a technical one.** It is 20 of the 41
    API-difference entries and so dominates any naive reading of the gap, while being a single
    question: are plugins wanted on mobile at all? `doc/plan_plugin_system.md`.
 

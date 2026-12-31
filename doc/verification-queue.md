@@ -109,7 +109,7 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   them was confirmed separately later the same day — see the call-buttons entry below.
 - **NOT TESTED, left for a session together:** section C's Bluetooth routing, and the media
   gallery's *depth* against a conversation that has more media than the chat pages in. (The camera profile photo, the feed/group photo and the call buttons — 1:1
-  and group — were all since covered by the user; the group call turned up gap C.0.)
+  and group — were all since covered by the user; the group call turned up gap C.1.)
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
   evidence, not evidence of absence — both are intermittent and neither was provoked.
@@ -140,7 +140,7 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 
   What is missing is the **other members' way in**: a group call rings nobody, so a member must
   join an announced call, and we render nothing to join from. `ongoing_call` is translated into 95
-  locales and referenced from no Kotlin in the project. Recorded as gap C.0 in
+  locales and referenced from no Kotlin in the project. Recorded as gap C.1 in
   `gap-analysis-2026-12.md` — it is a missing feature, not a verification verdict, so it does not
   belong on this list.
 - **The Files tab** (contacts, groups and feeds — one screen, so one grid). It was a hardcoded
@@ -253,6 +253,41 @@ To settle it, if it ever matters: take one phone off the network with
 logcat for `onPresenceUpdate` for longer than the DHT announcement TTL — 10 minutes at least.
 That single run answers both how fast green drops to amber and whether amber ever clears. If `0`
 never arrives, the honest fix is a client-side staleness rule, not waiting on the daemon.
+
+### Image memory — PASS 2026-12-31, with a bounded follow-up (gap C.2)
+
+The reported symptom was the app dying with many images in a chat. It was not an exception: the
+low-memory killer reaped it, burning 86% kernel CPU, and took Play Services and the Bluetooth
+stack down with it. Cause and fix in `32315804`: every picture was decoded at full resolution.
+
+Measured after the fix on a Pixel 7a, against a conversation holding **17 images**, scrolled end
+to end and back twice — harsher than what killed it:
+
+| stage | TOTAL PSS | Graphics |
+|---|---|---|
+| home screen | 272 MB | 69 MB |
+| chat opened | 303 MB | 89 MB |
+| scrolled through all 17 | 381 MB | 147 MB |
+| scrolled up and down twice more | 421 MB | 161 MB |
+| after a critical trim-memory | 351 MB | 161 MB |
+
+No crash, no `lowmemorykiller` line, and the app gave memory back when asked: native heap
+91 -> 31 MB, Java heap 28 -> 17 MB.
+
+**What is still wrong, and is filed as gap C.2:** Graphics climbs and never returns — pinned at
+161 MB through a *critical* trim. At the 1024 px cap a chat image is about 3 MB, so seventeen of
+them is ~53 MB; the rest is decoded textures nothing evicts. Each bitmap is held by its own
+`remember(destinationPath)` for as long as the item stays composed, and no bound exists on the
+total. The catastrophic failure is gone; unbounded growth in a long image-heavy chat is not.
+
+**A note on the build, since it cost an hour and will recur.** Two "fixes" that were not:
+`mergeLibDexStandardDebug` failed mid-delete on a locked transform directory, and every later
+build reused the damaged dex, which the app reported as
+`NoClassDefFoundError: net/jami/ui/platform/AppLanguage` — a class with nothing to do with the
+change. `./gradlew clean` did **not** cure it: `org.gradle.caching=true`, so 31 tasks came back
+FROM-CACHE and refilled the damage. Only `rm -rf ~/.gradle/caches/build-cache-1` plus
+`--no-build-cache` did. **The tell is the clock**: a real build of this project is ~2 minutes, so
+a "BUILD SUCCESSFUL in 9s" after a clean means nothing was built. Suspect the cache before the code.
 
 ## C. Audio routing on API ≤30
 
