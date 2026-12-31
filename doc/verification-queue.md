@@ -23,6 +23,36 @@ pick:
 |---|---|---|---|
 | `FA7AJ1A06417` | Pixel 2 | 11 (API 30) | call host; the only API ≤30 device here |
 | `37281JEHN03065` | Pixel 7a | 17 | second party; also runs the official `cx.ring` |
+| `2XJDU17801002951` | Huawei WAS-LX1A | **8.0.0 (API 26)** | third party, added 2026-12-31; carries an e2e fixture account, not a personal one |
+
+**Identities, so nobody re-derives them from logs.** This cost most of 2026-12-31: each phone's
+logcat mostly prints its *peer's* device id, so counting occurrences attributes them backwards.
+
+| Device | account uri | device id |
+|---|---|---|
+| Pixel 7a | `66d57f55…` | `a08f24eb…` |
+| Pixel 2 | `d9f8c7f0…` | `f090449a…` |
+| Huawei | `cd2dcaba…` (`e2e-olive-salmon`) | `bb768fc9…` |
+
+**The Huawei sits exactly on the `minSdk` floor**, and on 2026-12-31 it became the first hardware
+to confirm that floor *from above*: the daemon initialises (PJSIP 2.15.1, GnuTLS 3.8.13, OpenDHT
+4.4.99) and the account registers Online. The floor had only ever been measured from below, on a
+BAH-L09 at API 24. Treat it as a strong oracle for the daemon boundary and a weak one for
+anything visual — it is a decade behind the Pixel 7a, so a UI defect there needs attribution care.
+
+It carries the **`e2e-olive-salmon`** fixture (`cd2dcaba…`, no password) rather than a personal
+account, imported through the app's own picker flow. Two things that import established:
+
+- The app holds **no `READ_EXTERNAL_STORAGE`** — a `pm grant` is refused outright with "has not
+  requested permission". It reads an archive only through the picker's content URI and copies it
+  into its own cache, so the path field cannot be typed into and **the import cannot be driven
+  headlessly**. That last step needs a person, or a pre-seeded account directory.
+- The success discriminator is the resolved fingerprint, exactly as recorded: `Found name for
+  cd2dcaba…: e2e-olive-salmon`, not the optimistic `AccountAdded`.
+
+**Fixture side effect:** importing added a device to that fixture account permanently. Its
+archive was deleted from `/sdcard/Download` and the app's cache copy cleaned itself up, so no
+private key is left on the device.
 
     ./gradlew :android-app:installStandardDebug      # app id net.jami.android
 
