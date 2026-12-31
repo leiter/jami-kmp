@@ -9,6 +9,8 @@
 package net.jami.viewmodel
 
 import kotlinx.coroutines.test.runTest
+import net.jami.model.Call
+import net.jami.model.Conference
 import net.jami.model.Conversation
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -94,6 +96,70 @@ class GroupCallJoinTest {
         assertTrue(
             conversation.currentCall == null,
             "but no Conference is attached, so this device is out and may be offered the join",
+        )
+    }
+
+    /**
+     * A finished group call must let go of the conversation, or no call can ever be placed again.
+     *
+     * `Conversation.currentCall` is how the chat decides this device is in a call, and the chat
+     * hides its call buttons while it is. Nothing cleared it for a hosted group call: the usual
+     * `removeConference` runs when the last *participant call* ends, and the host is attached to
+     * its conference rather than being a participant of it. So after one group call the buttons
+     * never came back and no further call could be placed, in either direction (two phones,
+     * 2026-12-31).
+     *
+     * `ConversationFacade.onConfStateChange` now detaches an ended conference, and it is handed
+     * `CallService`'s instance, which is **not** the one the conversation holds. This pins the
+     * identity rule that makes that work: same id and account is the same conference.
+     */
+    @Test
+    fun anEndedConferenceLetsGoOfTheConversationEvenAsAnotherInstance() {
+        val conversation = swarm()
+        conversation.addConference(Conference(accountId, "conf1"))
+        assertTrue(conversation.currentCall != null, "the call is attached while it runs")
+
+        // What the facade receives from CallService: a different object, same conference.
+        conversation.removeConference(Conference(accountId, "conf1"))
+
+        assertTrue(
+            conversation.currentCall == null,
+            "a conference left attached is read as 'in a call' forever, which disables calling",
+        )
+    }
+
+    /**
+     * An ended conference that was never detached must not pass for being in a call.
+     *
+     * The chat's join strip is hidden while this device is in the call, because offering
+     * "join" to someone already in one destroys the conference. That guard used to ask whether
+     * a `Conference` was *attached*, which is a different question: one stays attached whenever
+     * nothing detaches it, and nothing does when the daemon sends no `conferenceRemoved`. The
+     * user then saw an ongoing call on the conversation row and no way to join it from the
+     * chat — twice, on two phones, 2026-12-31.
+     */
+    @Test
+    fun anEndedCallLeftAttachedDoesNotCountAsBeingInACall() {
+        val conversation = swarm()
+        val conference = Conference(accountId, "conf1")
+        conversation.addConference(conference)
+        conversation.setActiveCalls(listOf(activeCall()))
+
+        conference.setState(Call.CallStatus.CURRENT)
+        assertTrue(
+            conversation.currentCall?.state?.isOver == false,
+            "while it runs, this device is in the call and must not be offered the join",
+        )
+
+        conference.setState(Call.CallStatus.OVER)
+
+        assertTrue(
+            conversation.currentCall != null,
+            "the conference is still attached — nothing detached it, which is the whole point",
+        )
+        assertTrue(
+            conversation.currentCall?.state?.isOver == true,
+            "but it has ended, so the join must be offered again",
         )
     }
 

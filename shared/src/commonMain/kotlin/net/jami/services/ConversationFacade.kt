@@ -1360,8 +1360,33 @@ class ConversationFacade(
         }
     }
 
+    /**
+     * Detach a finished conference from its conversation.
+     *
+     * [CallService.onConferenceRemoved] drops the conference from its own map and marks it OVER,
+     * but the `Conference` the conversation holds is a different reference and was never taken
+     * off it. For an ordinary call that did not show, because `removeConference` also runs when
+     * the last *participant call* ends. A hosted group call has no participant call for the host
+     * — the host is attached, not a participant — so nothing ever cleared it and
+     * `Conversation.currentCall` stayed non-null for the life of the process.
+     *
+     * That stale conference is read as "this device is in a call". After the group-call guard
+     * landed (`5e354d9c`) it had teeth: the chat hid its call buttons while a call was in
+     * progress, so once a group call ended the buttons never came back and **no further call
+     * could be placed at all, in either direction** (two phones, 2026-12-31).
+     */
     private fun onConfStateChange(conference: Conference) {
-        Log.d(TAG, "onConfStateChange: ${conference.id}")
+        Log.d(TAG, "onConfStateChange: ${conference.id} state=${conference.state}")
+        if (conference.state?.isOver != true) return
+        val account = accountService.getAccount(conference.accountId) ?: return
+        // By conversation id when the conference carries one, else by looking for whoever holds
+        // it. The id has been null here before, and a conference nobody detaches is read as
+        // "this device is in a call" for the life of the process.
+        val conversation = conference.conversationId?.let { account.getSwarm(it) }
+            ?: account.getConversations().firstOrNull { it.getConference(conference.id) != null }
+            ?: return
+        conversation.removeConference(conference)
+        Log.d(TAG, "onConfStateChange: detached ended conference ${conference.id} from ${conversation.uri.rawRingId}")
     }
 
     // ==================== Helper Functions ====================
@@ -2274,7 +2299,14 @@ class ConversationFacade(
      * Called when active calls in a conversation change.
      */
     internal fun onActiveCallsChanged(accountId: String, conversationId: String, activeCalls: List<Map<String, String>>) {
-        Log.d(TAG, "onActiveCallsChanged: $conversationId calls=${activeCalls.size}")
+        // The device of each announced call, not just how many there are. A join dials the
+        // device the swarm names as hosting, so a stale entry sends it to the wrong phone —
+        // a device that hosted earlier and is no longer in the call, which can be *this* one.
+        // Without the ids in the log that is invisible: the count looks perfectly normal.
+        Log.d(TAG, "onActiveCallsChanged: $conversationId calls=${activeCalls.size} " +
+            activeCalls.joinToString(prefix = "[", postfix = "]") {
+                "conf=${it["id"]} uri=${it["uri"]} device=${it["device"]}"
+            })
 
         val account = accountService.getAccount(accountId) ?: return
         val conversation = account.getSwarm(conversationId) ?: return

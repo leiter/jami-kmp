@@ -419,9 +419,31 @@ class CallService(
         scope.launch { daemonBridge.detachParticipant(accountId, callId) }
     }
 
+    /**
+     * Hang up a conference, and report it ended ourselves.
+     *
+     * The daemon does not always say so. A conference this device hosts is destroyed by the
+     * host *detaching* from it, and no `conferenceRemoved` follows — the destroy appears in the
+     * daemon's log and nothing reaches the client. Everything downstream waits on that one
+     * event, so its absence left the conference looking live forever: the host's call screen
+     * would not close, and `Conversation.currentCall` stayed set, which the chat reads as
+     * "this device is in a call" — so the conversation row offered an ongoing call while the
+     * chat refused to show the banner for joining it (two phones, 2026-12-31).
+     *
+     * Announcing it here makes the daemon's silence harmless: the same path runs whether or not
+     * the event ever arrives, and [onConferenceRemoved] is idempotent if it does.
+     */
     fun hangUpConference(accountId: String, confId: String) {
         calls.values.filter { it.confId == confId }.forEach { markEndedHere(it.daemonId ?: return@forEach) }
-        scope.launch { daemonBridge.hangUpConference(accountId, confId) }
+        scope.launch {
+            daemonBridge.hangUpConference(accountId, confId)
+            mutex.withLock {
+                conferences[confId]?.let { conf ->
+                    conf.setState(CallStatus.OVER)
+                    _conferenceUpdates.emit(conf)
+                }
+            }
+        }
     }
 
     /**
@@ -1001,10 +1023,19 @@ class CallService(
     internal fun onConferenceCreated(accountId: String, conversationId: String, confId: String) {
         scope.launch {
             mutex.withLock {
-                val conf = conferences.getOrPut(confId) {
-                    Conference(accountId, confId).apply {
-                        if (conversationId.isNotEmpty()) this.conversationId = conversationId
-                    }
+                val conf = conferences.getOrPut(confId) { Conference(accountId, confId) }
+                // Outside the getOrPut, deliberately. A conference can already be in the map by
+                // the time the daemon announces it — another path puts one there keyed by call
+                // id — and then the initialiser never ran and `conversationId` stayed null.
+                //
+                // Null is not a cosmetic loss here, because it is the key everything matches on:
+                // `hostedConfUpdates` filters by it, so the host's call screen never heard its
+                // own conference end and sat there after hanging up, taking three taps and
+                // still not leaving; and an ended conference could not be found to detach from
+                // its conversation, which is what left the chat believing a call was in
+                // progress (two phones, 2026-12-31).
+                if (conversationId.isNotEmpty() && conf.conversationId == null) {
+                    conf.conversationId = conversationId
                 }
                 val details = daemonBridge.getConferenceDetails(accountId, confId)
                 details["STATE"]?.let { conf.setState(it) }

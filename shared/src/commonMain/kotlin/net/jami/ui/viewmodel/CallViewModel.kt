@@ -34,6 +34,7 @@ import net.jami.model.Call
 import net.jami.model.Call.CallStatus
 import net.jami.model.Call.HangupReason
 import net.jami.model.Conference
+import net.jami.model.Conversation
 import net.jami.model.Uri
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -377,6 +378,7 @@ class CallViewModel(
             // The outgoing screen showed the raw jami: URI for the whole call: only the
             // incoming path ever looked the contact up.
             if (!isGroupCall) resolveContactName(resolvedAccountId, peerUri, call = null)
+            else followGroupTitle(conversation!!)
 
             try {
                 // The swarm uri, not the raw id the route carries: CallService.placeCall and the
@@ -395,6 +397,19 @@ class CallViewModel(
                 val daemonId = call.daemonId
                 if (daemonId != null) {
                     subscribeToConferenceUpdates(daemonId)
+                    // Joining a group call is quick when it works — about a second from
+                    // placeCall to CURRENT — because there is nobody to ring: the daemon
+                    // attaches us to a conference that is already running. When it does not
+                    // work it can fail *silently*: after a previous conference was torn down,
+                    // a join got its call id and then the daemon reported "No channeled socket
+                    // with this peer", the host never saw an INVITE, and nothing further was
+                    // ever emitted — no connection, no error, no timeout. The screen sat on
+                    // "Calling…" indefinitely (two phones, 2026-12-31).
+                    //
+                    // The hosted path has had a watchdog for this for a while; a join needs the
+                    // same, and the same grace period. A 1:1 call keeps waiting, because there
+                    // a long wait means the person has not picked up yet, which is not a fault.
+                    if (isGroupCall) watchHostedConferenceStart()
                 } else {
                     // A hosted group call has no call id of its own; it is tracked through the
                     // conference the daemon runs on the conversation.
@@ -517,16 +532,55 @@ class CallViewModel(
         callService.refuse(accountId, callId)
     }
 
+    /**
+     * End the call, including before it has anything to end.
+     *
+     * A hosted group call has no id of its own — `placeCall` on a swarm returns an empty string
+     * and the call is only reachable once the daemon's conference appears. Until then both
+     * [currentConference] and [currentCallId] are null, and this used to `return` on that:
+     * navigation happens only when `callMode` becomes `Ended`, so the red button gave a haptic
+     * and did nothing at all. On a swarm with no reachable device the conference never starts,
+     * so that was 15 seconds (`FALLBACK_TIMEOUT_MS`) of a dead hangup button with no way out.
+     *
+     * So an early tap closes the screen and is *remembered*: [subscribeToHostedConference] hangs
+     * the conference up the moment it appears. Without that the host would be left attached to a
+     * live conference with no UI — worse than the button doing nothing.
+     */
     fun endCall() {
         val conf = currentConference
         val accountId = currentAccountId ?: return
-        if (conf != null && !conf.isSimpleCall) {
-            callService.hangUpConference(accountId, conf.id)
-        } else {
-            val callId = currentCallId ?: return
-            callService.hangUp(accountId, callId)
+        val callId = currentCallId
+        when {
+            conf != null && !conf.isSimpleCall -> callService.hangUpConference(accountId, conf.id)
+            callId != null -> callService.hangUp(accountId, callId)
+            else -> {
+                Log.d(TAG, "endCall: no call or conference yet — hanging up the conference " +
+                    "as soon as it starts")
+                hangupRequestedBeforeStart = true
+                hostedConfWatchdogJob?.cancel()
+            }
         }
+        // End the screen on the user's own action rather than on the daemon's word.
+        //
+        // Navigation out of the call screen happens only when `callMode` becomes `Ended`, and
+        // the daemon does not always say so. When the host of a group call hangs up, the
+        // conference is destroyed by the host detaching from it and **no `conferenceRemoved`
+        // ever arrives** — the destroy appears in the daemon's own log and nothing reaches
+        // `onConfStateChange`. The host was left on a call screen that had no call behind it:
+        // nine taps on the red button in one run, none of which could work (two phones,
+        // 2026-12-31).
+        //
+        // The user asked to leave, so the screen leaves. A daemon event that does arrive later
+        // only repeats what this already said.
+        _state.value = _state.value.copy(
+            callMode = CallMode.Ended(HangupReason.LOCAL),
+            callStatus = CallStatus.OVER.name,
+            hangupReason = HangupReason.LOCAL,
+        )
     }
+
+    /** The user hung up before the hosted conference existed; hang it up when it arrives. */
+    private var hangupRequestedBeforeStart = false
 
     fun toggleMute() {
         val callId = currentCallId ?: return
@@ -1119,6 +1173,8 @@ class CallViewModel(
         hostedConfWatchdogJob?.cancel()
         hostedConfWatchdogJob = scope.launch {
             delay(FALLBACK_TIMEOUT_MS)
+            // Still trying to get in. Either the conference never started (hosting) or we were
+            // never attached to one (joining); the screen must not wait forever for either.
             if (currentConference != null) return@launch
             if (_state.value.callMode != CallMode.Outgoing) return@launch
             Log.w(TAG, "hosted conference never started after ${FALLBACK_TIMEOUT_MS}ms — failing the call")
@@ -1137,6 +1193,12 @@ class CallViewModel(
         confUpdatesJob = scope.launch {
             callService.hostedConfUpdates(call).collect { conf ->
                 currentCallId = conf.id
+                if (hangupRequestedBeforeStart) {
+                    // The user already left. Do not drive the UI from a conference they ended.
+                    Log.d(TAG, "hosted conference ${conf.id} started after hangup — ending it")
+                    currentAccountId?.let { callService.hangUpConference(it, conf.id) }
+                    return@collect
+                }
                 handleConferenceUpdate(conf)
             }
         }
@@ -1399,6 +1461,50 @@ class CallViewModel(
                 // swallowed outright, which made "the screen shows a hash" indistinguishable
                 // from "the contact lookup threw".
                 Log.w(TAG, "resolveContactName failed for ${peerUri.rawRingId}: $e")
+            }
+        }
+    }
+
+    /**
+     * Keep a group call's title on the conversation's name as that name arrives.
+     *
+     * [Conversation.title] is the group's profile name, and failing that the members' names —
+     * so before the profile has loaded it is a list of raw 40-hex Jami IDs. Reading it once,
+     * when the call is placed, is therefore a race the host loses on a device that has not yet
+     * resolved the group: the screen showed `d9f8c7f0bf768178542d402c6ae233072b…` for the whole
+     * call while the phone that *had* the profile showed "thanksGroup" (two phones, 2026-12-31).
+     *
+     * A 1:1 call has had an answer to this for a while — [resolveContactName] follows
+     * `usernameFlow` and re-applies the title when the name service answers. A group call had
+     * none of it, which is the only reason the two screens disagreed.
+     */
+    private fun followGroupTitle(conversation: Conversation) {
+        peerNameJob?.cancel()
+        peerNameJob = scope.launch {
+            try {
+                var showingGroupName = false
+                conversation.profileFlow.collect { profile ->
+                    val groupName = profile.displayName?.takeIf { it.isNotBlank() }
+                    // Never go back to the member list once the group's own name has been
+                    // shown. `profileFlow` re-emits — a membership change reloads it — and
+                    // `Conversation.title` falls back to the members' names, which for
+                    // unresolved members are raw 40-hex Jami IDs. So a member *joining* the
+                    // call replaced "thanksGroup" with hex on the host's screen, mid-call
+                    // (two phones, 2026-12-31).
+                    //
+                    // The 1:1 path learned this first: see [rememberPeerUsername], where the
+                    // title flipped to the name and three seconds later flipped back to the
+                    // hash. Same bug, same rule — a name once known is never forgotten.
+                    if (groupName == null && showingGroupName) return@collect
+                    val title = groupName ?: conversation.title
+                    if (title.isBlank()) return@collect
+                    showingGroupName = groupName != null
+                    _state.value = _state.value.copy(peerName = title, peerSubtitle = "")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "followGroupTitle failed for ${conversation.uri.uri}: $e")
             }
         }
     }

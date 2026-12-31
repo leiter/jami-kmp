@@ -608,7 +608,7 @@ class ChatViewModel(
                                 ?.getSwarm(convId)
                             _state.value = _state.value.copy(
                                 hasActiveCall = event.activeCalls.isNotEmpty(),
-                                isInActiveCall = conversation?.currentCall != null,
+                                isInActiveCall = conversation.isThisDeviceInACall(),
                             )
                         }
                     }
@@ -785,7 +785,7 @@ class ChatViewModel(
                     // screen opened has already been announced, and waiting for the next event
                     // would hide an in-progress call from whoever just walked in.
                     hasActiveCall = conversation?.activeCallsFlow?.value?.isNotEmpty() == true,
-                    isInActiveCall = conversation?.currentCall != null,
+                    isInActiveCall = conversation.isThisDeviceInACall(),
                 )
                 conversation?.let(::subscribeToPermissions)
                 observeConnectivity(account.accountId)
@@ -2380,3 +2380,26 @@ internal fun deliveryIndicatorFor(message: MessageItem): DeliveryIndicatorKind =
     else -> DeliveryIndicatorKind.None
 }
 
+/**
+ * Whether this device is in [this] conversation's call — as opposed to merely having a
+ * `Conference` object still hanging off it.
+ *
+ * This gates the chat's "join" strip and its call buttons, so a wrong answer is expensive in
+ * both directions: say yes too eagerly and the user cannot join or start a call at all; say no
+ * while they are in one and tapping join destroys the conference they are hosting.
+ *
+ * It used to be `currentCall != null`, which asks a different question — is a conference
+ * *attached* — and that has now been wrong twice. A conference stays attached when nothing
+ * detaches it, and nothing does when the daemon reports no `conferenceRemoved`. Both times the
+ * result was the same: the conversation row announced an ongoing call while the chat refused to
+ * offer the banner to join it (two phones, 2026-12-31).
+ *
+ * So this asks whether the attached call is actually *running*. An ended conference answers no
+ * even if it is never cleaned up, which makes the guard self-healing instead of dependent on a
+ * detach that may never come. Cleaning it up is still right, and `ConversationFacade` does —
+ * this just no longer rests on it.
+ */
+private fun net.jami.model.Conversation?.isThisDeviceInACall(): Boolean {
+    val state = this?.currentCall?.state ?: return false
+    return !state.isOver
+}
