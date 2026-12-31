@@ -55,7 +55,49 @@ correctly read `1 participant`. What that fix could not reveal, and no unit test
 number feeding it is frozen. The two defects were stacked, and fixing the visible one exposed the
 one underneath only once a third device existed to make "1" obviously wrong.
 
-### 2. A fresh install loses its first call to a Telecom race
+### 2. Our PhoneAccount declares the wrong URI scheme — `tel`, when we place `swarm:` calls
+
+**Root-caused 2026-12-31, and this replaces the first explanation below, which was wrong.**
+
+The dialog belongs to `com.android.server.telecom`, not to Jami:
+
+    text="Anruf nicht verbunden; keine gültige Nummer eingegeben."
+    package="com.android.server.telecom"
+
+`dumpsys telecom` says why. The reference client and this one, side by side on these devices:
+
+    cx.ring           Schemes: ring jami swarm sip
+    net.jami.android  Schemes: tel
+
+`JamiTelecomManager.registerPhoneAccount` builds the account with capabilities and nothing else,
+and **never calls `addSupportedUriScheme`**, so Telecom defaults it to `tel`. We then hand it a
+`swarm:` handle. Telecom validates the handle against the account's schemes, finds a `swarm:`
+URI on a `tel`-only account, and reports it the only way it knows how: no valid number. The
+Huawei logs the handle as `To address: tel:<40 hex>` — our swarm id passed off as a phone number.
+
+The reference does it properly, `JamiApplication.kt:308`:
+
+    .addSupportedUriScheme("ring")
+    .addSupportedUriScheme("jami")
+    .addSupportedUriScheme("swarm")
+    .addSupportedUriScheme(PhoneAccount.SCHEME_SIP)
+
+**Why only the Huawei shows it.** All three devices register `tel`, so all three are wrong; only
+API 26's Telecom enforces the check. The Pixels let a self-managed account place a call on an
+unsupported scheme. So this is a latent fault on every Android version that happens to be
+visible on exactly one device here — and one that could start biting the Pixels after any
+platform update that tightens the check.
+
+**What was wrong with the first diagnosis.** It said a fresh install loses its first call to a
+race, because the PhoneAccount was registered 4.5 s after `placeCall` on a device installed
+minutes earlier. The timing was real but incidental: the dialog reappeared at 16:24, hours after
+that registration, on a device that had by then called repeatedly. A race cannot explain a
+failure that reproduces on every call. The registration-order observation is kept below because
+it is true and may still be worth tidying, but it is not the cause.
+
+<details><summary>The original, superseded explanation</summary>
+
+### 2 (superseded). A fresh install loses its first call to a Telecom race
 
 On the Huawei — installed minutes earlier — the first call drew a system error,
 *"Anruf nicht verbunden; keine gültige Nummer"*, **while the call itself succeeded**: it reached
@@ -76,6 +118,8 @@ second process that started late, which is plausibly the mechanism rather than a
 And the registered account declares `Schemes: tel` while we place `swarm:` URIs, which fits the
 "no valid number" wording; whether that is a second fault or only how Telecom phrases a missing
 account is not yet established.
+
+</details>
 
 ### 3. The join strip tells the user to "return to" a call they were never in
 

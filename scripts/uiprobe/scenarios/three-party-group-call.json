@@ -101,7 +101,7 @@
    "assert": "absent",
    "label": "OK",
    "within": 8,
-   "note": "no system error dialog. On a FRESH INSTALL this fails: the Telecom PhoneAccount is registered seconds after placeCall, Telecom cancels its side and the user is told 'no valid number' while the call underneath is connected — defect 2. It passes on a device that has called before, so a green run here does NOT clear that defect",
+   "note": "no system error dialog from com.android.server.telecom. Fails because our PhoneAccount declares Schemes: tel while we place swarm: handles — registerPhoneAccount never calls addSupportedUriScheme, where the reference adds ring/jami/swarm/sip. Every device here is misdeclared; only API 26's Telecom enforces it, so a green run on a Pixel proves nothing — defect 2",
    "known_fail": "findings-three-party-call-2026-12-31.md#2"
   },
   {
