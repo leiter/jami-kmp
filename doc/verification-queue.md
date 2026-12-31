@@ -81,6 +81,51 @@ the section named; `STATUS.md` → "Settings stored but not applied" carries wha
 B10/B11 and B12 share a mechanism — from API 26 the *channel* owns sound and vibration — so they
 are best checked together, and a pass on one is not a pass on the others.
 
+## A1. Verified on hardware 2026-12-31 — the durable outbox, end to end
+
+**PASS, including the across-a-restart half that had never been watched.** Pixel 7a against a
+throwaway cx.ring account on the Huawei, chosen because the outbox only engages for a peer the
+daemon still lists as `invited` — an established contact's conversation is live, so nothing is
+held.
+
+    17:35:39.695  pid 6894  held message 4 for 5829355f… until it is live
+    (force-stop; app restarted)
+    17:37:00.843  pid 7343  conversation 5829355f… is live; sending 1 held message(s)
+
+Every link checked rather than inferred:
+
+1. Held, with the log, in pid 6894.
+2. **Survived the force-stop**: `SELECT id, conversation_id, body FROM outbox_message` on the
+   device's own `jami.db`, read back after the restart, still carried the row. The device has no
+   `sqlite3`, so the database was copied out with `run-as … cat` and queried locally.
+3. **Sent by the post-restart process** — pid 7343, a different pid from the one that held it —
+   when the peer accepted.
+4. **Arrived**: the message is on the peer's screen.
+5. The row was deleted after sending, and a second row held for a peer that never joins was
+   correctly left alone.
+
+**A trap worth knowing before trusting a log-based assertion here:** `SendQueueService.flush()`
+returns *silently* when the conversation is not live. It logs only when it sends. So "no
+SendQueueService line after a restart" is not evidence of anything, and an earlier reading of this
+run as a failure was wrong for exactly that reason. The database is the oracle, not the log.
+
+### Also PASS, measured the same way
+
+**A message sent to an offline peer in an established 1:1 arrives on reconnect.** The Huawei was
+put in airplane mode, the host sent, the host's UI showed the peer as *Abwesend*, and on
+reconnection the message was received (`onMessageReceived` on swarm `96d7b2eb…`) and the sender's
+bubble read *Zugestellt*. This is **not** the outbox — the swarm was already live, so the daemon
+committed it and delivered on return. Worth separating, because it looks like the same test and
+exercises a different mechanism.
+
+### One observation, not yet a defect
+
+**A message held for a peer who never joins stays in the outbox indefinitely.** Row 3 of this run
+is addressed to a random, nonexistent account; `flushAll` will re-examine it at every app start,
+find the conversation not live, and leave it. There is no expiry, and no user-visible way to
+cancel it. Harmless today, and arguably correct for a peer who is merely slow to accept, but
+nothing distinguishes "slow" from "never".
+
 ## A2. Blocked on a device defect — API 26
 
 **The Huawei cannot hold a call.** A connected audio call, 1:1 or group, aborts the app about a
@@ -129,7 +174,8 @@ These are the ones where the fix is load-bearing rather than cosmetic, so a verd
 
 - **The durable outbox, through the UI.** `SendQueueService` + `OutboxStore` hold a message sent
   into a `Syncing` 1:1 or one whose peer is still `invited`, and release it on `ConversationReady`,
-  on the peer joining, or after the next smartlist load — including across a restart. The e2e
+  on the peer joining, or after the next smartlist load — including across a restart. **Closed
+  2026-12-31 — see § A1 above, verified end to end including the restart.** The e2e
   scenario `send-before-member-join` **bypasses the outbox**, so the path a user actually takes is
   unverified. Add a contact, type immediately, and kill the app before the peer joins; the message
   must arrive once the conversation goes live. See `doc/stabilization-findings-2026-09-04.md`
