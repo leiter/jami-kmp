@@ -175,7 +175,25 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
   conversation.", no overflow button), and the details screen has no Documents tab. Then check an
   admin still sees composer, Documents tab and all.
-- **The chat screen's stuck refresh spinner, and the stray "Today" separator.** Both were found in
+- **STILL BROKEN, reported again 2026-12-31 on the fixed build — the chat screen's stuck refresh
+  spinner, and the stray "Today" separator.** Both fixes shipped that morning (`b770d99b`,
+  `50a85f17`), and the user saw both symptoms again afterwards. **Treat the diagnosis below as
+  wrong, or at best incomplete: neither fix addressed the real cause.**
+
+  The strongest evidence for that: both fixes log when they engage, and on both phones
+  `loadMore: no conversationLoaded within` and `Unable to attach interaction` have fired **zero**
+  times. So the code paths that were changed are not the ones producing the symptom. (Caveat on
+  that count: the buffers had been cleared earlier the same session, so it covers recent use, not
+  the whole day.)
+
+  What is actually needed next is a **reproduction**, which nobody has yet — it was found by
+  reading, not by triggering, and the fix was shipped on that basis. Worth capturing when it next
+  happens: which conversation, whether it had just been opened or scrolled back, and a logcat
+  taken before the screen is left.
+
+  The original, now-doubted reasoning follows.
+
+  Both were found in
   source, not reproduced, so what needs watching is whether they stop happening in use — the
   reporter saw them "from time to time" with no known trigger.
   For the spinner: a lost `conversationLoaded` callback now gives up after 30s instead of waiting
