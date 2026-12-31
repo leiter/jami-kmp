@@ -40,7 +40,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="menu_item_about">जामी के बारे में</string>
     <string name="video_setting_title">वीडियो सेटिंग्स</string>
     <string name="invitation_card_title">आमंत्रण प्राप्त हुवा</string>
-    <string name="searchbar_hint">नाम या वार्तालाप खोजें…</string>
+    <string name="searchbar_hint">खोजें या जोड़ें</string>
     <string name="choose_number">एक नंबर चुनें</string>
     <string name="notif_missed_incoming_call">मिस्ड इनकमिंग कॉल</string>
     <string name="notif_missed_outgoing_call">आउटगोइंग कॉल छूट गयी </string>

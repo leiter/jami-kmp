@@ -80,7 +80,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="action_call_mute">Լռություն</string>
     <string name="action_call_unmute">Անխոսություն</string>
     <string name="ongoing_call">Շարունակվող զանգ</string>
-    <string name="hist_in_call">%1$s-ի մուտքագրվող զանգը</string>
+    <string name="hist_in_call">%1$s-ի մուտքագրվող զանգ</string>
     <string name="hist_out_call">%1$s հեռախոսազանգ</string>
     <string name="action_call_decline">Հասնում է</string>
     <string name="action_call_mic_mute">Միկրոֆոն անջատ</string>
@@ -95,7 +95,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="new_group">Ստեղծել նոր խումբ</string>
     <string name="ab_action_flipcamera">Կապակային տեսախցիկ</string>
     <string name="ab_action_hidepreview">Գցեք նախադիտություն</string>
-    <string name="remote_recording">%1$s ձայնագրումը...</string>
+    <string name="remote_recording">%1$s ձայնագրում․․․</string>
     <string name="send_message">Հաղորդագրություն ուղարկել</string>
     <string name="message_sending">Հաղորդագրություն ուղարկելը...</string>
     <string name="message_failed">Անհաջողություն</string>
@@ -105,7 +105,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="hist_file_sent">Փաստաթուղթ ուղարկվել</string>
     <string name="hist_file_received">Գրանցված ֆայլ</string>
     <string name="conversation_send_audio">ձայնային ձայնագրություն</string>
-    <string name="conversation_send_video">Տեսանյութեր ձայնագրել</string>
+    <string name="conversation_send_video">Ձայնագրել տեսանյութ</string>
     <string name="conversation_share_location">Գործակցման վայր</string>
     <string name="ongoing_group_call">Շարունակվող զանգ</string>
     <string name="in_reply_to">Պատասխանելով</string>
@@ -462,7 +462,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="permission_dialog_contacts_title">Կոնտակտների թույլտվություն</string>
     <string name="permission_dialog_contacts_rationale">Jami-ն կարդում է ձեր կոնտակտները՝ ցույց տալու այն անուններն ու լուսանկարները, որոնք պահել եք ձեր Jami կոնտակտների համար։ Ոչինչ չի վերբեռնվում։</string>
     <string name="permission_dialog_camera_message">Տեսազրույցների համար անհրաժեշտ է տեսախցիկի թույլտվություն։ Տեսախցիկի թույլտվությունն անջատված է։ Միացրեք այն սարքի կարգավորումներում՝ այս գործառույթն օգտագործելու համար։</string>
-    <string name="permission_dialog_read_contacts_message">Jami-ին անհրաժեշտ է «Կոնտակտների ընթերցում» թույլտվությունը։ Միացրեք այն սարքի կարգավորումներում՝ այս գործառույթն օգտագործելու համար։</string>
+    <string name="permission_dialog_read_contacts_message">Ջամիին անհրաժեշտ է "Կարդալ կոնտակտները" թույլտվությունը, որպեսզի կարողանա այս հատկությունը: Խնդրում ենք տրամադրել թույլտվությունը:</string>
     <string name="audio_output_dialog_title">Ձայնի ելք</string>
     <string name="audio_output_content_description">Ձայնի ելք՝ %1$s</string>
     <string name="audio_output_speaker">Բարձրախոս</string>
@@ -472,9 +472,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_documents">Փաստաթղթեր</string>
     <string name="collab_create">Ստեղծել</string>
     <string name="collab_remove">Հեռացնել</string>
-    <string name="collab_link_title">Կապ</string>
-    <string name="collab_link_hint">Գիրք</string>
-    <string name="collab_link_add">Բարձրացնել</string>
+    <string name="collab_link_title">Հղում</string>
+    <string name="collab_link_hint">Հասցե</string>
+    <string name="collab_link_add">Ավելացնել</string>
     <string name="collab_link_remove">Հեռացնել</string>
     <string name="searchbar_hint">Փնտրել կամ ավելացնել</string>
     <string name="view_switch_camera">Փոխել տեսախցիկը</string>

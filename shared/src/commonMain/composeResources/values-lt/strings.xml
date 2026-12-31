@@ -44,7 +44,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="menu_item_about">Apie Jami</string>
     <string name="video_setting_title">Vaizdo nustatymai</string>
     <string name="dial_number">Rinkti numerį</string>
-    <string name="searchbar_hint">Ieškoti vardo ar pokalbio…</string>
+    <string name="searchbar_hint">Ieškoti arba pridėti</string>
     <string name="notif_missed_incoming_call">Praleistas gaunamasis skambutis</string>
     <string name="notif_incoming_call_title">Gaunamasis skambutis nuo %1$s</string>
     <string name="notif_incoming_call">Gaunamasis skambutis</string>

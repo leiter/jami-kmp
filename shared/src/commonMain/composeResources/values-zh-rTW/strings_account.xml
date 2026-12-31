@@ -232,7 +232,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_creation_profile">建立您的檔案</string>
     <string name="account_creation_ring">建立您的 Jami 帳號</string>
     <string name="account_sip_cannot_be_registered">无法注册账户</string>
-    <string name="account_edit_profile">修改您的账户资料</string>
+    <string name="account_edit_profile">修改個人資訊</string>
     <string name="account_revoke_device_hint">輸入密碼以確認</string>
     <string name="enter_password">輸入密碼</string>
     <string name="revoke_device_title">撤銷裝置</string>

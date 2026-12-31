@@ -47,7 +47,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Videoinnstillingar</string>
     <string name="dial_number">Slå inn nummer</string>
     <string name="invitation_card_title">Invitasjonar motteke</string>
-    <string name="searchbar_hint">Søk etter namn eller samtale ...</string>
+    <string name="searchbar_hint">Søk eller legg til</string>
     <string name="choose_number">Vel eit nummer</string>
     <string name="notif_missed_incoming_call">Tapa innkomande samtale</string>
     <string name="notif_missed_outgoing_call">Tapa utgåande samtale</string>

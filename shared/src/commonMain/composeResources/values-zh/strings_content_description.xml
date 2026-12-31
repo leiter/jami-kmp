@@ -124,6 +124,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_format_size">字型大小</string>
     <string name="collab_format_alignment">段落对齐</string>
     <string name="collab_format_choice">%1$s: %2$s</string>
-    <string name="collab_undo">復原</string>
+    <string name="collab_undo">撤销</string>
     <string name="collab_redo">重做</string>
 </resources>

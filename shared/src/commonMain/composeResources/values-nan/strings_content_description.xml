@@ -99,8 +99,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="content_desc_speaker_on">扬声器已开启</string>
     <string name="content_desc_speaker_off">扬声器已关闭</string>
     <string name="content_desc_hold">保持通话</string>
-    <string name="content_desc_selected">已選取</string>
-    <string name="content_desc_not_selected">未選取</string>
+    <string name="content_desc_selected">已选择</string>
+    <string name="content_desc_not_selected">未选择</string>
     <string name="collab_format_bold">粗体</string>
     <string name="collab_format_italic">斜体</string>
     <string name="collab_format_underline">下划线</string>
@@ -122,6 +122,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_format_size">字体大小</string>
     <string name="collab_format_alignment">段落对齐</string>
     <string name="collab_format_choice">%1$s: %2$s</string>
-    <string name="collab_undo">復原</string>
-    <string name="collab_redo">取消復原</string>
+    <string name="collab_undo">撤销</string>
+    <string name="collab_redo">重做</string>
 </resources>

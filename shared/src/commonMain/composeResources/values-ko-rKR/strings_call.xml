@@ -26,7 +26,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="call_human_state_hungup">끝이야</string>
     <string name="call_human_state_busy">바쁜</string>
     <string name="call_human_state_failure">실패</string>
-    <string name="call_human_state_hold">기다려</string>
+    <string name="call_human_state_hold">대기</string>
     <string name="call_human_state_unhold">어</string>
     <string name="call_human_state_over">끝</string>
     <string name="call_moderator">조정자</string>

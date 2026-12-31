@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">تنظیمات ویدیو</string>
     <string name="dial_number">Dial number</string>
     <string name="invitation_card_title">دعوت‌نامه‌های دریافت شده</string>
-    <string name="searchbar_hint">جست و جوی نام یا گفت و گو ...</string>
+    <string name="searchbar_hint">جستجو یا افزودن</string>
     <string name="choose_number">یک شماره‌ انتخاب کنید</string>
     <string name="notif_missed_incoming_call">تماس ورودی از‌دست‌رفته</string>
     <string name="notif_missed_outgoing_call">تماس خروجی از‌دست‌رفته</string>

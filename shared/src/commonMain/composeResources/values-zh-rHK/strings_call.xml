@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 -->
 <resources>
     <string name="call_error">启动呼叫时出错</string>
-    <string name="call_error_no_microphone">通话已取消。未检测到麦克风。</string>
-    <string name="call_error_no_camera_no_microphone">通话已取消。未检测到摄像头或麦克风。</string>
+    <string name="call_error_no_microphone">通話已經取消。無偵測到麥克風。</string>
+    <string name="call_error_no_camera_no_microphone">通話已經取消。無偵測到相機或麥克風。</string>
     <string name="screen_sharing_error">启动屏幕共享时出错</string>
     <string name="call_human_state_searching">搜尋</string>
     <string name="call_human_state_incoming">來電</string>
@@ -33,7 +33,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="call_human_state_over">結束</string>
     <string name="call_moderator">主持人</string>
     <string name="call_muted">已經靜音</string>
-    <string name="call_handRaised">已举手</string>
+    <string name="call_handRaised">舉手</string>
     <string name="call_dtmf_dialpad">撥號鍵盤</string>
     <string name="call_participant_disable_video">關閉視訊</string>
     <string name="call_participant_enable_video">啟用視訊</string>

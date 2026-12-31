@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Nastavitve videa</string>
     <string name="dial_number">Kliči številko</string>
     <string name="invitation_card_title">prejetih povabil</string>
-    <string name="searchbar_hint">Poišči osebo ali pogovor ...</string>
+    <string name="searchbar_hint">Išči ali dodaj</string>
     <string name="choose_number">Izberite številko</string>
     <string name="notif_missed_incoming_call">Zgrešen dohodni klic</string>
     <string name="notif_missed_outgoing_call">Zgrešen odhodni klic</string>
