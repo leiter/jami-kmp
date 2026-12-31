@@ -39,6 +39,7 @@ the Free Software Foundation, either version 3 of the License, or
     <string name="content_desc_hold">Halten</string>
     <string name="content_desc_resume">Fortsetzen</string>
     <string name="content_desc_stop_recording">Aufnahme stoppen</string>
+    <string name="content_desc_scroll_to_top">Nach oben scrollen</string>
     <string name="content_desc_take_photo">Foto aufnehmen</string>
     <string name="content_desc_send_message">Nachricht senden</string>
     <string name="content_desc_presence_online">Online</string>

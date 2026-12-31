@@ -122,6 +122,7 @@ import net.jami.utils.openFile
 import net.jami.utils.shareFile
 import net.jami.utils.shareText
 import net.jami.utils.Log
+import net.jami.utils.formatFileSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -2018,15 +2019,6 @@ private fun CallMessage(message: MessageItem) {
             )
         }
     }
-}
-
-/**
- * Returns a human-readable file size string (KMP-safe, no String.format).
- */
-private fun formatFileSize(bytes: Long): String = when {
-    bytes >= 1_000_000L -> "${bytes / 1_000_000L}.${(bytes % 1_000_000L) / 100_000L} MB"
-    bytes >= 1_000L     -> "${bytes / 1_000L} KB"
-    else                -> "$bytes B"
 }
 
 /**
