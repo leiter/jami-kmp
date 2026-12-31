@@ -100,7 +100,7 @@ so the next reader can disagree cheaply.
 
 ## C. The real gaps, in the order they are worth doing
 
-1. **A member cannot join a hosted group call — found on hardware 2026-12-31, not by reading.**
+1. ~~**A member cannot join a hosted group call**~~ — **closed 2026-12-31**, found on hardware, not by reading.
    A Jami group call rings nobody. The host opens a conference and the daemon announces it to the
    swarm; every other member is told a call is *active* and must **join** it. The host half is
    correct here, and was watched working end to end: `placeCall` on the conversation id returns an
@@ -120,8 +120,46 @@ so the next reader can disagree cheaply.
    phones it looks like the callee "hanging up on its own", because nothing actionable ever
    appears and the row goes quiet when the host leaves.
 
-   Needed: surface active calls on the conversation list row and in the chat, with a join action
-   that enters the existing conference. The daemon side is already wired.
+   **CLOSED 2026-12-31** (`5e354d9c`, `84457b94`), verified on both phones. The conversation row
+   shows "Ongoing call", the chat gets a tappable strip, and both are spoken. Proof from the
+   host's daemon, which is the part no amount of reading could settle:
+
+       [conf:1668409559499706] Adding call 2966162663169445
+       [conf:1668409559499706] Binding participant audio: 2966162663169445 with 1 streams
+
+   One conference, two devices. The joiner's `placeCall` returns a **real call id** where the
+   host's returns an empty string — that asymmetry is how you tell joining from hosting.
+
+   Two things the hardware taught that the gap above got wrong:
+
+   - **There is no join API, and none was needed.** Joining *is* placing a call to the
+     conversation; the daemon attaches the caller to the running conference. The reference's
+     `ongoing_call_pane` (`ConversationPresenter.clickOnGoingPane` → `mConversation?.currentCall`)
+     is "return to the call you are in", not "join someone else's". Our call button already did
+     the right thing. The join was never missing — only the announcement was.
+   - **Announcing it uncovered a crash that made group calls impossible anyway.** The host
+     received a joining member as an ordinary incoming call and tried to post a second CallStyle
+     notification for it; Android 14+ refuses one not backed by a foreground service, the throw
+     landed on an unhandled dispatcher, and the host process died the moment anyone joined. It
+     read on the phones as the host "hanging up by itself", and the joiner got SIP 481 because
+     the far end genuinely had gone. Fixed in `84457b94`. Nothing had ever reached this fault
+     because nobody had ever been able to join a group call to trigger it.
+
+   Still open, each small and separate:
+
+   - The host posts a *separate* per-call notification for a member joining a conference it
+     already hosts. `84457b94` makes it harmless (a logged refusal) rather than correct.
+   - **Returning** to an ongoing call from the chat. The reference has it via
+     `goToCallActivity(conf.id)`; our call screen only knows how to place a call, not attach to a
+     running one, so the strip is hidden from whoever is already in the call rather than offering
+     a way back. Half-building this is how the regression below returns.
+
+   Recorded because it cost a working call: while implementing this, the strip was shown to the
+   host too. Tapping it placed a second call into a conference this device already hosted, the
+   daemon refused the re-attach ("Invalid conference state in attach participant: current
+   ACTIVE_ATTACHED") and **destroyed the conference**. `Conversation.currentCall`, not the
+   announcement, is what says whether *this* device is in the call; conflating the two turns a
+   join button into a hangup button.
 
 
 2. **~~No bounded image cache~~ — CLOSED 2026-12-31, the day it was filed, with Coil 3.**
