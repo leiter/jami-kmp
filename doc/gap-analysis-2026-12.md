@@ -324,8 +324,27 @@ What rules out the obvious explanations:
   0.7 s before it connects. It means there is no cached socket, not that opening one failed.
 
 So something in the host daemon's connection manager stops serving SIP channel requests for a
-peer once a conference with that peer has been destroyed. Restarting the app does not clear it;
-the devices re-establish channels on their own several minutes later.
+peer once a conference with that peer has been destroyed.
+
+**Refined 2026-12-31 by the scenario runner, and this corrects the first write-up.** That said
+restarting the app does not clear it. It does. Two runs of
+`scripts/uiprobe/scenarios/three-party-group-call.json` differed in exactly one thing:
+
+| | app restarted first | joiner reached CURRENT |
+|---|---|---|
+| run 1 | no — second call of that app session | **never** |
+| run 5 | yes — first call after the restart | yes, in 5 s |
+
+Every failure seen on 2026-12-31 fits one rule: **the first join after an app restart works, a
+later one does not.** The 14:52 pair reads the same way once it is lined up — the join at
+14:52:44 succeeded and the one at 14:59 failed, and both were after the 14:51 restart. The
+original claim came from noticing failures that happened to follow a restart without checking
+that they were all *second* calls.
+
+This matters for how it is reported: the trigger is a conference teardown in the running process,
+not a persistent record somewhere. It also means the workaround is a restart, and that any test
+of this feature must say which call of the session it is on — which is why the scenario makes it
+a precondition.
 
 **What the client does about it:** nothing, except fail honestly. A group-call join now gives up
 after `FALLBACK_TIMEOUT_MS` and reports the failure, where it used to sit on "Calling…"

@@ -112,3 +112,34 @@ day.
   switches to the member list. That is `Conversation.title`'s documented fallback order working.
 - **Each device shows a different title for the same group** (host: "e2e-olive-salmon,
   peace4us"; Pixel 2: "unitedhumans, e2e-olive-salmon"). Correct — the member list excludes self.
+
+## Added by the scenario runner, 2026-12-31
+
+### 5. The same unnamed group is labelled with its members in a different order on the list and in the chat
+
+On the **host** the conversation list row reads `peace4us, e2e-olive-salmon` while the chat and
+call screens for that same group read `e2e-olive-salmon, peace4us`. The chat's order is
+alphabetical and the list's is not, so these are two different orderings built by two different
+paths, not one order rendered twice.
+
+Both peers agree with themselves, which is why it took a third device to notice: on the Pixel 2
+and the Huawei the host's own name sorts first either way, so the disagreement is invisible
+there. Minor for a reader, but it makes a group's name unusable as a stable handle — the
+scenario has to be told the label twice, once per screen, which is how it surfaced.
+
+### F.1 is sharper than first written
+
+Two runs that differed only in whether the app had been restarted settled what a day of manual
+testing had not: **the first join after a restart works and a later one does not.** The
+correction is recorded in the gap analysis; the short version is that the first write-up said a
+restart does not clear it, and that was wrong.
+
+### What the automation did and did not do
+
+It did not find defects 1 or 2 — both were found by eye. What it did was make them *cheap to
+re-check*, and it settled the F.1 question in two runs by varying one thing deliberately, which
+is the part manual testing kept failing at: by hand, nobody tracks which call of the session they
+are on.
+
+It also earns its keep as a guard. The two known failures are asserted, not deleted, so the suite
+cannot drift into blessing them, and it will say so the day either starts passing.

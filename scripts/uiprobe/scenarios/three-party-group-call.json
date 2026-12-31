@@ -1,0 +1,144 @@
+{
+ "task": "Three people hold one group call: the host opens it, two peers join from the chat, all three land in the same conference with audio bound, and the host's hang-up ends it.",
+ "roles": [
+  "host",
+  "peer1",
+  "peer2"
+ ],
+ "preconditions": [
+  "All three devices are members of the same group conversation. The apps are restarted before the steps run, so the scenario opens the conversation itself -- pass each role's label for it with --<role>-group, because an unnamed group renders as its member list and that list excludes self, so it reads differently on every device.",
+  "No call is in progress. Prefer a group whose conference has NOT been torn down this session: see gap F.1, where the daemon stops serving a peer's SIP channel after a teardown and a later join is never seen. A run on a used group tests F.1 rather than this task.",
+  "Labels are German here because the devices are. A device in another locale needs its own labels; that is a real limit of driving by label, not an oversight."
+ ],
+ "steps": [
+  {
+   "role": "host",
+   "do": "tap",
+   "label": "{group}",
+   "note": "host opens the group (the app was just restarted, so it starts on the list)"
+  },
+  {
+   "role": "peer1",
+   "do": "tap",
+   "label": "{group}",
+   "note": "peer1 opens the group (the app was just restarted, so it starts on the list)"
+  },
+  {
+   "role": "peer2",
+   "do": "tap",
+   "label": "{group}",
+   "note": "peer2 opens the group (the app was just restarted, so it starts on the list)"
+  },
+  {
+   "role": "host",
+   "do": "tap",
+   "label": "Audioanruf",
+   "note": "host opens the group call"
+  },
+  {
+   "role": "host",
+   "assert": "log",
+   "within": 25,
+   "pattern": "placeCall: daemon returned callId=''",
+   "note": "the host's placeCall returns an EMPTY id — it opens a conference rather than dialling, and an id here would mean it dialled somebody"
+  },
+  {
+   "role": "host",
+   "assert": "log",
+   "within": 25,
+   "pattern": "onActiveCallsChanged: \\S+ calls=1 \\[conf=\\d+",
+   "note": "the swarm announces exactly one active call, so members can find it"
+  },
+  {
+   "role": "peer1",
+   "assert": "see",
+   "label": "Laufender Anruf",
+   "within": 30,
+   "note": "peer1's chat offers the ongoing call"
+  },
+  {
+   "role": "peer1",
+   "do": "tap",
+   "label": "Zurück zum Anruf",
+   "note": "peer1 joins. The label says 'return to call' although peer1 was never in it — defect 3, kept here because this IS the control a joiner taps"
+  },
+  {
+   "role": "peer1",
+   "assert": "log",
+   "within": 30,
+   "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT",
+   "note": "peer1's own call reaches CURRENT"
+  },
+  {
+   "role": "host",
+   "assert": "log",
+   "within": 30,
+   "pattern": "Binding participant audio",
+   "note": "the host binds peer1's audio into the conference — the real proof of a join, stronger than any screen"
+  },
+  {
+   "role": "peer2",
+   "assert": "see",
+   "label": "Laufender Anruf",
+   "within": 30,
+   "note": "peer2's chat offers the same call"
+  },
+  {
+   "role": "peer2",
+   "do": "tap",
+   "label": "Zurück zum Anruf",
+   "note": "peer2 joins, making it a three-party call"
+  },
+  {
+   "role": "peer2",
+   "assert": "log",
+   "within": 30,
+   "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT",
+   "note": "peer2's own call reaches CURRENT"
+  },
+  {
+   "role": "peer2",
+   "assert": "absent",
+   "label": "OK",
+   "within": 8,
+   "note": "no system error dialog. On a FRESH INSTALL this fails: the Telecom PhoneAccount is registered seconds after placeCall, Telecom cancels its side and the user is told 'no valid number' while the call underneath is connected — defect 2. It passes on a device that has called before, so a green run here does NOT clear that defect",
+   "known_fail": "findings-three-party-call-2026-12-31.md#2"
+  },
+  {
+   "role": "host",
+   "assert": "log",
+   "within": 40,
+   "count": 2,
+   "pattern": "Binding participant audio",
+   "note": "BOTH joiners are bound into the one conference — the heart of the task"
+  },
+  {
+   "role": "host",
+   "assert": "see",
+   "label": "3 participants",
+   "within": 20,
+   "note": "the host counts all three people. Frozen at '1 participant' today: onConferenceInfosUpdated is wired nowhere, so the roster never reaches the call screen — defect 1. The assertion stays correct so the suite does not bless the bug",
+   "known_fail": "findings-three-party-call-2026-12-31.md#1"
+  },
+  {
+   "role": "host",
+   "do": "tap",
+   "label": "Anruf beenden",
+   "note": "the host hangs up, ending the conference for everyone"
+  },
+  {
+   "role": "host",
+   "assert": "log",
+   "within": 30,
+   "pattern": "onConfStateChange: \\d+ state=OVER",
+   "note": "the conference is reported over. The daemon sends no conferenceRemoved when a host destroys its own conference by detaching, so this line exists only because hangUpConference reports it itself"
+  },
+  {
+   "role": "host",
+   "assert": "log",
+   "within": 20,
+   "pattern": "detached ended conference",
+   "note": "the finished conference is let go of. Without this the conversation still reads as 'in a call' and no further call can be placed in either direction"
+  }
+ ]
+}

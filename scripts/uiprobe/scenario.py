@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""scenario — run one task across several devices, by label, with assertions.
+
+uiprobe drives ONE device and proves WHERE IT IS: each step carries a gate, a
+set of labels that must be on screen, matched any-of so one device's wrapping
+does not fail another's. That is the right primitive and this file does not
+re-implement it; it imports it.
+
+What a multi-device task needs on top is four things uiprobe has no notion of:
+
+  roles        A scenario says host / peer1 / peer2 and is bound to serials at
+               run time. Encoding serials would pin a test to the three phones
+               that happened to be on the desk the day it was written.
+
+  ordering     A group call is inherently sequential across devices: the host
+               opens it, THEN a peer joins, THEN another. One device's step
+               list cannot express "and now look at a different phone".
+
+  outcomes     A gate proves which screen you are on. It cannot prove the host
+               says "3 participants", nor that the daemon bound a joiner's
+               audio. Both of the defects this file was written for were
+               invisible to a gate: a frozen counter renders a perfectly valid
+               label, and a Telecom race showed a SYSTEM dialog while the call
+               underneath succeeded. So assertions here span screen text and
+               logcat together, because neither alone sees the whole failure.
+
+  the task     One sentence of what the scenario proves, so a red run reads as
+               "a joiner's audio was never bound" and not "step 7 failed".
+
+Known failures are named, not deleted. A scenario that documents a real defect
+must keep asserting the correct behaviour, or the suite silently blesses the
+bug. `known_fail` marks such an assertion with the finding that explains it:
+the run stays green while it fails as predicted, and says so loudly if it ever
+starts passing, which is the signal to drop the marker.
+
+Every involved app is restarted before the steps run. A scenario that begins
+wherever the last one left off is not reproducible, and the state that matters
+here is not only the screen: a call left up, a conference not yet detached, or
+a stale presence entry all change what the next run sees. Restarting is also
+the one thing that CANNOT be asserted away -- defect 2 is invisible on a device
+that has called before, so a run's starting state is part of its meaning.
+
+A failing assertion captures the device it failed on twice -- uiprobe's dump
+plus a plain screencap -- on purpose. The dump carries the labels actually on
+screen, which is what makes the failure readable; the raw png is the copy that
+survives when uiprobe's own capture is what broke. A log pattern says what the daemon did; only a picture says what
+the person was looking at while it did it. The two defects found by hand on
+2026-12-31 were both of that shape: the daemon succeeded and the screen lied.
+
+Logcat is read with `logcat -d` against a buffer cleared at scenario start,
+deliberately not a streamed capture. Streaming cost two dead captures in one
+afternoon of manual testing -- a backgrounded adb dies with its shell, and a
+failed command can write adb's help text over the log. Polling a cleared buffer
+has no background process to leak and no file to corrupt.
+
+Usage:
+    scenario.py list
+    scenario.py show <name>
+    scenario.py run  <name> --host <serial> --peer1 <serial> [--peer2 <serial>]
+                           [--host-group "<label>"] [...] [--dry-run]
+
+`--<role>-group` gives the conversation's label on that device, for scenarios
+that must reopen it after the restart.
+"""
+
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import uiprobe  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+SCENARIOS = HERE / "scenarios"
+
+
+def load(name):
+    p = SCENARIOS / f"{name}.json"
+    if not p.exists():
+        raise SystemExit(f"no scenario {name!r} in {SCENARIOS}")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def names():
+    SCENARIOS.mkdir(parents=True, exist_ok=True)
+    return sorted(p.stem for p in SCENARIOS.glob("*.json"))
+
+
+def logcat_clear(serial):
+    subprocess.run(["adb", "-s", serial, "logcat", "-c"],
+                   capture_output=True, timeout=30)
+
+
+def logcat_dump(serial):
+    r = subprocess.run(["adb", "-s", serial, "logcat", "-d"],
+                       capture_output=True, text=True, errors="replace", timeout=60)
+    return r.stdout
+
+
+def await_log(serial, pattern, timeout, count=1):
+    """Poll the cleared buffer until the pattern has matched `count` times.
+
+    Returns (ok, how_many, first_match_line)."""
+    rx = re.compile(pattern)
+    deadline = time.time() + timeout
+    seen, sample = 0, ""
+    while True:
+        hits = [l for l in logcat_dump(serial).splitlines() if rx.search(l)]
+        seen = len(hits)
+        if seen:
+            sample = hits[0].strip()
+        if seen >= count:
+            return True, seen, sample
+        if time.time() >= deadline:
+            return False, seen, sample
+        time.sleep(2.0)
+
+
+def await_label(serial, label, timeout):
+    """True once `label` is on screen. uiprobe.wait_for returns [] on success."""
+    return uiprobe.wait_for(serial, [label], timeout=timeout) == []
+
+
+class Result:
+    def __init__(self):
+        self.rows = []
+
+    def add(self, n, role, verdict, what, detail=""):
+        self.rows.append((n, role, verdict, what, detail))
+        # Printed as it happens as well as in the summary: a device run is slow
+        # enough that a silent terminal is indistinguishable from a hung one.
+        print(f"   {n:>3} {verdict:<6} {role:<6} {what[:70]}", flush=True)
+
+    def report(self, task):
+        print()
+        print(f"  TASK  {task}")
+        print()
+        for n, role, verdict, what, detail in self.rows:
+            mark = {"ok": "  ok  ", "KNOWN": " known", "FAIL": " FAIL ",
+                    "did": "  ..  ", "DRY": "  dry "}.get(verdict, verdict)
+            line = f" {n:>3} {mark} {role:<6} {what}"
+            print(line if not detail else f"{line}\n              {detail}")
+        bad = [r for r in self.rows if r[2] == "FAIL"]
+        known = [r for r in self.rows if r[2] == "KNOWN"]
+        print()
+        if bad:
+            print(f"  FAILED — {len(bad)} assertion(s) broke, "
+                  f"{len(known)} known defect(s) still failing as predicted")
+        else:
+            print(f"  passed — {len(known)} known defect(s) still failing as predicted")
+        return 1 if bad else 0
+
+
+SHOTS = Path("/tmp/claude-1000/s/776382754260/scratchpad/shots")
+
+
+def shoot(serial, role, n, run_id):
+    """Capture the device an assertion failed on, TWICE, by two routes.
+
+    uiprobe.snap gives the ui dump beside its screenshot, which is what makes a
+    failure diagnosable -- the labels it actually saw. A plain `screencap` is
+    taken as well, deliberately redundant: the dump is the useful artefact and
+    the raw png is the one that still exists when uiprobe's own capture is the
+    thing that broke. A screenshot is worthless if it is missing exactly when
+    something went wrong, which is the only time anybody looks for it."""
+    out = []
+    try:
+        out.append(str(uiprobe.snap(serial, f"{n:02d}_{role}_FAIL", run=run_id, shot=True)))
+    except Exception as e:
+        out.append(f"(uiprobe snap failed: {type(e).__name__})")
+    try:
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        png = SHOTS / f"{run_id}_{n:02d}_{role}.png"
+        r = subprocess.run(["adb", "-s", serial, "exec-out", "screencap", "-p"],
+                           capture_output=True, timeout=60)
+        if r.returncode == 0 and r.stdout:
+            png.write_bytes(r.stdout)
+            out.append(str(png))
+        else:
+            out.append("(screencap returned nothing)")
+    except Exception as e:
+        out.append(f"(screencap failed: {type(e).__name__})")
+    return " + ".join(out)
+
+
+def run(name, bind, dry=False):
+    sc = load(name)
+    res = Result()
+    run_id = f"scenario-{name}-{time.strftime('%H%M%S')}"
+
+    missing = [r for r in sc.get("roles", []) if r not in bind]
+    if missing:
+        raise SystemExit(f"scenario {name!r} needs role(s) {missing}: pass --<role> <serial>")
+
+    print(f"\n  {sc['task']}\n")
+    for p in sc.get("preconditions", []):
+        print(f"  precondition: {p}")
+    if sc.get("preconditions"):
+        print()
+
+    if not dry:
+        if sc.get("restart", True):
+            for role in sc.get("roles", []):
+                print(f"  restarting the app on {role} ({bind[role]})", flush=True)
+                uiprobe.launch(bind[role], "jami")
+        # Cleared AFTER the restart, so the buffer holds this run and not the
+        # start-up noise of the app it replaced.
+        for role in sc.get("roles", []):
+            logcat_clear(bind[role])
+
+    for i, step in enumerate(sc["steps"], 1):
+        role = step.get("role", "")
+        serial = bind.get(role)
+        what = step.get("note") or step.get("label") or step.get("pattern", "")
+        if dry:
+            res.add(i, role, "DRY", what)
+            continue
+
+        kind = step.get("assert")
+        try:
+            if kind == "log":
+                ok, seen, sample = await_log(
+                    serial, step["pattern"], step.get("within", 25),
+                    step.get("count", 1))
+                detail = sample if sample else f"no line matched {step['pattern']!r}"
+                if ok:
+                    res.add(i, role, "ok", what, detail)
+                elif step.get("known_fail"):
+                    res.add(i, role, "KNOWN", what,
+                            f"{step['known_fail']} — saw {seen}, wanted {step.get('count',1)}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+                else:
+                    res.add(i, role, "FAIL", what,
+                            f"saw {seen}, wanted {step.get('count',1)}; {detail}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "see":
+                ok = await_label(serial, step["label"], step.get("within", 15))
+                if ok:
+                    res.add(i, role, "ok", what)
+                elif step.get("known_fail"):
+                    res.add(i, role, "KNOWN", what,
+                            f"{step['known_fail']} — {step['label']!r} never appeared"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+                else:
+                    res.add(i, role, "FAIL", what,
+                            f"{step['label']!r} never appeared"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "absent":
+                ok = not await_label(serial, step["label"], step.get("within", 6))
+                if ok:
+                    res.add(i, role, "ok", what)
+                else:
+                    detail = (f"{step['label']!r} was on screen and should not be"
+                              f"\n              shot: {shoot(serial, role, i, run_id)}")
+                    res.add(i, role, "KNOWN" if step.get("known_fail") else "FAIL",
+                            what,
+                            (f"{step['known_fail']} — " + detail) if step.get("known_fail")
+                            else detail)
+            elif kind:
+                raise SystemExit(f"step {i}: unknown assert {kind!r}")
+            else:
+                action = step["do"]
+                # A group with no name renders as its member list, which differs
+                # on every device because the list excludes self. So the label
+                # cannot live in the scenario; it is bound per role at run time.
+                lbl = step.get("label")
+                if lbl and "{group}" in lbl:
+                    key = f"{role}_group"
+                    if key not in bind:
+                        raise SystemExit(
+                            f"step {i} needs the group's label on {role}: pass --{role}-group \"...\"")
+                    lbl = lbl.replace("{group}", bind[key])
+                step = dict(step, label=lbl)
+                if action == "wait":
+                    time.sleep(float(step.get("seconds", 3)))
+                else:
+                    uiprobe._act(serial, action, step.get("label"),
+                                 step.get("scope"), step.get("index"))
+                res.add(i, role, "did", what)
+        except SystemExit as e:
+            res.add(i, role, "FAIL", what, str(e).replace("\n", " "))
+            break
+        except Exception as e:  # a device going away should not look like a defect
+            res.add(i, role, "FAIL", what, f"{type(e).__name__}: {e}")
+            break
+
+    return res.report(sc["task"])
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd = argv[0]
+    if cmd == "list":
+        for n in names():
+            sc = load(n)
+            print(f"  {n}\n      {sc['task']}")
+        return 0
+    if cmd == "show":
+        print(json.dumps(load(argv[1]), indent=1, ensure_ascii=False))
+        return 0
+    if cmd == "run":
+        name, rest, bind, dry = argv[1], argv[2:], {}, False
+        i = 0
+        while i < len(rest):
+            a = rest[i]
+            if a == "--dry-run":
+                dry = True
+                i += 1
+            elif a.startswith("--"):
+                # --peer1-group reads better on a command line than
+                # --peer1_group; the lookup key is the underscored one.
+                bind[a[2:].replace("-", "_")] = rest[i + 1]
+                i += 2
+            else:
+                raise SystemExit(f"unexpected argument {a!r}")
+        return run(name, bind, dry)
+    raise SystemExit(f"unknown command {cmd!r}")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
