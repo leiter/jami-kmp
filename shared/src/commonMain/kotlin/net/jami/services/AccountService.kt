@@ -856,7 +856,24 @@ class AccountService(
                 count
             )
         }
-        return deferred.await()
+
+        // Bounded, because this deferred has exactly one completion path — resolveSwarmLoaded,
+        // and only when the callback's conversationId still resolves to a cached swarm. A
+        // callback that never arrives, or that arrives after the account was switched or the
+        // conversation dropped from the cache, used to leave this awaiting forever, which the
+        // chat screen showed as a loading spinner that never stopped. Returning the conversation
+        // unchanged instead reports "no new page", and the caller's `hasMoreHistory` stays true,
+        // so scrolling up again retries.
+        val loaded = withTimeoutOrNull(LOAD_HISTORY_TIMEOUT_MS) { deferred.await() }
+        if (loaded != null) return loaded
+
+        Log.w(
+            TAG,
+            "loadMore: no conversationLoaded within ${LOAD_HISTORY_TIMEOUT_MS}ms for " +
+                "${conversation.uri.rawRingId}; abandoning this page"
+        )
+        conversation.loadingMutex.withLock { conversation.abandonLoading(deferred) }
+        return conversation
     }
 
     /**
@@ -1770,6 +1787,13 @@ class AccountService(
 
         /** Upper bound on waiting for an imported archive to be loaded before deleting it. */
         private const val IMPORT_ARCHIVE_CLEANUP_TIMEOUT_MS = 120_000L
+
+        /**
+         * Upper bound on waiting for the daemon's `conversationLoaded` callback for one page of
+         * history. Generous, because fetching a swarm page can mean reaching a peer over the DHT;
+         * the point is only that a lost callback cannot strand the loading spinner for good.
+         */
+        private const val LOAD_HISTORY_TIMEOUT_MS = 30_000L
         const val ACCOUNT_SCHEME_NONE = ""
         const val ACCOUNT_SCHEME_PASSWORD = "password"
         const val ACCOUNT_SCHEME_KEY = "key"

@@ -1078,6 +1078,7 @@ class StubDaemonBridge : DaemonBridgeApi {
 
     /** Recorded sendMessage() calls (edits/deletes use flag 1, reactions flag 2). */
     data class SentMessage(val accountId: String, val conversationId: String, val message: String, val replyTo: String, val flag: Int)
+    data class LoadConversationCall(val accountId: String, val conversationId: String, val fromMessage: String, val size: Int)
     val sentMessages: MutableList<SentMessage> = mutableListOf()
     /** Recorded sendFile() calls; `parent` is the reply-to message id, empty when not a reply. */
     data class SentFile(
@@ -1292,7 +1293,11 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int) {
         sentMessages.add(SentMessage(accountId, conversationId, message, replyTo, flag))
     }
-    override fun loadConversation(accountId: String, conversationId: String, fromMessage: String, size: Int) {}
+    /** Every loadConversation() that reached the "daemon", in order. */
+    val loadConversationCalls = mutableListOf<LoadConversationCall>()
+    override fun loadConversation(accountId: String, conversationId: String, fromMessage: String, size: Int) {
+        loadConversationCalls.add(LoadConversationCall(accountId, conversationId, fromMessage, size))
+    }
     override fun getConversationMembers(accountId: String, conversationId: String): List<Map<String, String>> = conversationMembers[conversationId] ?: emptyList()
     override fun getConversationInfo(accountId: String, conversationId: String): Map<String, String> = conversationInfo[conversationId] ?: emptyMap()
     /** Every removeConversation() that reached the "daemon", in order: (accountId, convId). */

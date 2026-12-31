@@ -164,6 +164,21 @@ class Conversation(
     }
 
     /**
+     * Give up on a load that never answered, so the next attempt starts a fresh one.
+     *
+     * Only clears the slot if [deferred] is still the one parked there, so a load that has since
+     * been replaced is left alone. The abandoned deferred is deliberately not cancelled: every
+     * awaiter reaches it through [AccountService.loadMore], which has its own timeout.
+     *
+     * Caller must hold [loadingMutex].
+     */
+    internal fun abandonLoading(deferred: CompletableDeferred<Conversation>): Boolean {
+        if (_loadingDeferred !== deferred) return false
+        _loadingDeferred = null
+        return true
+    }
+
+    /**
      * Clears the in-flight deferred and returns it so the caller can complete it.
      * Caller must hold [loadingMutex] or call from the single writer path.
      */
