@@ -102,6 +102,11 @@ These are the ones where the fix is load-bearing rather than cosmetic, so a verd
   `ScreenShareService` now enters the foreground first and only then redeems the token. **One
   screen-share attempt on the Pixel 7a settles both the diagnosis and the fix** — neither has ever
   been reproduced or confirmed. See `Permissions.md` → "Screen sharing and `mediaProjection`".
+- **PASS 2026-12-31 — the durable outbox, through the UI.** Walked incidentally while making the
+  Huawei a contact: held while the 1:1 was not live, released when the peer joined, delivered and
+  read. Full trace in `doc/findings-three-party-call-2026-12-31.md`. The **across-a-restart** half
+  is still unwatched.
+
 - **The durable outbox, through the UI.** `SendQueueService` + `OutboxStore` hold a message sent
   into a `Syncing` 1:1 or one whose peer is still `invited`, and release it on `ConversationReady`,
   on the peer joining, or after the next smartlist load — including across a restart. The e2e
