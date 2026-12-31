@@ -90,6 +90,17 @@ blocked until it is fixed; everything that needs it for messaging, invitations o
 works. **The official cx.ring 507 crashes identically on the same device**, so this is an
 upstream daemon defect, not ours, and no Kotlin change will fix it.
 
+**Open task, not started:** test whether the newer daemon fixes it, by running the official
+**cx.ring 509** APK on that device. The APK is not on disk (it was downloaded 2026-12-28 and not
+kept) and would need fetching from F-Droid. This tests the daemon alone and does not need the
+binding migration, so it is the cheap discriminator between "fix by upgrade" and "open upstream
+bug". Deferred 2026-12-31 by the user's decision to note it and move on.
+
+**The device currently also carries the official cx.ring 507** and a throwaway account created for
+the attribution experiment. Left installed deliberately. Account `24fc6558…`, no username, and a
+contact of `unitedhumans`. It registers its own self-managed `PhoneAccount` and can ring, so a
+scenario that drives that device by label should expect a second Jami client to be present.
+
 ## B. Things that could never have worked before the fix
 
 These are the ones where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
