@@ -101,6 +101,16 @@ data class ConversationItem(
      * localized "Syncing…" instead. See [net.jami.model.Conversation.isUnnamedSyncing].
      */
     val isSyncing: Boolean = false,
+    /**
+     * A call is running in this swarm right now, hosted by some member — possibly not us.
+     *
+     * A Jami group call rings nobody: the daemon announces it to the conversation and members
+     * join by placing a call to the swarm, which attaches them to the running conference. So
+     * this flag is the *only* thing that tells anyone the call is happening. Without it a group
+     * call was one the host held alone, because nothing on screen ever mentioned it
+     * (gap C.1, found on hardware 2026-12-31).
+     */
+    val hasActiveCall: Boolean = false,
 )
 
 /**
@@ -213,6 +223,10 @@ class ConversationsViewModel(
                     // Unread styling after a chat was read, and the end of a facade smartlist
                     // reload (REGISTERED / reconnect) that no other event reports.
                     is ConversationEvent.MessagesRead,
+                    // A group call started or ended somewhere in a swarm. The row is the only
+                    // place this is ever announced — nobody is rung — so missing it means
+                    // missing the call entirely.
+                    is ConversationEvent.ActiveCallsChanged,
                     is ConversationEvent.ConversationsLoaded -> {
                         loadConversations()
                     }
@@ -663,6 +677,7 @@ class ConversationsViewModel(
                 isMuted = settingsRepository.isConversationMuted(convId),
                 isPinned = convSettings.pinned,
                 isSyncing = conversation.isUnnamedSyncing,
+                hasActiveCall = conversation.activeCallsFlow.value.isNotEmpty(),
             )
         }
             // Pinned conversations always float to the top; the order within each group comes

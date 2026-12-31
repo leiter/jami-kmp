@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Block
@@ -835,6 +836,9 @@ internal fun ConversationListItem(
     val rowDescription = listOfNotNull(
         rowName,
         unreadSpeech,
+        // Spoken as well as drawn: this is the only notice of a live call, so leaving it out of
+        // the label would hide the call from a screen reader entirely.
+        if (conversation.hasActiveCall) stringResource(Res.string.ongoing_call) else null,
         conversation.lastMessage.takeIf { it.isNotBlank() },
         compactAgeLabel(conversation.timestamp).takeIf { it.isNotEmpty() },
     ).joinToString(", ")
@@ -964,15 +968,38 @@ internal fun ConversationListItem(
                     )
                     Spacer(Modifier.width(JamiTheme.spacing.xs))
                 }
-                Text(
-                    text = conversation.lastMessage,
-                    style = JamiTheme.typography.bodyMedium,
-                    fontWeight = subtextWeight,
-                    color = subtextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                if (conversation.hasActiveCall) {
+                    // A group call rings nobody, so this line is the only announcement anyone
+                    // gets. It takes the subtitle's place, as the reference does
+                    // (SmartListViewHolder), because a call happening now matters more than the
+                    // last thing said — and it is coloured to be findable while scanning.
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = null,
+                        tint = JamiTheme.colors.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(JamiTheme.spacing.xs))
+                    Text(
+                        text = stringResource(Res.string.ongoing_call),
+                        style = JamiTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = JamiTheme.colors.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                } else {
+                    Text(
+                        text = conversation.lastMessage,
+                        style = JamiTheme.typography.bodyMedium,
+                        fontWeight = subtextWeight,
+                        color = subtextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
                 if (conversation.unreadCount > 0) {
                     Spacer(Modifier.width(JamiTheme.spacing.s))
                     JamiBadge(count = conversation.unreadCount)

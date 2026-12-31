@@ -731,7 +731,11 @@ fun ChatScreen(
                         // switched off — the reference disables them with the offline panel.
                         // None in an ended conversation either: nobody is left to call, and the
                         // composer is already replaced by "Conversation ended."
-                        if (state.canCall && !state.isEnded &&
+                        // Not while this device is already in the conversation's call: placing
+                        // a second one makes the daemon re-attach a host that is already
+                        // attached, and it destroys the conference. The reference disables these
+                        // for the same reason (`displayOngoingCallPane`).
+                        if (state.canCall && !state.isEnded && !state.isInActiveCall &&
                             state.connectivityBanner != ConnectivityBanner.AccountOffline) {
                         IconButton(onClick = { onCallClick(state.peerUri.ifEmpty { conversationId }, false) }) {
                             Icon(
@@ -811,6 +815,16 @@ fun ChatScreen(
         ) {
             // Above everything, including search results: why nothing sent here will arrive.
             state.connectivityBanner?.let { ConnectivityBannerStrip(it) }
+
+            // A call is running in this conversation. Nobody was rung for it — a Jami group
+            // call is announced to the swarm, not dialled to its members — so this strip is how
+            // anyone finds out, and tapping it is how they get in. Joining is an ordinary call
+            // to the conversation: the daemon attaches the caller to the running conference.
+            if (state.hasActiveCall && !state.isInActiveCall) {
+                OngoingCallStrip(
+                    onJoin = { onCallClick(state.peerUri.ifEmpty { conversationId }, false) },
+                )
+            }
 
             if (state.isSearchActive) {
                 // ── Search mode: show results instead of message list ──
@@ -3207,6 +3221,55 @@ private fun MentionSuggestions(
             SuggestionChip(
                 onClick = { onSelect(name) },
                 label = { Text(name) },
+            )
+        }
+    }
+}
+
+/**
+ * "A call is happening here — join it."
+ *
+ * Deliberately not styled as an error or a warning: it is an invitation, and the one moment the
+ * app has to offer it. It sits above the message list so it stays visible while reading back,
+ * because a call that scrolled off screen is a call nobody joins.
+ */
+@Composable
+private fun OngoingCallStrip(onJoin: () -> Unit) {
+    val joinLabel = stringResource(Res.string.conversation_action_go_to_call)
+    Surface(
+        color = JamiTheme.colors.primary,
+        contentColor = JamiTheme.colors.onPrimary,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // One tap target spanning the strip, labelled as the action it performs, so a
+                // screen reader offers "join call" rather than reading a sentence and a button.
+                .clickable(onClick = onJoin)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = joinLabel
+                }
+                .padding(horizontal = JamiTheme.spacing.m, vertical = JamiTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Call,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(JamiTheme.spacing.s))
+            Text(
+                text = stringResource(Res.string.ongoing_call),
+                style = JamiTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(Res.string.conversation_action_go_to_call),
+                style = JamiTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

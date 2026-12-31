@@ -337,6 +337,24 @@ data class ChatState(
      * the call buttons are hidden instead of dialling the own id.
      */
     val canCall: Boolean = true,
+    /**
+     * A call is live in this swarm, hosted by any member. Nobody is rung for a group call — the
+     * daemon only announces it to the conversation — so this is what makes it joinable at all
+     * (gap C.1). Joining is just placing a call to the swarm: the daemon attaches the caller to
+     * the running conference, which is why no separate join API exists here or in the reference.
+     */
+    val hasActiveCall: Boolean = false,
+    /**
+     * This device is *in* that call, as opposed to merely being told about it.
+     *
+     * The distinction is load-bearing. Placing a call into a conference this device already
+     * hosts makes the daemon try to re-attach the host — "Invalid conference state in attach
+     * participant: current ACTIVE_ATTACHED" — and then **destroys the conference**. So the strip
+     * must offer to *return* here, never to join, and the call buttons must not place a second
+     * call. Observed on two phones 2026-12-31: a working group call was torn down by pressing
+     * call a second time.
+     */
+    val isInActiveCall: Boolean = false,
     /** True for SIP/legacy conversations that do not support messaging. */
     val isLegacy: Boolean = false,
     /**
@@ -584,6 +602,16 @@ class ChatViewModel(
                             appendMessage(event)
                         }
                     }
+                    is ConversationEvent.ActiveCallsChanged -> {
+                        if (event.conversationId == convId) {
+                            val conversation = accountService.getAccount(event.accountId)
+                                ?.getSwarm(convId)
+                            _state.value = _state.value.copy(
+                                hasActiveCall = event.activeCalls.isNotEmpty(),
+                                isInActiveCall = conversation?.currentCall != null,
+                            )
+                        }
+                    }
                     is ConversationEvent.MessageUpdated -> {
                         if (event.conversationId == convId) {
                             updateMessage(event)
@@ -753,6 +781,11 @@ class ChatViewModel(
                         conversation?.canPlaceCall() != false,
                     isLegacy = isLegacy,
                     permissions = conversation?.chatPermissions() ?: ChatPermissions(),
+                    // Seeded here, not only from the event: a call that started before this
+                    // screen opened has already been announced, and waiting for the next event
+                    // would hide an in-progress call from whoever just walked in.
+                    hasActiveCall = conversation?.activeCallsFlow?.value?.isNotEmpty() == true,
+                    isInActiveCall = conversation?.currentCall != null,
                 )
                 conversation?.let(::subscribeToPermissions)
                 observeConnectivity(account.accountId)
