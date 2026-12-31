@@ -579,7 +579,10 @@ fun ConversationDetailsScreen(
             Spacer(Modifier.height(JamiTheme.spacing.l))
 
             val showFilesTab = state.isSwarm && !state.isBlocked
-            val showDocumentsTab = state.isSwarm && !state.isBlocked
+            // A feed has no collaborative documents. The reference is explicit about it:
+            // `groupConversationDetailsTabs` ends with
+            // `if (mode == Conversation.Mode.Feed) tabs else tabs + Documents`.
+            val showDocumentsTab = state.isSwarm && !state.isBlocked && !state.isFeed
             // Tab row
             TabRow(
                 selectedTabIndex = when {

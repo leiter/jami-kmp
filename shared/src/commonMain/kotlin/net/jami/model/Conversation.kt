@@ -493,8 +493,16 @@ class Conversation(
 
     // ---- Collaborative documents ----
     // Documents exist only in swarms; elsewhere these say no rather than "no model, allowed".
+    //
+    // And not in a feed, by mode rather than by permission. The reference decides it the same
+    // way — `groupConversationDetailsTabs` ends with
+    // `if (mode == Conversation.Mode.Feed) tabs else tabs + Documents` — and it has to be by
+    // mode here, because `hasPermission` reads unreported permissions as *granted*: a feed whose
+    // daemon says nothing about CreateDocument would otherwise offer "New document" in the
+    // composer menu.
 
-    fun canCreateDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.CreateDocument)
+    fun canCreateDocument(): Boolean =
+        isSwarm && !isFeed && hasPermission(ConversationPermission.CreateDocument)
 
     /** Retiring a document for everyone; the daemon additionally takes it only from its author. */
     fun canDeleteDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.DeleteDocument)
