@@ -649,6 +649,13 @@ private fun MainNavigation(needsMigration: Boolean) {
             ConversationDetailsScreen(
                 conversationId = conversationId,
                 onBack = { navController.popBackStack() },
+                // Without this the audio and video buttons on the details screen kept the
+                // no-op default and did nothing at all (seen on a device, 2026-12-31).
+                onCallClick = { contactId, isVideo ->
+                    navController.navigate(
+                        Screen.Call.createRoute(contactId, isVideo, conversationId)
+                    )
+                },
                 onOpenDocument = { accountId, convId, documentId, name ->
                     Screen.CollabEditor.pendingName = name
                     navController.navigate(Screen.CollabEditor.createRoute(accountId, convId, documentId))

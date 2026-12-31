@@ -103,6 +103,7 @@ import net.jami.di.getViewModel
 import net.jami.model.MemberRole
 import net.jami.ui.components.actions.JamiIconButton
 import net.jami.ui.components.content.AvatarSize
+import net.jami.ui.components.content.ConversationFilesGrid
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.components.notification.JamiAlertDialog
 import net.jami.ui.platform.AppPermission
@@ -132,11 +133,13 @@ import org.jetbrains.compose.resources.stringResource
  * - Tab row: Details | Files
  * - Details tab: identity card (registered username, Jami ID, QR/Share)
  *                + conversation card (Secure P2P, conversation type, Swarm ID)
- * - Files tab: placeholder
+ * - Files tab: every file shared in the conversation, filtered by kind
  *
  * @param conversationId The conversation ID (raw ring ID / swarm hex) to display.
  * @param onBack Called when the user navigates back.
- * @param onCallClick Called with `isVideo` flag when a call button is tapped.
+ * @param onCallClick Called with the callee (peer URI, or the conversation id for a group)
+ *   and an `isVideo` flag when a call button is tapped. Shaped like [ChatScreen]'s callback of
+ *   the same name so both can hand the navigator the same route.
  * @param onQrClick Called when the QR code button is tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,12 +147,14 @@ import org.jetbrains.compose.resources.stringResource
 fun ConversationDetailsScreen(
     conversationId: String,
     onBack: () -> Unit,
-    onCallClick: (isVideo: Boolean) -> Unit = {},
+    onCallClick: (contactId: String, isVideo: Boolean) -> Unit = { _, _ -> },
     onQrClick: () -> Unit = {},
     onOpenDocument: (accountId: String, conversationId: String, documentId: String, name: String) -> Unit = { _, _, _, _ -> },
 ) {
     val viewModel = getViewModel<ContactDetailsViewModel>()
     val documentsViewModel = getViewModel<net.jami.ui.viewmodel.CollabDocumentsViewModel>()
+    val filesViewModel = getViewModel<net.jami.ui.viewmodel.ConversationFilesViewModel>()
+    val filesState by filesViewModel.state.collectAsState()
     val state by viewModel.state.collectAsState()
     val detailsFocusMemory = rememberTvFocusMemory()
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -173,6 +178,7 @@ fun ConversationDetailsScreen(
 
     LaunchedEffect(conversationId) {
         viewModel.loadContact(conversationId)
+        filesViewModel.load(conversationId)
     }
 
     // The contact was deleted, blocked, left, or removed from another device: there is nothing
@@ -544,6 +550,11 @@ fun ConversationDetailsScreen(
             // Not in a feed. A group call is a real thing and keeps its buttons, but a feed is
             // an announcement space: its members are an audience, most of them cannot even post,
             // and ringing them is not an action it offers. Seen offered on a device, 2026-12-28.
+            //
+            // A 1:1 call is placed to the peer; a group call has no single peer, so the
+            // conversation id stands in — the same `ifEmpty` fallback ChatScreen's own call
+            // buttons use.
+            val calleeId = state.contactUri.ifEmpty { conversationId }
             if (!state.isFeed) Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -553,13 +564,13 @@ fun ConversationDetailsScreen(
                 CallActionButton(
                     icon = Icons.Default.Call,
                     label = stringResource(Res.string.action_audio),
-                    onClick = { onCallClick(false) },
+                    onClick = { onCallClick(calleeId, false) },
                     modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "audio"),
                 )
                 CallActionButton(
                     icon = Icons.Default.Videocam,
                     label = stringResource(Res.string.action_video),
-                    onClick = { onCallClick(true) },
+                    onClick = { onCallClick(calleeId, true) },
                     // TV: start on Video call, as the reference's TV contact screen (doc/plan_tv.md, A2).
                     modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "video", initial = true),
                 )
@@ -567,10 +578,15 @@ fun ConversationDetailsScreen(
 
             Spacer(Modifier.height(JamiTheme.spacing.l))
 
+            val showFilesTab = state.isSwarm && !state.isBlocked
             val showDocumentsTab = state.isSwarm && !state.isBlocked
             // Tab row
             TabRow(
-                selectedTabIndex = if (selectedTab == 2 && !showDocumentsTab) 0 else selectedTab,
+                selectedTabIndex = when {
+                    selectedTab == 1 && !showFilesTab -> 0
+                    selectedTab == 2 && !showDocumentsTab -> 0
+                    else -> selectedTab
+                },
                 containerColor = JamiTheme.colors.surface,
                 contentColor = JamiTheme.colors.primary,
             ) {
@@ -579,11 +595,16 @@ fun ConversationDetailsScreen(
                     onClick = { selectedTab = 0 },
                     text = { Text(stringResource(Res.string.details)) },
                 )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(stringResource(Res.string.tab_files)) },
-                )
+                // Files live in the swarm's history, so a legacy conversation has none to
+                // list, and the reference drops every tab but the details for a blocked
+                // contact. Same gate as the documents tab below.
+                if (showFilesTab) {
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text(stringResource(Res.string.tab_files)) },
+                    )
+                }
                 // Documents exist only in swarms, and the reference drops the tab for a blocked
                 // contact along with everything but the details.
                 if (showDocumentsTab) {
@@ -615,7 +636,10 @@ fun ConversationDetailsScreen(
                     onCopyIdentifier = { copyToClipboard(state.identityHash) },
                     onCopySwarmId = { copyToClipboard(state.swarmId) },
                 )
-                1 -> FilesTabContent()
+                1 -> if (showFilesTab) ConversationFilesGrid(
+                    state = filesState,
+                    onFilterChange = { filesViewModel.setFilter(it) },
+                )
             }
         }
 
@@ -1194,22 +1218,6 @@ private fun MemberRoleBadge(role: MemberRole?) {
         )
     }
     Spacer(Modifier.width(JamiTheme.spacing.xs))
-}
-
-@Composable
-private fun FilesTabContent() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(Res.string.swarm_detail_no_document),
-            style = JamiTheme.typography.bodyMedium,
-            color = JamiTheme.colors.onSurfaceVariant,
-        )
-    }
 }
 
 /**
