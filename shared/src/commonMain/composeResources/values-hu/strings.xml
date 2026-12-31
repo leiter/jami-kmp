@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Videóbeállítások</string>
     <string name="dial_number">Szám tárcsázása</string>
     <string name="invitation_card_title">Meghívások megérkeztek</string>
-    <string name="searchbar_hint">Név vagy beszélgetés keresése…</string>
+    <string name="searchbar_hint">Keresés vagy hozzáadás</string>
     <string name="choose_number">Szám kiválasztása</string>
     <string name="notif_missed_incoming_call">Nem fogadott bejövő hívás</string>
     <string name="notif_missed_outgoing_call">Nem fogadott kimenő hívás</string>
@@ -659,4 +659,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Cím</string>
     <string name="collab_link_add">Hozzáadás</string>
     <string name="collab_link_remove">Eltávolítás</string>
+    <string name="feed_comment">Megjegyzés</string>
 </resources>

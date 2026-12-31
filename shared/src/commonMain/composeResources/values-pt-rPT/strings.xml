@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Configurações de vídeo</string>
     <string name="dial_number">Marcar número</string>
     <string name="invitation_card_title">Convites recebidos</string>
-    <string name="searchbar_hint">Procurar nome ou conversa…</string>
+    <string name="searchbar_hint">Pesquisar ou adicionar</string>
     <string name="choose_number">Escolher um número</string>
     <string name="notif_missed_incoming_call">Chamada recebida perdida</string>
     <string name="notif_missed_outgoing_call">Chamada efetuada perdida</string>
@@ -535,4 +535,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Endereço</string>
     <string name="collab_link_add">Adicionar</string>
     <string name="collab_link_remove">Remover</string>
+    <string name="feed_comment">Comentário</string>
 </resources>

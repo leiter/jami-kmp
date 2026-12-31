@@ -530,4 +530,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">追加</string>
     <string name="collab_link_remove">削除</string>
     <string name="searchbar_hint">検索または追加</string>
+    <string name="conversation_action_go_to_call">通話に戻る</string>
 </resources>

@@ -40,7 +40,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="menu_item_about">Over Jami</string>
     <string name="video_setting_title">Video-instellingen</string>
     <string name="invitation_card_title">Uitnodigingen ontvangen</string>
-    <string name="searchbar_hint">Zoek op naam of gesprek</string>
+    <string name="searchbar_hint">Zoek of voeg toe</string>
     <string name="choose_number">Kies een nummer</string>
     <string name="notif_missed_incoming_call">Gemiste inkomende oproep</string>
     <string name="notif_missed_outgoing_call">Gemiste uitgaande oproep</string>
@@ -555,4 +555,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Adres</string>
     <string name="collab_link_add">Voeg toe</string>
     <string name="collab_link_remove">Verwijderen</string>
+    <string name="conversation_action_go_to_call">Terug naar lopende oproep</string>
 </resources>

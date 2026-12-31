@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Налаштування відео</string>
     <string name="dial_number">Набрати номер</string>
     <string name="invitation_card_title">Запрошення отримані</string>
-    <string name="searchbar_hint">Пошук імені в груповому чаті...</string>
+    <string name="searchbar_hint">Знайти або додати</string>
     <string name="choose_number">Оберіть номер</string>
     <string name="notif_missed_incoming_call">Пропущений вхідний виклик</string>
     <string name="notif_missed_outgoing_call">Пропущений вихідний виклик</string>

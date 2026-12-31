@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Impostazioni video</string>
     <string name="dial_number">Comporre il numero</string>
     <string name="invitation_card_title">Inviti ricevuti</string>
-    <string name="searchbar_hint">Cerca nome o conversazione…</string>
+    <string name="searchbar_hint">Cerca o aggiungi</string>
     <string name="choose_number">Scegli un numero</string>
     <string name="notif_missed_incoming_call">Chiamata in arrivo persa</string>
     <string name="notif_missed_outgoing_call">Chiamata in uscita persa</string>

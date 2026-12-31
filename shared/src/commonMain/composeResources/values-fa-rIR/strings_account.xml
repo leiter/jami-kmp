@@ -210,4 +210,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="screen_title_account_settings">تنظیمات حساب</string>
     <string name="screen_title_blocked_contacts">مخاطبین مسدود‌شده</string>
     <string name="certificates_status_banned">مسدود</string>
+    <string name="account_selection">انتخاب حساب</string>
+    <string name="account_biometric_disable">غیر فعال کردن احراز هویت بیومتریکی</string>
+    <string name="account_biometric_set">فعال کردن احراز هویت بیومتریکی</string>
+    <string name="account_biometric_summary">مدیریت احراز هویت بیومتریکی برای حساب کاریری</string>
+    <string name="account_biometric_setup_title">فعال کردن احراز هویت بیومتریکی</string>
+    <string name="account_biometric_disable_title">غیر فعال کردن احراز هویت بیومتریکی</string>
 </resources>

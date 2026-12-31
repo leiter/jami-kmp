@@ -478,4 +478,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">যোগ করুন</string>
     <string name="collab_link_remove">অপসারণ</string>
     <string name="searchbar_hint">অনুসন্ধান করুন বা যোগ করুন</string>
+    <string name="conversation_action_go_to_call">কলে ফিরে যান</string>
 </resources>

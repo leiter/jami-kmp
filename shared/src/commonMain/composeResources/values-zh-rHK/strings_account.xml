@@ -45,7 +45,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="help_sip">配置现有 SIP 帐户</string>
     <string name="create_sip_account">添加 SIP 账户</string>
     <string name="account_delete_dialog_title">是否刪除帳號？</string>
-    <string name="account_delete_dialog_message">此操作不可撤销。</string>
+    <string name="account_delete_dialog_message">此動作無法撤銷。</string>
     <string name="empty_account_list">没有注册的账户</string>
     <string name="normal_accounts_titles">账户</string>
     <string name="normal_devices_titles">关联设备</string>
@@ -74,7 +74,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_optionnal_category">可选设置</string>
     <string name="account_useragent_label">使用者代理</string>
     <string name="account_autoanswer_label">自動答覆</string>
-    <string name="account_rendezvous_label">集合点模式</string>
+    <string name="account_rendezvous_label">Rendezvous 模式</string>
     <string name="account_rendezvous_summary">在 Rendezvous 模式中，來電將會新增至會議室。</string>
     <string name="account_upnp_label">啟用 UPnP</string>
     <string name="account_proxy_field">代理服務器</string>
@@ -136,7 +136,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_tls_port_label">TLS 監聽埠</string>
     <string name="account_tls_certificate_list_label">認證頒發機構</string>
     <string name="account_tls_certificate_file_label">認證檔案</string>
-    <string name="account_tls_private_key_file_label">私钥文件</string>
+    <string name="account_tls_private_key_file_label">私鑰檔案</string>
     <string name="account_tls_password_label">私鑰保護密碼</string>
     <string name="account_tls_method_label">TLS方法</string>
     <string name="account_tls_ciphers_label">TLS加密</string>
@@ -184,7 +184,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_sip_register_anyway">無論如何都要註冊</string>
     <string name="account_tv_settings_header">帳號設定</string>
     <string name="account_tv_advance_settings_header">進階設定</string>
-    <string name="account_tv_add_contact">添加联系人</string>
+    <string name="account_tv_add_contact">新增聯絡人</string>
     <string name="account_tv_advanced_settings">修改通用设置</string>
     <string name="account_tv_about">关于 Jami</string>
     <string name="tv_about_version">版本</string>
@@ -200,7 +200,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_link_hide_button">隐藏关联设备</string>
     <string name="account_start_export_button">生成验证码</string>
     <string name="account_end_export_button">关闭</string>
-    <string name="account_export_title">将账号关联至其他设备</string>
+    <string name="account_export_title">連結帳號至其他裝置</string>
     <string name="account_connect_server_button">连接到管理服务器</string>
     <string name="account_connect_button">连接</string>
     <string name="prompt_server">管理服务器 URL</string>
@@ -211,9 +211,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_enter_username">输入用户名</string>
     <string name="account_enter_servername">输入服务器</string>
     <string name="error_username_empty">输入用户名</string>
-    <string name="no_registered_name_for_account">没有注册名称</string>
+    <string name="no_registered_name_for_account">尚無註冊的使用者名稱</string>
     <string name="username_available">使用者名稱可供使用。</string>
-    <string name="register_name">注册名称</string>
+    <string name="register_name">註冊名稱</string>
     <string name="trying_to_register_name">使用者名稱正在註冊中。請稍候…</string>
     <string name="registered_username">已經註冊的使用者名稱</string>
     <string name="register_username">註冊公開使用者名稱</string>
@@ -232,7 +232,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_creation_profile">创建您的账户资料</string>
     <string name="account_creation_ring">创建您的 Jami 账户</string>
     <string name="account_sip_cannot_be_registered">无法注册账户</string>
-    <string name="account_edit_profile">修改您的账户资料</string>
+    <string name="account_edit_profile">修改個人資訊</string>
     <string name="account_revoke_device_hint">輸入密碼以確認</string>
     <string name="enter_password">输入密码</string>
     <string name="revoke_device_title">吊销设备</string>

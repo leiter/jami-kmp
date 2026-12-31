@@ -28,7 +28,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="call_human_state_hungup">已结束</string>
     <string name="call_human_state_busy">忙碌</string>
     <string name="call_human_state_failure">失败</string>
-    <string name="call_human_state_hold">保持通話</string>
+    <string name="call_human_state_hold">等待</string>
     <string name="call_human_state_unhold">繼續通話</string>
     <string name="call_human_state_over">已结束</string>
     <string name="call_moderator">主持人</string>

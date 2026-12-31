@@ -31,7 +31,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="action_create">创建账户</string>
     <string name="action_create_short">建立</string>
     <string name="action_register">註冊</string>
-    <string name="action_settings">設定</string>
+    <string name="action_settings">设置</string>
     <string name="error_field_required">该字段必填</string>
     <string name="dialog_wait_create">添加账户</string>
     <string name="dialog_wait_create_details">正在创建您的账户，请稍等…</string>
@@ -80,7 +80,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_proxy_field">代理</string>
     <string name="account_preferences_extension_tab">扩展</string>
     <string name="account_audio_label">音频</string>
-    <string name="account_preferences_media_tab">媒體</string>
+    <string name="account_preferences_media_tab">媒体</string>
     <string name="account_ringtone_label">铃声</string>
     <string name="account_ringtone_enabled_label">启用铃声</string>
     <string name="account_ringtone_path_label">铃声目录</string>
@@ -89,7 +89,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_ringtone_summary">选择一个铃声或挑选您自己的铃声</string>
     <string name="account_video_label">影像</string>
     <string name="account_video_enable">启用视频</string>
-    <string name="account_preferences_advanced_tab">進階</string>
+    <string name="account_preferences_advanced_tab">高级</string>
     <string name="account_chat_settings_title">聊天设置</string>
     <string name="account_read_receipts_label">已读回执</string>
     <string name="account_read_receipts_summary">发送并请求 在消息送达或被阅读时 发送送达和已读回执。</string>
@@ -182,7 +182,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="account_sip_success_title">SIP 账户已注册</string>
     <string name="account_sip_success_message">您已成功注册了您的 SIP 账户。</string>
     <string name="account_sip_register_anyway">無論如何都要註冊</string>
-    <string name="account_tv_settings_header">帳號設定</string>
+    <string name="account_tv_settings_header">账户设置</string>
     <string name="account_tv_advance_settings_header">進階設定</string>
     <string name="account_tv_add_contact">添加联系人</string>
     <string name="account_tv_advanced_settings">修改通用设置</string>
@@ -218,12 +218,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="registered_username">注册用户名</string>
     <string name="register_username">注册公开用户名</string>
     <string name="register_recommended">推荐</string>
-    <string name="username_already_taken">已取得的使用者名稱</string>
+    <string name="username_already_taken">用户名已被占用</string>
     <string name="invalid_username">非法用户名</string>
     <string name="unknown_error">未知错误。请检查您的网络连接。</string>
     <string name="looking_for_username_availability">检查用户名是否可用...</string>
-    <string name="account_status_connecting">連接中</string>
-    <string name="account_status_connection_error">連線錯誤</string>
+    <string name="account_status_connecting">正在连接</string>
+    <string name="account_status_connection_error">连接错误</string>
     <string name="account_status_online">在线</string>
     <string name="account_status_unknown">未知</string>
     <string name="account_status_offline">离线</string>

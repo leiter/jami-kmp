@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Ajustes de vídeo</string>
     <string name="dial_number">Número de marcación</string>
     <string name="invitation_card_title">Invitaciones recibidas</string>
-    <string name="searchbar_hint">Buscar nombre o conversación...</string>
+    <string name="searchbar_hint">Buscar o agregar</string>
     <string name="choose_number">Elegí un número</string>
     <string name="notif_missed_incoming_call">Llamada entrante perdida</string>
     <string name="notif_missed_outgoing_call">Llamada saliente perdida</string>
@@ -594,4 +594,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">"%1$s" su autor lo eliminó.</string>
     <string name="collab_document_removed_locally">Documento eliminado de este dispositivo</string>
     <string name="collab_document_removed_locally_message">"%1$s" ya no está en este dispositivo. Al abrirlo otra vez se descarga de nuevo.</string>
+    <string name="leave_feed">Dejar alimentación</string>
+    <string name="leave_feed_title">¿Dejar esta alimentación?</string>
+    <string name="leave_feed_message">Esto eliminará la alimentación de tu lista de conversaciones.</string>
+    <string name="joinable_feeds">Alimentación unificada</string>
+    <string name="new_feed">Nueva alimentación</string>
+    <string name="create_feed">Crear alimentación</string>
+    <string name="feed_name">Nombre alimentación</string>
+    <string name="feed_creation_hint">Un espacio dedicado para compartir anuncios y actualizaciones.</string>
+    <string name="conversation_filter_feeds">Feeds</string>
+    <string name="feed_write_comment">Escribir un comentario</string>
+    <string name="feed_comment">Comentario</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d respuesta</item>
+        <item quantity="many">%1$d respuestas</item>
+        <item quantity="other">%1$d respuestas</item>
+    </plurals>
 </resources>

@@ -107,10 +107,38 @@ TRADITIONAL_ONLY = frozenset(p[1] for p in _PAIRS)
 assert not SIMPLIFIED_ONLY & TRADITIONAL_ONLY
 
 
+def _in_charset(char: str, charset: str) -> bool:
+    try:
+        char.encode(charset)
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def _char_script(char: str) -> str | None:
+    """The one script a character belongs to, or None.
+
+    The pairs above are few; the national character sets cover the rest. GB 2312 holds the
+    Simplified characters and Big5 the Traditional ones, so a character in only one of them
+    tells (编 创 历 vs 編 創 歷). One in both, like the ambiguous ones listed above, does not.
+    """
+    if char in SIMPLIFIED_ONLY:
+        return 'Simplified'
+    if char in TRADITIONAL_ONLY:
+        return 'Traditional'
+    if not '\u4e00' <= char <= '\u9fff':
+        return None
+    gb, big5 = _in_charset(char, 'gb2312'), _in_charset(char, 'big5')
+    if gb == big5:
+        return None
+    return 'Simplified' if gb else 'Traditional'
+
+
 def chinese_script(text: str) -> str | None:
     """'Simplified', 'Traditional', or None when the text does not tell."""
-    s = sum(c in SIMPLIFIED_ONLY for c in text)
-    t = sum(c in TRADITIONAL_ONLY for c in text)
+    scripts = [_char_script(c) for c in text]
+    s = scripts.count('Simplified')
+    t = scripts.count('Traditional')
     if s == t:
         return None
     return 'Simplified' if s > t else 'Traditional'
@@ -227,7 +255,18 @@ def has_markup(text: str) -> bool:
 
 
 def acceptable(translation: str, english: str) -> str | None:
-    """Reason to reject a converted translation, or None."""
+    """Reason to reject a converted translation, or None.
+
+    Plurals are checked form by form against the English "other": languages differ in how many
+    forms they have (Chinese one, French three), so whole bodies cannot be compared.
+    """
+    english_items = dict(ITEM.findall(english))
+    if english_items:
+        items = dict(ITEM.findall(translation))
+        if 'other' not in items:    # what Compose falls back to for a missing form
+            return 'plural without "other"'
+        return next(filter(None, (acceptable(body, english_items['other'])
+                                  for body in items.values())), None)
     if not re.sub(r'<[^>]+>', '', translation).strip():
         return 'empty'
     if has_markup(translation) and not has_markup(english):
@@ -280,8 +319,7 @@ def main() -> int:
                         help='also refresh existing translations that differ (not German, not aliases)')
     parser.add_argument('--new-locales', action='store_true',
                         help='create locale folders that only Android has (each becomes a '
-                             'language-picker entry; the 2026-11-11 set was too thin and was '
-                             'discarded, see doc/ios-next-tasks-2026-11-11.md)')
+                             'language-picker entry, however few strings it holds)')
     parser.add_argument('--all-keys', action='store_true',
                         help='also sync keys no Kotlin code references')
     parser.add_argument('--verbose', '-v', action='store_true', help='list every skipped string')

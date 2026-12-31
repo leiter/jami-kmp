@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Reglări video</string>
     <string name="dial_number">Formează numărul</string>
     <string name="invitation_card_title">Invitații primite</string>
-    <string name="searchbar_hint">Caută nume sau conversație…</string>
+    <string name="searchbar_hint">Caută sau adaugă</string>
     <string name="choose_number">Alege un număr</string>
     <string name="notif_missed_incoming_call">Apel pierdut</string>
     <string name="notif_missed_outgoing_call">Apel efectuat nepreluat</string>
@@ -704,4 +704,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">„%1$s” a fost eliminat de autorul său.</string>
     <string name="collab_document_removed_locally">Document eliminat din acest aparat</string>
     <string name="collab_document_removed_locally_message">„%1$s” nu mai este în acest aparat. Redeschiderea acestuia îl va descărca din nou.</string>
+    <plurals name="collab_editing_others">
+        <item quantity="one">Încă %1$d persoană modifică</item>
+        <item quantity="few">Încă %1$d persoane modifică</item>
+        <item quantity="other">Încă %1$d de persoane modifică</item>
+    </plurals>
+    <plurals name="collab_export_missing_images">
+        <item quantity="one">%1$d imagine din acest document nu a sosit încă și va fi omisă din fișierul exportat.</item>
+        <item quantity="few">%1$d imagini din acest document nu au sosit încă și vor fi omise din fișierul exportat.</item>
+        <item quantity="other">%1$d de imagini din acest document nu au sosit încă și vor fi omise din fișierul exportat.</item>
+    </plurals>
+    <string name="feed_comment">Comentariu</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d comentariu</item>
+        <item quantity="few">%1$d comentarii</item>
+        <item quantity="other">%1$d de comentarii</item>
+    </plurals>
 </resources>

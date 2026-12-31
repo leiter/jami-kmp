@@ -23,8 +23,8 @@ package net.jami.ui.platform
  * folders — do not edit by hand. A hand-written list drifts in both directions, and both are
  * invisible: a translation nobody can select, or an entry that selects nothing.
  *
- * English is the default (the unsuffixed `values/`) and is not listed here; the picker adds it
- * alongside "System default".
+ * English is the default (the unsuffixed `values/`) and is not listed in [tags]; [selectable]
+ * adds it.
  */
 object ShippedLocales {
     val tags: List<String> = listOf(
@@ -39,6 +39,7 @@ object ShippedLocales {
         "bg",
         "bg-BG",
         "bn",
+        "brx",
         "ca",
         "cmn",
         "cs-CZ",
@@ -46,11 +47,16 @@ object ShippedLocales {
         "de",
         "de-DE",
         "el",
+        "en-GB",
+        "en-IE",
+        "en-US",
         "eo",
         "es",
         "es-AR",
         "es-CO",
+        "es-ES",
         "es-MX",
+        "es-VE",
         "et",
         "eu",
         "fa",
@@ -90,10 +96,12 @@ object ShippedLocales {
         "ms",
         "nan",
         "nb",
+        "nb-NO",
         "ne",
         "nl",
         "nn",
         "oc",
+        "or",
         "pa",
         "pl",
         "pl-PL",
@@ -124,4 +132,7 @@ object ShippedLocales {
         "zh-HK",
         "zh-TW",
     )
+
+    /** What the language picker offers: plain English first, then every translation. */
+    val selectable: List<String> = listOf("en") + tags
 }

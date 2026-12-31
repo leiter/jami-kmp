@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="control_play">Play</string>
+    <string name="collab_format_bold">Bold</string>
+    <string name="collab_format_italic">Italic</string>
+</resources>

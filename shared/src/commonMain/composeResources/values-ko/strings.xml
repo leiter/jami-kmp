@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="menu_item_share">내 계정을 공유</string>
     <string name="menu_item_about">자미 에 관한 것</string>
     <string name="video_setting_title">비디오 설정</string>
-    <string name="searchbar_hint">이름이나 대화를 검색</string>
+    <string name="searchbar_hint">검색 또는 추가</string>
     <string name="choose_number">숫자를 선택</string>
     <string name="notif_missed_incoming_call">수신 전화가 빠진 것</string>
     <string name="notif_missed_outgoing_call">출력 전화가 빠진 것</string>

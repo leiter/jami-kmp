@@ -362,4 +362,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Добавяне</string>
     <string name="collab_link_remove">Премахване</string>
     <string name="searchbar_hint">Търсене или добавяне</string>
+    <string name="conversation_action_go_to_call">Връщане към обаждането</string>
 </resources>

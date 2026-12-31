@@ -2,6 +2,7 @@ package net.jami.android.service
 
 import net.jami.android.backup.RuntimeServiceGuard
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -11,6 +12,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import net.jami.android.R
+import net.jami.ui.platform.AppLanguage
 import net.jami.utils.Log
 
 /**
@@ -34,6 +36,11 @@ class PushForegroundService : Service() {
         Log.d(TAG, "Push window elapsed, stopping")
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Below API 33 the language picked in the app has to be applied to each context. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrapContext(newBase))
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

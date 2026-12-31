@@ -558,4 +558,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Ekle</string>
     <string name="collab_link_remove">Kaldır</string>
     <string name="searchbar_hint">Ara veya ekle</string>
+    <string name="feed_comment">Yorum</string>
+    <string name="conversation_action_go_to_call">Çağrıya dön</string>
 </resources>

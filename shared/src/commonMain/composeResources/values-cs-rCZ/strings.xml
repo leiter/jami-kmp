@@ -51,7 +51,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Nastavení videa</string>
     <string name="dial_number">Vytočit číslo</string>
     <string name="invitation_card_title">Pozvání přijato</string>
-    <string name="searchbar_hint">Hledat jméno nebo konverzaci...</string>
+    <string name="searchbar_hint">Hledat nebo přidat</string>
     <string name="choose_number">Zvolte číslo</string>
     <string name="notif_missed_incoming_call">Zmeškaný příchozí hovor</string>
     <string name="notif_missed_outgoing_call">Nepřijatý odchozí hovor</string>

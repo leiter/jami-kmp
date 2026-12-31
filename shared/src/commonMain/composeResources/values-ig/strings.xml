@@ -264,4 +264,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Tinye</string>
     <string name="collab_link_remove">Wepụ</string>
     <string name="searchbar_hint">Chọọ ma ọ bụ tinye</string>
+    <string name="conversation_action_go_to_call">Laghachi na oku</string>
 </resources>

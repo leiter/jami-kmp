@@ -100,4 +100,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_format_italic">Շեղ</string>
     <string name="collab_format_strike">Վրագծում</string>
     <string name="collab_format_size">Գրքերի չափը</string>
+    <string name="content_desc_disable_video">Անջատել վիդեոն</string>
 </resources>

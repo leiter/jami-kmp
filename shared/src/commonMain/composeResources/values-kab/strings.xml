@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Iɣewwaṛen n tvidyut</string>
     <string name="dial_number">Uṭṭun n udiwenni</string>
     <string name="invitation_card_title">Ttwaṭṭfent-d tinnubga</string>
-    <string name="searchbar_hint">Nadi isem neɣ adiwenni...</string>
+    <string name="searchbar_hint">Nadi neɣ rnu</string>
     <string name="choose_number">Fren uṭṭun</string>
     <string name="notif_missed_incoming_call">Tiɣri n unekcum tettwazgel</string>
     <string name="notif_missed_outgoing_call">Tiɣri tuffiɣt tettwazgel</string>

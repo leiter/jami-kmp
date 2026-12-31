@@ -56,7 +56,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="pref_blackList_summary">檢查您的封鎖清單。</string>
     <string name="pref_delete_account_title">删除账户</string>
     <string name="pref_delete_account_summary">从此设备中删除帐户</string>
-    <string name="pref_persistNotification_title">在后台运行</string>
+    <string name="pref_persistNotification_title">在背景中執行</string>
     <string name="pref_persistNotification_summary">允許在背景中執行以接收通訊和訊息。</string>
     <string name="pref_newGroup_title">啟用群組聊天</string>
     <string name="pref_newGroup_summary">啟用在 Jami 中建立群組</string>
@@ -68,7 +68,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="pref_connection_monitor_summary">监控对等连接</string>
     <string name="pref_push_notifications_logs_title">推送通知日志</string>
     <string name="pref_push_notifications_logs_summary">查看从推送通知中捕获的日志。</string>
-    <string name="pref_typing_title">类型指标</string>
+    <string name="pref_typing_title">輸入指標</string>
     <string name="pref_typing_summary">顯示訊息正在輸入中。</string>
     <string name="pref_block_record_title">封鎖螢幕擷圖與錄製</string>
     <string name="pref_block_record_summary">封鎖螢幕擷圖或錄製影片。</string>
@@ -79,7 +79,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="notification_secret">机密\n（不在锁屏上显示通知）</string>
     <string name="connectivity_google_services_title">Google 服務</string>
     <string name="connectivity_google_services_description">使用Google Firebase和DHT代理接收推送通知。</string>
-    <string name="connectivity_local_node_title">本地DHT节点</string>
+    <string name="connectivity_local_node_title">本地 DHT 節點</string>
     <string name="connectivity_local_node_description">使用本地DHT节点与其他Jami设备和联系人连接。</string>
     <string name="connectivity_unified_push_description">使用自定义UnifiedPush服务器接收推送通知。</string>
     <string name="connectivity_custom_title">自訂</string>
@@ -104,7 +104,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="extension_force_install">强制安装</string>
     <string name="extension_path_image_add">添加新图像</string>
     <string name="pref_category_calls">呼叫</string>
-    <string name="pref_max_file_size_value">%1$d 兆字节</string>
+    <string name="pref_max_file_size_value">%1$d MB</string>
     <string name="pref_category_messages">消息</string>
     <string name="pref_category_advanced">進階</string>
     <string name="pref_language_title">語言</string>

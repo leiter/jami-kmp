@@ -377,4 +377,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">إضافة</string>
     <string name="collab_link_remove">احذف</string>
     <string name="searchbar_hint">بحث أو إضافة</string>
+    <string name="conversation_action_go_to_call">العودة إلى المكالمة</string>
 </resources>

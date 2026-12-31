@@ -90,7 +90,7 @@ String resources follow the same principle. The files under
 `shared/src/commonMain/composeResources/` mirror the Android client's `res/values/` structure
 file-for-file (`strings.xml`, `strings_account.xml`, `strings_call.xml`,
 `strings_content_description.xml`, `strings_preferences.xml`), and **Android key names are
-reused verbatim wherever the same string exists upstream**. This keeps the ~95 locale
+reused verbatim wherever the same string exists upstream**. This keeps the ~103 locale
 directories in sync and makes importing new translations from the Android project trivial.
 
 A feature is considered done here when it behaves like its `jami-client-android` counterpart

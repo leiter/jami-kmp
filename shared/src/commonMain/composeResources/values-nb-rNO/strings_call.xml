@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_human_state_current">Snakker</string>
+    <string name="call_human_state_hold">Parker</string>
+    <string name="call_participant_disable_video">Slå av video</string>
+    <string name="call_participant_enable_video">Aktiver video</string>
+    <string name="call_lower_hand">Ta ned hånden</string>
+</resources>

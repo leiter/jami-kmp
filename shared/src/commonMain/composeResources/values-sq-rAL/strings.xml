@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Rregullime Videoje</string>
     <string name="dial_number">I bini numrit</string>
     <string name="invitation_card_title">Ftesat u morën</string>
-    <string name="searchbar_hint">Kërkoni për emër, ose bisedë…</string>
+    <string name="searchbar_hint">Kërkoni, ose shtoni</string>
     <string name="choose_number">Zgjidhni një numër</string>
     <string name="notif_missed_incoming_call">Thirrje ardhëse të humbura</string>
     <string name="notif_missed_outgoing_call">Thirrje ikse të humbura</string>
@@ -711,4 +711,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">“%1$s” u hoq nga autori i tij.</string>
     <string name="collab_document_removed_locally">Dokumenti u hoq nga pajisja</string>
     <string name="collab_document_removed_locally_message">“%1$s” s’gjendet më në këtë pajisje. Rihapja e tij sjell rishkarkimin e tij.</string>
+    <string name="leave_feed">Braktiseni Prurjen</string>
+    <string name="leave_feed_title">Të braktiset kjo Prurje?</string>
+    <string name="leave_feed_message">Kjo do të sjellë heqjen e Prurjes nga lista e bisedave tuaja.</string>
+    <string name="new_feed">Prurje e Re</string>
+    <string name="create_feed">Krijoni Prurje</string>
+    <string name="feed_name">Emër prurjeje</string>
+    <string name="feed_creation_hint">Një hapësirë enkas për njoftime dhe përditësime.</string>
+    <string name="conversation_filter_feeds">Prurje</string>
+    <string name="feed_write_comment">Shkruani një koment</string>
+    <string name="feed_comment">Koment</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d koment</item>
+        <item quantity="other">%1$d komente</item>
+    </plurals>
 </resources>

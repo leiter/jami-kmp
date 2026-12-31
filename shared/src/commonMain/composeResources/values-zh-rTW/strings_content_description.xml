@@ -119,7 +119,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_format_link">插入連結</string>
     <string name="collab_format_image">插入圖片</string>
     <string name="collab_format_clear">清除格式</string>
-    <string name="collab_format_paragraph_style">‌段落样式</string>
+    <string name="collab_format_paragraph_style">段落樣式</string>
     <string name="collab_format_font">字体</string>
     <string name="collab_format_size">字型大小</string>
     <string name="collab_format_alignment">段落對齊</string>

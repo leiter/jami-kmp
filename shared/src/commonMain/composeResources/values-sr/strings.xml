@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Podešavanja video zapisa</string>
     <string name="dial_number">Pozovi broj</string>
     <string name="invitation_card_title">Pozivnice primljene</string>
-    <string name="searchbar_hint">Pretraži ime ili konverzaciju…</string>
+    <string name="searchbar_hint">Pretraži ili dodaj</string>
     <string name="choose_number">Izaberi broj</string>
     <string name="notif_missed_incoming_call">Propušten dolazni poziv</string>
     <string name="notif_missed_outgoing_call">Propušten odlazni poziv</string>
@@ -588,4 +588,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Адреса</string>
     <string name="collab_link_add">Dodaj</string>
     <string name="collab_link_remove">Ukloni</string>
+    <string name="conversation_action_go_to_call">Vrati se na poziv</string>
 </resources>

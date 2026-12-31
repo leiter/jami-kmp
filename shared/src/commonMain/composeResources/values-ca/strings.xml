@@ -47,7 +47,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Configuracions de vídeo</string>
     <string name="dial_number">Marca el número</string>
     <string name="invitation_card_title">Invitacions rebudes</string>
-    <string name="searchbar_hint">Cerca nom o conversa...</string>
+    <string name="searchbar_hint">Cerca o afegeix</string>
     <string name="choose_number">Trieu un número</string>
     <string name="notif_missed_incoming_call">Trucada entrant perduda</string>
     <string name="notif_missed_outgoing_call">Trucada sortint perduda</string>

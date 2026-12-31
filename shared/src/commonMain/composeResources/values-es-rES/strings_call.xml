@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_error_no_microphone">Llamada cancelada. No se ha detectado ningún micrófono.</string>
+    <string name="call_error_no_camera_no_microphone">Llamada cancelada. No se ha detectado ninguna cámara ni micrófono.</string>
+    <string name="call_human_state_current">Hablando</string>
+    <string name="call_human_state_hold">Espera</string>
+    <string name="call_human_state_over">Terminado</string>
+    <string name="call_muted">Silenciado</string>
+    <string name="call_handRaised">Mano levantada</string>
+    <string name="call_dtmf_dialpad">Teclado</string>
+    <string name="call_participant_disable_video">Deshabilitar video</string>
+    <string name="call_participant_enable_video">Permitir video</string>
+    <string name="call_lower_hand">Bajar la mano</string>
+</resources>

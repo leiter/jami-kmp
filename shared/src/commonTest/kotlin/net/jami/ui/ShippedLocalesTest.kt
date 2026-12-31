@@ -57,6 +57,13 @@ class ShippedLocalesTest {
         assertFalse(ShippedLocales.tags.contains("en"))
     }
 
+    /** Without it, someone whose device is in another language cannot choose plain English. */
+    @Test
+    fun thePickerOffersEnglish() {
+        assertEquals("en", ShippedLocales.selectable.first())
+        assertEquals(ShippedLocales.tags, ShippedLocales.selectable.drop(1))
+    }
+
     private companion object {
         val TAG = Regex("""[a-z]{2,3}(-[A-Z]{2})?""")
     }

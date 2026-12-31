@@ -29,7 +29,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="action_create">Crear cuenta</string>
     <string name="action_create_short">Crear</string>
     <string name="action_register">El rexistru</string>
-    <string name="action_settings">Configuración</string>
+    <string name="action_settings">Axustes</string>
     <string name="error_field_required">Esta área ye necesaria</string>
     <string name="dialog_wait_create">Contá adicional</string>
     <string name="dialog_wait_create_details">Esperar hasta que se agregue la nueva cuenta...</string>

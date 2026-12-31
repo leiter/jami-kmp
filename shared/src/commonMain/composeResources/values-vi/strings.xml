@@ -43,7 +43,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="menu_item_about">Về Jami</string>
     <string name="video_setting_title">Cài đặt video</string>
     <string name="invitation_card_title">Lời mời đã nhận</string>
-    <string name="searchbar_hint">Tìm tên hoặc tin nhắn</string>
+    <string name="searchbar_hint">Tìm kiếm hoặc thêm</string>
     <string name="notif_missed_incoming_call">Cuộc gọi đến nhỡ</string>
     <string name="notif_missed_outgoing_call">Cuộc gọi đi nhỡ</string>
     <string name="notif_incoming_call_title">Cuộc gọi đến từ %1$s</string>
@@ -450,4 +450,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Địa chỉ</string>
     <string name="collab_link_add">Thêm</string>
     <string name="collab_link_remove">Tắt</string>
+    <string name="conversation_action_go_to_call">Quay lại cuộc gọi</string>
 </resources>

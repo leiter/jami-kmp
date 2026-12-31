@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Videoasetukset</string>
     <string name="dial_number">Valitse numero</string>
     <string name="invitation_card_title">Kutsut vastaanotettu</string>
-    <string name="searchbar_hint">Hae nimeä tai keskustelua…</string>
+    <string name="searchbar_hint">Hae tai lisää</string>
     <string name="choose_number">Valitse numero</string>
     <string name="notif_missed_incoming_call">Vastaamaton saapuva puhelu</string>
     <string name="notif_missed_outgoing_call">Vastaamaton lähtevä puhelu</string>
@@ -712,4 +712,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">"%1$s" poistettiin tekijän toimesta.</string>
     <string name="collab_document_removed_locally">Asiakirja poistettiin tästä laitteesta</string>
     <string name="collab_document_removed_locally_message">Tiedosto "%1$s" ei ole enää tällä laitteella. Sen avaaminen lataa sen takaisin.</string>
+    <string name="feed_comment">Kommentti</string>
 </resources>

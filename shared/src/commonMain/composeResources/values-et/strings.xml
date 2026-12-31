@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Videoseadistused</string>
     <string name="dial_number">Vali number</string>
     <string name="invitation_card_title">Sulle on kutseid</string>
-    <string name="searchbar_hint">Otsi nime või vestlust…</string>
+    <string name="searchbar_hint">Otsi või lisa</string>
     <string name="choose_number">Vali number</string>
     <string name="notif_missed_incoming_call">Sul on sissetulnud kõne jäänud märkamata</string>
     <string name="notif_missed_outgoing_call">Sul on väljuv kõne jäänud märkamata</string>
@@ -712,4 +712,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">„%1$s“ on autori poolt eemaldatud.</string>
     <string name="collab_document_removed_locally">Dokument on sellest seadmest eemaldatud.</string>
     <string name="collab_document_removed_locally_message">„%1$s“ dokumenti enam ei leidu selles seadmes. Tema uuesti avamisel laaditakse ta uuesti alla.</string>
+    <string name="leave_feed">Lahku uudisvoost</string>
+    <string name="leave_feed_title">Kas lahkud sellest uudisvoost?</string>
+    <string name="leave_feed_message">Sellega eemaldad uudisvoo ka vestluste loendist.</string>
+    <string name="joinable_feeds">Uudisvood, millega saad liituda</string>
+    <string name="new_feed">Uus uudisvoog</string>
+    <string name="create_feed">Loo uudisvoog</string>
+    <string name="feed_name">Uudisvoo nimi</string>
+    <string name="feed_creation_hint">Konkreetne suhtlusvorm teavituste, teadaannete ja uudiste jagamiseks.</string>
+    <string name="conversation_filter_feeds">Uudisvood</string>
+    <string name="feed_comment">Kommentaar</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d kommentaar</item>
+        <item quantity="other">%1$d kommentaari</item>
+    </plurals>
 </resources>

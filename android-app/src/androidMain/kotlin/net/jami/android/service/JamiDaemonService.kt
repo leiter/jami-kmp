@@ -17,6 +17,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import net.jami.android.MainActivity
 import net.jami.android.R
+import net.jami.ui.platform.AppLanguage
 import net.jami.ui.platform.LocalPrefKeys
 import net.jami.utils.Log
 
@@ -82,6 +83,11 @@ class JamiDaemonService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Below API 33 the language picked in the app has to be applied to each context. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrapContext(newBase))
+    }
 
     private fun startForegroundWithNotification() {
         createChannel()
@@ -156,7 +162,8 @@ class JamiDaemonService : Service() {
         }
 
         /**
-         * Create the background-service channel if it does not exist yet.
+         * Create the background-service channel, or rename it in the current language: for an
+         * existing channel the system takes over only the new name and description.
          *
          * Shared with [PushForegroundService], which posts on the same channel and can start
          * before this service ever has — a push can arrive at a cold process.
@@ -164,7 +171,6 @@ class JamiDaemonService : Service() {
         fun ensureChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (nm.getNotificationChannel(CHANNEL_ID) != null) return
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 context.getString(R.string.notif_channel_background_service),

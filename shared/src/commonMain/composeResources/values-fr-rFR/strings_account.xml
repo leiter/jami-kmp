@@ -292,4 +292,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="screen_title_account_settings">Paramètres Compte Jami</string>
     <string name="screen_title_blocked_contacts">Contacts bloqués</string>
     <string name="certificates_status_banned">Bloquer</string>
+    <string name="action_rename">Renommer</string>
 </resources>

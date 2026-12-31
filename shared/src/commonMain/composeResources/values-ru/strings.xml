@@ -52,7 +52,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_setting_title">Настройки видео</string>
     <string name="dial_number">Набрать номер</string>
     <string name="invitation_card_title">Приглашения получены</string>
-    <string name="searchbar_hint">Поиск по имени или беседе...</string>
+    <string name="searchbar_hint">Найти или добавить</string>
     <string name="choose_number">Выберите номер</string>
     <string name="notif_missed_incoming_call">Пропущенный входящий вызов</string>
     <string name="notif_missed_outgoing_call">Непринятый исходящий вызов</string>
@@ -648,4 +648,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Адрес</string>
     <string name="collab_link_add">Добавить</string>
     <string name="collab_link_remove">Удалить</string>
+    <string name="joinable_feeds">Подключаемые ленты</string>
+    <string name="feed_comment">Комментарий</string>
 </resources>
