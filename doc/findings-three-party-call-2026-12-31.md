@@ -216,10 +216,9 @@ rather than a single bad call site:
     15:51:24.703  Telecom: setting disconnectCause for call TC@1 to … CANCELED
     15:51:24.746  F libc: Fatal signal 6 (SIGABRT) in Binder:15251_4
 
-So the user's reading — that the crash and the system warning are one event — is supported by the
-timing and by the thread it dies on. What is **not** established is the direction: whether
-Telecom's teardown of a rejected self-managed call over-releases something of ours, or whether our
-side releases twice and Telecom's rejection is a second symptom of the same confusion.
+That 43 ms looked conclusive. **It was a coincidence, and the experiment below disproves the
+reading built on it** — including my own statement that the warning and the crash were one event.
+Both are triggered by the same act of joining a call; neither causes the other.
 
 **It is specific to this device.** Fatal signals this session: Pixel 7a 0, Pixel 2 0, Huawei 1
 (plus the later one). API 26 is the only platform here that both enforces Telecom's scheme check
@@ -244,3 +243,46 @@ something else in the self-managed path on API 26.
 The fix is kept because the declaration was wrong against the reference either way, the gate is
 green, and it is latent on every other device. It is **not** kept on the grounds that it fixed
 anything observable, because it did not.
+
+
+### The experiment that settled it: Telecom is not involved in the crash
+
+The whole Telecom integration was switched off on API 26 — no `registerPhoneAccount`, no
+`reportOutgoingCall`, no `reportIncomingCall` — and the Huawei was made to join a group call.
+(The change was temporary and has been reverted; the device is back on a normal build.)
+
+**Two clean results, in opposite directions:**
+
+- **The dialog went away.** Zero `com.android.server.telecom` nodes on screen. So the dialog *is*
+  produced by our Telecom path — which also means it is ours to fix, and that the `jami:swarm:…`
+  handle below is the live suspect now that the scheme declaration has been ruled out.
+- **The crash happened anyway**, identically: `decStrong() called on 0x75e2878600 too many times`,
+  on `Binder:21441_4`. Telecom is exonerated.
+
+**What the crash actually is.** With Telecom gone, the preceding lines name the real neighbourhood:
+
+    16:42:39.244  AudioFlinger: event 163
+    16:42:39.246  AudioState: release session->not remove session id: 585, uid: 10100 refCount: 1
+    16:42:39.246  AudioState: not stop auido out because auido active pid: 21441
+    16:42:39.247  F libc: Fatal signal 6 (SIGABRT)          <- one millisecond later
+
+An audio session is released and the process aborts a millisecond afterwards, over-releasing a
+Binder reference. `AudioFlinger`, `AudioTrack` and AAudio are all Binder clients, and API 26 is
+where AAudio was new — the same AAudio that sets this project's `minSdk`, because
+`libjami-core-jni.so` links `libaaudio.so`. The host's own logs during these calls are full of
+`openMmapStream() returned status=-38` and `getInputProfile could not find profile`, so the audio
+path on this device is already not taking the happy route.
+
+That makes the daemon's audio layer the prime suspect, not our Kotlin. It fits every fact: this
+device only, on call start/teardown, on a Binder thread, with no Jami frame on the stack because
+the over-release is inside the platform's own refcounting.
+
+**What is still needed**, and why it is not cheap: a symbolised tombstone. We ship the `.so`
+extracted from the official cx.ring 507 APK, so there are no symbols for it here, and the frames
+that matter are in `libutils`/`libbinder` anyway. The practical next step is narrower — find
+whether the crash needs the *call* or only the *audio*, by starting and stopping audio outside a
+call on this device.
+
+**Severity.** It kills the app. On the experiment run the call never reached `CURRENT` at all,
+because the process died first; on an earlier run it connected and then died. Either way a
+group call is not usable on this device, which puts it above the frozen participant count.
