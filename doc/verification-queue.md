@@ -840,6 +840,46 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A5 — Two defects the scenario runs found, both fixed (2026-12-31)
+
+Neither came from reading code. Both came from driving the app on a phone and then reading the
+database, which is the point of the two scenarios added that day.
+
+- **A conversation you leave kept holding your messages** (`455687b6`). Removing a conversation
+  deleted its `conversation` row and the daemon's repository and left its `outbox_message` rows
+  behind, naming a swarm that no longer existed. Nothing could send them -- `flush` resolves the
+  conversation first -- and nothing deleted them. `SendQueueService` now discards on
+  `ConversationRemoved`, which both removal paths already emitted. Covered by
+  `scenarios/durable-outbox.json` and a unit test that was verified to fail without the handler.
+  **One orphan is left in place on the test Pixel 7a on purpose** (`outbox_message` id 3,
+  "held-across-restart-172928"): clearing pre-existing orphans would mean deciding at startup that
+  a row's conversation is absent, from a list that may not have finished loading, and being wrong
+  there deletes a message somebody wrote.
+- **"Heute" stood at the top of every conversation** (`3528f0a1`), above its own invitation and
+  join events, with the real date separator below them. Not the separator logic, which was right:
+  `ContactEvent(accountId, contact)` dates itself from the contact, falling back to *now*, and a
+  cached contact has no `addedDate`, so swarm member commits claimed to have happened today. The
+  reference passes the commit timestamp and always has. Verified before and after on the 7a: the
+  conversation now opens on "28. Dezember 2026" and carries one separator per day, in order.
+
+### A6 — What the two scenarios now cover, and what they cannot
+
+`scripts/uiprobe/scenarios/participant-count.json` (27 steps, two Pixels) and `durable-outbox.json`
+(22 steps, one) both pass. Between them they pin the group-call participant count on host and
+joiner, a 1:1 showing a status rather than a count, and the whole durable-outbox chain including
+a restart and the discard above.
+
+Known limits, so they are not mistaken for broader coverage:
+
+- The outbox scenario can prove a message is **held**, never that a held message is **delivered**:
+  that needs a peer who joins later, and once a peer joins the conversation is live forever, so the
+  run would not be repeatable. The delivery half is still only the one-off measurement in A1.
+- `participant-count.json` depends on daemon defect **F.1** (a later join may never be told about a
+  running call). Its `onActiveCallsChanged` step exists to say so: when that step fails, the daemon
+  never announced the call, and it is not a regression in this app. Restart both apps and re-run.
+- Neither covers three-party, which is where the count defect was originally seen. Two devices
+  prove the arithmetic changed; they do not prove it keeps counting past two.
+
 ---
 
 ## Not in this queue, on purpose
