@@ -107,6 +107,11 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
   conversation.", no overflow button), and the details screen has no Documents tab. Then check an
   admin still sees composer, Documents tab and all.
+- **Taking a profile photo with the camera**, newly reachable in two places that only offered the
+  gallery: the account's own avatar (Account settings) and a group or feed avatar (details screen,
+  as admin). Check the permission prompt appears the first time and that denying it leaves the
+  avatar alone. The 1:1 contact-photo path already had this and should be re-checked for a
+  regression, since all three now share the capture effect.
 - **Conversation-list avatar at 40dp with a proportional presence dot.** The point of the change is
   how big it looks, so this one is only answerable by eye: the online dot should be findable at a
   glance, and an offline contact now shows no dot at all.

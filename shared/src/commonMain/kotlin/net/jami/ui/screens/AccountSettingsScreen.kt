@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -182,6 +183,7 @@ import jami_kmp.shared.generated.resources.remove_photo
 import jami_kmp.shared.generated.resources.screen_title_account_settings
 import jami_kmp.shared.generated.resources.section_linked_devices
 import jami_kmp.shared.generated.resources.show_qr_code
+import jami_kmp.shared.generated.resources.take_a_photo
 import jami_kmp.shared.generated.resources.trying_to_register_name
 import jami_kmp.shared.generated.resources.unknown_error
 import jami_kmp.shared.generated.resources.username_already_taken
@@ -199,7 +201,10 @@ import net.jami.ui.components.actions.JamiAccountSwitch
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.components.content.JamiSectionTitle
+import net.jami.ui.platform.AppPermission
 import net.jami.ui.platform.FilePickerEffect
+import net.jami.ui.platform.ImageCaptureEffect
+import net.jami.ui.platform.PermissionRequesterEffect
 import net.jami.ui.theme.JamiColors
 import net.jami.ui.viewmodel.AccountStatus
 import net.jami.ui.navigation.Screen
@@ -253,6 +258,12 @@ fun AccountSettingsScreen(
     var showLinkDeviceSheet by rememberSaveable { mutableStateOf(initialSheet == Screen.AccountSettings.OPEN_LINK_DEVICE) }
     var showPhotoPicker by remember { mutableStateOf(false) }
     var showPhotoMenu by remember { mutableStateOf(false) }
+    // Taking the photo here rather than only picking one: the reference's profile dialog
+    // (`dialog_profile.xml`) has offered gallery, camera and remove all along, and the badge on
+    // this very avatar is a camera. ConversationDetailsScreen already does this for a contact's
+    // custom photo; this is the same two effects.
+    var showPhotoCamera by remember { mutableStateOf(false) }
+    var requestPhotoCamera by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -310,17 +321,35 @@ fun AccountSettingsScreen(
         )
     }
 
+    // Reads the chosen or captured image's bytes and updates the avatar. Shared by the gallery
+    // and the camera, which differ only in where the file came from.
+    fun useAvatarPhoto(path: String?) {
+        if (path == null) return
+        coroutineScope.launch(Dispatchers.Default) {
+            val bytes = FileUtils.readBytes(path)
+            // The picker's copy is no longer needed once read (desktop originals are kept).
+            net.jami.utils.ScratchFiles.deleteIfScratch(path)
+            withContext(Dispatchers.Main) { viewModel.updateAvatar(bytes) }
+        }
+    }
+
     // Image picker effect — reads selected image bytes and updates the avatar
     FilePickerEffect(show = showPhotoPicker, mimeTypes = listOf("image/*")) { path ->
         showPhotoPicker = false
-        if (path != null) {
-            coroutineScope.launch(Dispatchers.Default) {
-                val bytes = FileUtils.readBytes(path)
-                // The picker's copy is no longer needed once read (desktop originals are kept).
-                net.jami.utils.ScratchFiles.deleteIfScratch(path)
-                withContext(Dispatchers.Main) { viewModel.updateAvatar(bytes) }
-            }
-        }
+        useAvatarPhoto(path)
+    }
+
+    PermissionRequesterEffect(
+        permission = AppPermission.Camera,
+        request = requestPhotoCamera,
+        onResult = { granted ->
+            requestPhotoCamera = false
+            if (granted) showPhotoCamera = true
+        },
+    )
+    ImageCaptureEffect(show = showPhotoCamera) { path ->
+        showPhotoCamera = false
+        useAvatarPhoto(path)
     }
 
     // Generate QR code bitmap when sheet opens
@@ -500,6 +529,11 @@ fun AccountSettingsScreen(
                             text = { Text(stringResource(Res.string.open_the_gallery)) },
                             leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
                             onClick = { showPhotoMenu = false; showPhotoPicker = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.take_a_photo)) },
+                            leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                            onClick = { showPhotoMenu = false; requestPhotoCamera = true },
                         )
                         if (state.avatarBytes != null) {
                             DropdownMenuItem(

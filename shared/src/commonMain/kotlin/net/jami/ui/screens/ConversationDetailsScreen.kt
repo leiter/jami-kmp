@@ -61,6 +61,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -162,6 +164,9 @@ fun ConversationDetailsScreen(
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showGroupTitleDialog by remember { mutableStateOf(false) }
     var showGroupAvatarPicker by remember { mutableStateOf(false) }
+    var showGroupPhotoMenu by remember { mutableStateOf(false) }
+    var showGroupCamera by remember { mutableStateOf(false) }
+    var requestGroupCamera by remember { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val shareSubject = stringResource(Res.string.share_contact_subject)
     val shareBody = stringResource(
@@ -187,17 +192,37 @@ fun ConversationDetailsScreen(
         if (state.isGone) onBack()
     }
 
-    // Group avatar picker — admins only, mirrors AccountSettingsScreen's own-profile avatar flow
+    // Group / feed avatar — admins only, mirrors AccountSettingsScreen's own-profile avatar flow.
+    //
+    // Tapping it used to open the gallery and nothing else. The reference serves this case and
+    // the account profile from one dialog (`dialog_profile.xml`), which offers gallery, camera
+    // and remove; a feed photo taken on the spot was simply not reachable.
+    fun useGroupPhoto(path: String?) {
+        if (path == null) return
+        coroutineScope.launch(Dispatchers.Default) {
+            val bytes = FileUtils.readBytes(path)
+            // The picker's copy is no longer needed once read (desktop originals are kept).
+            net.jami.utils.ScratchFiles.deleteIfScratch(path)
+            withContext(Dispatchers.Main) { viewModel.updateGroupAvatar(bytes) }
+        }
+    }
+
     FilePickerEffect(show = showGroupAvatarPicker, mimeTypes = listOf("image/*")) { path ->
         showGroupAvatarPicker = false
-        if (path != null) {
-            coroutineScope.launch(Dispatchers.Default) {
-                val bytes = FileUtils.readBytes(path)
-                // The picker's copy is no longer needed once read (desktop originals are kept).
-                net.jami.utils.ScratchFiles.deleteIfScratch(path)
-                withContext(Dispatchers.Main) { viewModel.updateGroupAvatar(bytes) }
-            }
-        }
+        useGroupPhoto(path)
+    }
+
+    PermissionRequesterEffect(
+        permission = AppPermission.Camera,
+        request = requestGroupCamera,
+        onResult = { granted ->
+            requestGroupCamera = false
+            if (granted) showGroupCamera = true
+        },
+    )
+    ImageCaptureEffect(show = showGroupCamera) { path ->
+        showGroupCamera = false
+        useGroupPhoto(path)
     }
 
     if (showGroupTitleDialog) {
@@ -462,7 +487,7 @@ fun ConversationDetailsScreen(
                     avatarBytes = headerAvatarBytes,
                     size = AvatarSize.XLarge,
                     modifier = when {
-                        canEditGroup -> Modifier.clickable { showGroupAvatarPicker = true }
+                        canEditGroup -> Modifier.clickable { showGroupPhotoMenu = true }
                         // A 1:1 peer: a photo of your own for them (local only).
                         state.canEditContactProfile -> Modifier.clickable(
                             onClickLabel = stringResource(Res.string.content_desc_profile_photo),
@@ -479,7 +504,7 @@ fun ConversationDetailsScreen(
                             .minimumInteractiveComponentSize()
                             .size(28.dp)
                             .background(JamiTheme.colors.primary, RoundedCornerShape(50))
-                            .clickable { showGroupAvatarPicker = true },
+                            .clickable { showGroupPhotoMenu = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -488,6 +513,31 @@ fun ConversationDetailsScreen(
                             tint = JamiTheme.colors.onPrimary,
                             modifier = Modifier.size(16.dp),
                         )
+                        DropdownMenu(
+                            expanded = showGroupPhotoMenu,
+                            onDismissRequest = { showGroupPhotoMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.open_the_gallery)) },
+                                leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                                onClick = { showGroupPhotoMenu = false; showGroupAvatarPicker = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.take_a_photo)) },
+                                leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                                onClick = { showGroupPhotoMenu = false; requestGroupCamera = true },
+                            )
+                            if (state.groupAvatarBytes != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.remove_photo)) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                    onClick = {
+                                        showGroupPhotoMenu = false
+                                        viewModel.updateGroupAvatar(null)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
