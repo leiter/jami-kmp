@@ -1,0 +1,192 @@
+{
+  "task": "In a two-party group call the host and the joiner both read the true participant count, and a plain 1:1 still reads a call status rather than a count.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "restart": true,
+  "preconditions": [
+    "host and peer are contacts and share the group named by --host-group / --peer-group",
+    "both devices can hold a call (not the API 26 Huawei: see doc/findings-api26-audio-2026-12-31.md)",
+    "the devices are on German locale, which is what these labels are in",
+    "a failure at the 'onActiveCallsChanged' step is daemon defect F.1, not a regression: restart both apps and run again"
+  ],
+  "steps": [
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Gruppen",
+      "why": "the group filter, so the group is reachable without scrolling"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{group}",
+      "why": "open the group (scrolls: a conversation list row can be below the fold)",
+      "scroll": true
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Audioanruf",
+      "why": "host the group call"
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "placeCall: daemon returned callId=''",
+      "timeout": 25,
+      "why": "the host's placeCall returns an empty id: it opens a conference rather than a call"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 20,
+      "why": "let the daemon announce the conference; 12s was not enough on a cold join"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "{group}",
+      "why": "open the group, which now offers the running call (scrolls: a conversation list row can be below the fold)",
+      "scroll": true
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onActiveCallsChanged: \\S+ calls=1",
+      "timeout": 45,
+      "why": "the daemon announced the running call to the joiner. Asserted separately, and before the join, because when it does NOT happen the next step fails as a missing label and blames the UI. This is daemon defect F.1 (doc/gap-analysis-2026-12.md): the first join after an app restart works and a later one may not, so an occasional failure here is the daemon, not this app."
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Zurück zum Anruf",
+      "why": "join; the running call can take a while to surface in the group",
+      "timeout": 45
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT",
+      "timeout": 40,
+      "why": "the joiner is actually in the call before any count is read"
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "onConferenceChanged: \\d+ state=\\S+ daemonParticipants=1",
+      "timeout": 40,
+      "why": "the daemon told the host one person joined — the event that used to be swallowed"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6,
+      "why": "let the roster settle before reading it"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "2 Teilnehmer",
+      "timeout": 25,
+      "why": "the host counts itself plus the joiner; it read '1 participant' before f40ffc17"
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "2 Teilnehmer",
+      "timeout": 25,
+      "why": "the joiner showed no count at all before f40ffc17, because isSimpleCall described it exactly"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Anruf beenden",
+      "why": "the joiner leaves first: once the host ends the conference the peer's call screen is gone, so there is nothing left there to press"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Anruf beenden",
+      "why": "now the host ends the conference"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 8,
+      "why": "let the conference tear down before the 1:1"
+    },
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami",
+      "why": "relaunch rather than press BACK. BACK from the conversation list QUITS the app, and on a real phone that reveals whatever was behind it -- on the test Pixel it surfaced the owner's Google Wallet, which then demanded identity verification and swallowed the rest of the run. A harness driving somebody's personal device must never leave the app under test by accident."
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 3,
+      "why": "let the list settle"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Alle",
+      "why": "clear the Gruppen filter set at the start, so the 1:1 is listed"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{peer_name}",
+      "why": "open the 1:1 with the peer (scrolls: a conversation list row can be below the fold)",
+      "scroll": true
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Audioanruf",
+      "why": "a plain 1:1 call"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Anruf annehmen",
+      "timeout": 35,
+      "why": "answer it"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 10,
+      "why": "let it connect"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Sprechend",
+      "timeout": 25,
+      "why": "THE assertion that guards the joiner fix. It lets the daemon's roster overrule isSimpleCall, and is safe only because a connected 1:1 receives no conference info at all. A daemon that started sending it would turn every 1:1 into a conference, and nothing else would notice."
+    },
+    {
+      "role": "host",
+      "assert": "absent",
+      "label": "Teilnehmer",
+      "timeout": 8,
+      "why": "and no participant count anywhere on a 1:1"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Anruf beenden",
+      "why": "the peer hangs up first; either side ending a 1:1 ends it for both, so the other has nothing left to press"
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "onCallStateChanged: callId=\\d+ state=OVER",
+      "timeout": 20,
+      "why": "the host's call ended when the peer hung up. Asserted rather than tapped: in a 1:1 either side ending it ends it for both, so there is no button left on this end -- and checking that the teardown reached us is worth more than pressing one."
+    }
+  ]
+}

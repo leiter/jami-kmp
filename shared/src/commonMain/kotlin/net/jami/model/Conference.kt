@@ -60,8 +60,21 @@ class Conference(
     val participants: List<Call>
         get() = _participants.value
 
+    /**
+     * The status to show for this conference.
+     *
+     * The fallback is load-bearing for a joiner. `_state` is only ever set from the daemon's
+     * conference events, and a joiner in a swarm group call receives none of them — measured:
+     * zero `onConferenceCreated` and zero `onConferenceChanged` on the joining device, while the
+     * host gets both. So a joiner's conference state is null forever. It used to be read through
+     * [isSimpleCall], which was true for a joiner and sent the question to the call instead;
+     * tightening that test to fix the missing participant count took the fallback away with it,
+     * and the joiner's screen sat on "Anruf wird aufgebaut…" with a call that had reached
+     * CURRENT. Caught by `scenarios/participant-count.json` on its first run.
+     */
     val state: Call.CallStatus?
-        get() = if (isSimpleCall) participants.firstOrNull()?.callStatus else _state.value
+        get() = if (isSimpleCall) participants.firstOrNull()?.callStatus
+                else _state.value ?: participants.firstOrNull()?.callStatus
 
     val confState: Call.CallStatus?
         get() = if (participants.size == 1) participants[0].callStatus else _state.value

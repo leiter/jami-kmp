@@ -482,14 +482,18 @@ def scroll_down(serial):
     time.sleep(1.2)
 
 
-def tap(serial, label, scope=None, settle=2.0, index=None):
+def tap(serial, label, scope=None, settle=2.0, index=None, scroll=True):
     d = denied(label)
     if d:
         raise SystemExit(f"refused: {label!r} matches the deny-list entry {d!r}")
     # Six, not three: the seller's own-buttons card holds five published
     # buttons and puts "Wünsche der Kunden" under all of them, further down
     # than three swipes reach.
-    attempts = 7
+    # `scroll=False` is for a caller that knows the label is already on screen
+    # and will retry on a fresh dump instead -- scenario runs, where the in-call
+    # controls auto-hide and a hunt for them scrolls the screen out from under
+    # the next step.
+    attempts = 7 if scroll else 1
     hits, scrolled = [], 0
     for attempt in range(attempts):
         ts = targets(snap(serial, "_cursor", shot=False))
@@ -503,7 +507,7 @@ def tap(serial, label, scope=None, settle=2.0, index=None):
         # leaves off-screen rows out of the dump entirely, so the pickup slot
         # for a market further down simply is not there to find.
         if not hits or (len(hits) == 1 and not usable(hits[0], serial)):
-            if attempt < attempts - 1:
+            if scroll and attempt < attempts - 1:
                 scroll_down(serial)
                 scrolled += 1
                 continue

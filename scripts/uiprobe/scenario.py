@@ -101,6 +101,16 @@ def names():
 
 
 def logcat_clear(serial):
+    # 16 MiB first, then clear. Both Pixels shipped at **256 KiB**, which the
+    # daemon's UPnP logging fills in seconds: a `logcat -d` taken after an
+    # action could come back with the app's own lines already rotated out,
+    # which reads exactly like the app never doing the thing. Everything this
+    # runner asserts about logs rests on the buffer outliving the step.
+    #
+    # Device formats differ (`16 MiB` on a Pixel, `16Mb` on EMUI) so the size
+    # is set, not parsed, and a device that refuses is left as it was.
+    subprocess.run(["adb", "-s", serial, "logcat", "-G", "16M"],
+                   capture_output=True, timeout=30)
     subprocess.run(["adb", "-s", serial, "logcat", "-c"],
                    capture_output=True, timeout=30)
 
@@ -113,6 +123,15 @@ def logcat_dump(serial):
 
 def await_log(serial, pattern, timeout, count=1):
     """Poll the cleared buffer until the pattern has matched `count` times.
+
+    One device, always. **Never compare timestamps across roles**, and do not
+    add an assertion that one device logged something before another did: the
+    two Pixels' clocks differ by over a second, and in a measured camera switch
+    the far end logged its stream restarting a second and a half *before* the
+    host logged the switch that caused it. Ordering within one device's log is
+    sound; ordering across two is not, and a scenario that assumes it will fail
+    or pass for reasons that have nothing to do with the app.
+
 
     Returns (ok, how_many, first_match_line)."""
     rx = re.compile(pattern)
@@ -133,6 +152,66 @@ def await_log(serial, pattern, timeout, count=1):
 def await_label(serial, label, timeout):
     """True once `label` is on screen. uiprobe.wait_for returns [] on success."""
     return uiprobe.wait_for(serial, [label], timeout=timeout) == []
+
+
+# Never navigate with BACK out of the app's top screen. BACK from the
+# conversation list quits Jami, and these devices are somebody's own phones:
+# the task behind Jami became visible and, being Google Wallet, demanded
+# identity verification and ate the remainder of the run. Use `do: launch`,
+# which lands on a known screen and cannot wander into another app.
+
+
+def fill(label, role, bind, step_no):
+    """Substitute `{placeholder}` in a label from the run's bindings.
+
+    Some labels cannot live in a scenario file because they differ per device.
+    A group with no name renders as its member list, and that list excludes
+    self, so the same group reads differently on every phone. A contact's name
+    is the same kind of thing. Both are bound at run time, per role:
+    `{group}` reads `--host-group`, `{peer_name}` reads `--host-peer-name`,
+    falling back to the unprefixed `--peer-name` when every role shares it.
+    """
+    if not label or "{" not in label:
+        return label
+    for ph in set(re.findall(r"\{([a-z_]+)\}", label)):
+        for key in (f"{role}_{ph}", ph):
+            if key in bind:
+                label = label.replace("{" + ph + "}", bind[key])
+                break
+        else:
+            raise SystemExit(
+                f"step {step_no} needs {ph!r} on {role}: pass --{role}-{ph.replace('_', '-')} \"...\"")
+    return label
+
+
+def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False):
+    """Tap a label that should already be on screen, retrying until it is.
+
+    `uiprobe.tap` scrolls when it cannot find a label, which is right for a list
+    and wrong here: the in-call controls auto-hide after about two seconds, so a
+    label that is merely *late* looked missing, and the search for it scrolled
+    the screen out from under the next step. Three taps failed this way in one
+    afternoon; one of them scrolled a conversation list, and one landed in
+    Settings because the caller fell back to a stale coordinate.
+
+    So: retry on a fresh dump each time, and report the honest reason on
+    timeout rather than the scroll count.
+
+    `scroll=True` is the opposite case and has to be asked for by the step.
+    A conversation list legitimately needs scrolling to reach a row below the
+    fold, and refusing to scroll there fails just as confidently and just as
+    wrongly. Which one a label needs is a property of the screen, not of the
+    runner, so the scenario says.
+    """
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        try:
+            return uiprobe.tap(serial, label, scope, index=index, scroll=scroll)["point"]
+        except SystemExit as e:
+            last = e
+            time.sleep(0.6)
+    raise SystemExit(f"{label!r} never appeared within {timeout:.0f}s ({last})")
 
 
 class Result:
@@ -237,11 +316,22 @@ def run(name, bind, dry=False):
         serial = bind.get(role)
         what = step.get("note") or step.get("label") or step.get("pattern", "")
         if dry:
+            # Resolve placeholders here too. A dry run exists to catch a missing
+            # binding before any device is touched, and printing a literal
+            # `{peer_name}` back at the operator does the opposite.
+            if "label" in step:
+                what = fill(step["label"], role, bind, i)
             res.add(i, role, "DRY", what)
             continue
 
         kind = step.get("assert")
         try:
+            # Labels in assertions get the same run-time substitution as labels
+            # in actions: a scenario should be able to say `{group}` wherever a
+            # label is read, not only where one is tapped.
+            if "label" in step:
+                step = dict(step, label=fill(step["label"], role, bind, i))
+
             if kind == "log":
                 ok, seen, sample = await_log(
                     serial, step["pattern"], step.get("within", 25),
@@ -322,15 +412,14 @@ def run(name, bind, dry=False):
                 # on every device because the list excludes self. So the label
                 # cannot live in the scenario; it is bound per role at run time.
                 lbl = step.get("label")
-                if lbl and "{group}" in lbl:
-                    key = f"{role}_group"
-                    if key not in bind:
-                        raise SystemExit(
-                            f"step {i} needs the group's label on {role}: pass --{role}-group \"...\"")
-                    lbl = lbl.replace("{group}", bind[key])
+                lbl = fill(lbl, role, bind, i)
                 step = dict(step, label=lbl)
                 if action == "wait":
                     time.sleep(float(step.get("seconds", 3)))
+                elif action == "tap":
+                    tap_steady(serial, step.get("label"), step.get("scope"),
+                               step.get("index"), float(step.get("timeout", 12)),
+                               bool(step.get("scroll", False)))
                 else:
                     uiprobe._act(serial, action, step.get("label"),
                                  step.get("scope"), step.get("index"))
