@@ -53,6 +53,11 @@ afternoon of manual testing -- a backgrounded adb dies with its shell, and a
 failed command can write adb's help text over the log. Polling a cleared buffer
 has no background process to leak and no file to corrupt.
 
+`no_log` asserts a pattern never appears -- written for crashes, which is the
+one thing a scenario should check even when it is testing something else. It
+sleeps before looking, because a tombstone is written a moment after the action
+that caused it.
+
 An `absent` assertion may carry `recover`: a label to tap if the thing it
 looked for IS there. Telecom's error dialog on API 26 covers the app, so a
 later step on that device taps through to whatever is behind -- which is how a
@@ -265,6 +270,25 @@ def run(name, bind, dry=False):
                     res.add(i, role, "FAIL", what,
                             f"{step['label']!r} never appeared"
                             f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "no_log":
+                # The opposite of `log`: a pattern that must NOT appear. Waits
+                # first, because the thing most worth asserting the absence of
+                # is a crash, and a crash lands a moment AFTER the action that
+                # caused it -- asserting immediately would pass before the
+                # tombstone is written.
+                time.sleep(float(step.get("within", 10)))
+                hits = [l for l in logcat_dump(serial).splitlines()
+                        if re.search(step["pattern"], l)]
+                if not hits:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what)
+                else:
+                    detail = (f"{len(hits)} line(s) matched {step['pattern']!r}, first:"
+                              f"\n              {hits[0].strip()}"
+                              f"\n              shot: {shoot(serial, role, i, run_id)}")
+                    res.add(i, role, "KNOWN" if step.get("known_fail") else "FAIL",
+                            what,
+                            (f"{step['known_fail']} — " + detail) if step.get("known_fail")
+                            else detail)
             elif kind == "absent":
                 ok = not await_label(serial, step["label"], step.get("within", 6))
                 if ok:

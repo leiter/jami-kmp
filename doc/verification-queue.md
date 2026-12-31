@@ -81,6 +81,14 @@ the section named; `STATUS.md` → "Settings stored but not applied" carries wha
 B10/B11 and B12 share a mechanism — from API 26 the *channel* owns sound and vibration — so they
 are best checked together, and a pass on one is not a pass on the others.
 
+## A2. Blocked on a device defect — API 26
+
+**The Huawei cannot hold a call.** A connected audio call, 1:1 or group, aborts the app about a
+second after it connects, in the daemon's audio layer. Full record:
+`doc/findings-api26-audio-2026-12-31.md`. Anything here that needs that device *in a call* is
+blocked until it is fixed; everything that needs it for messaging, invitations or the outbox
+works.
+
 ## B. Things that could never have worked before the fix
 
 These are the ones where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
