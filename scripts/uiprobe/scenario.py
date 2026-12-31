@@ -76,6 +76,7 @@ that must reopen it after the restart.
 
 import json
 import re
+import secrets
 import subprocess
 import sys
 import time
@@ -161,6 +162,37 @@ def await_label(serial, label, timeout):
 # which lands on a known screen and cannot wander into another app.
 
 
+def db_rows(serial, query, pkg="net.jami.android", db="databases/jami.db"):
+    """Run a read-only query against the app's own database on the device.
+
+    Some of what this app does is visible nowhere else. `SendQueueService.flush()`
+    returns **silently** when a conversation is not live and logs only when it
+    sends, so "no log line" is not evidence either way, and the durable outbox
+    could only be verified by reading `outbox_message` directly. Anything the
+    app persists but does not log is in the same position.
+
+    The device has no `sqlite3`, so the file is copied out with `run-as` (the
+    app is debuggable) and queried here. Read-only by construction: the copy is
+    what gets queried, never the original, so a malformed query cannot damage
+    the app's state.
+    """
+    if not re.match(r"(?is)^\s*select\b", query):
+        raise SystemExit(f"db assertions are read-only; refusing {query!r}")
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    local = SHOTS / f"_db_{serial}.sqlite"
+    with open(local, "wb") as fh:
+        r = subprocess.run(["adb", "-s", serial, "shell", "run-as", pkg, "cat", db],
+                           stdout=fh, stderr=subprocess.PIPE, timeout=120)
+    if r.returncode != 0 or local.stat().st_size == 0:
+        raise SystemExit(f"could not read {db} from {pkg} on {serial}: "
+                         f"{r.stderr.decode('utf-8', 'replace').strip() or 'empty file'}")
+    q = subprocess.run(["sqlite3", str(local), query],
+                       capture_output=True, text=True, errors="replace", timeout=60)
+    if q.returncode != 0:
+        raise SystemExit(f"sqlite3 rejected the query: {q.stderr.strip()}")
+    return q.stdout
+
+
 def fill(label, role, bind, step_no):
     """Substitute `{placeholder}` in a label from the run's bindings.
 
@@ -174,6 +206,13 @@ def fill(label, role, bind, step_no):
     if not label or "{" not in label:
         return label
     for ph in set(re.findall(r"\{([a-z_]+)\}", label)):
+        # `{random_id}` is minted by the run, not passed in. The outbox only
+        # engages for a peer the daemon still lists as `invited`, and an
+        # established contact's conversation is live forever after, so a
+        # repeatable test needs an account that has never answered and never
+        # will. One per run, so runs cannot collide.
+        if ph == "random_id" and "random_id" not in bind:
+            bind["random_id"] = secrets.token_hex(20)
         for key in (f"{role}_{ph}", ph):
             if key in bind:
                 label = label.replace("{" + ph + "}", bind[key])
@@ -314,7 +353,8 @@ def run(name, bind, dry=False):
     for i, step in enumerate(sc["steps"], 1):
         role = step.get("role", "")
         serial = bind.get(role)
-        what = step.get("note") or step.get("label") or step.get("pattern", "")
+        what = (step.get("note") or step.get("label") or step.get("pattern")
+                or step.get("query", ""))
         if dry:
             # Resolve placeholders here too. A dry run exists to catch a missing
             # binding before any device is touched, and printing a literal
@@ -404,6 +444,37 @@ def run(name, bind, dry=False):
                             what,
                             (f"{step['known_fail']} — " + detail) if step.get("known_fail")
                             else detail)
+            elif kind == "db":
+                # Poll: the app writes asynchronously, so a row can be a moment
+                # behind the action that caused it. `expect` is a regex matched
+                # against the query's output; `expect_none` asserts the opposite,
+                # and waits the full window first, because proving a row is gone
+                # means giving it time to appear.
+                pat = step.get("expect") or step.get("expect_none")
+                negative = "expect_none" in step
+                window = float(step.get("timeout", 20))
+                if negative:
+                    time.sleep(window)
+                    out = db_rows(serial, step["query"], step.get("package", "net.jami.android"))
+                    hit = bool(re.search(pat, out))
+                else:
+                    end, out, hit = time.time() + window, "", False
+                    while time.time() < end:
+                        out = db_rows(serial, step["query"], step.get("package", "net.jami.android"))
+                        hit = bool(re.search(pat, out))
+                        if hit:
+                            break
+                        time.sleep(1.5)
+                good = (not hit) if negative else hit
+                rows = "\n              ".join(out.strip().splitlines()[:4]) or "(no rows)"
+                if good:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what,
+                            None if negative else f"{rows}")
+                else:
+                    detail = (f"{'still present' if negative else 'never matched'}: {pat!r}"
+                              f"\n              rows: {rows}")
+                    res.add(i, role, "KNOWN" if step.get("known_fail") else "FAIL", what,
+                            (f"{step['known_fail']} — " + detail) if step.get("known_fail") else detail)
             elif kind:
                 raise SystemExit(f"step {i}: unknown assert {kind!r}")
             else:

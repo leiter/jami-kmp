@@ -67,6 +67,12 @@ class SendQueueService(
                     is ConversationEvent.MemberEvent ->
                         if (event.action == MEMBER_JOINED) flush(event.accountId, event.conversationId)
                     is ConversationEvent.ConversationsLoaded -> flushAll(event.accountId)
+                    // The user left: there is no swarm left to deliver into, so holding the
+                    // messages any longer only hides them. Both removal paths already emit this
+                    // -- the daemon's own `onConversationRemoved` and the facade's -- so nothing
+                    // new has to be plumbed; before this the rows simply outlived the
+                    // conversation and `flush` could never reach them again.
+                    is ConversationEvent.ConversationRemoved -> discard(event.accountId, event.conversationId)
                     else -> Unit
                 }
             }
@@ -95,6 +101,23 @@ class SendQueueService(
     /** Messages still waiting for [conversationId], oldest first. */
     fun queued(accountId: String, conversationId: String): List<OutboxEntry> =
         store.forConversation(accountId, conversationId)
+
+    /**
+     * Forget everything queued for a conversation, because the user has left it.
+     *
+     * A held message outlives its conversation otherwise. Removal deletes the `conversation`
+     * row and the daemon's repository, while these rows name a swarm that no longer exists,
+     * so [flush] can never send them and nothing else ever deletes them. Each one is a message
+     * the user wrote, kept out of sight forever, and a row [queued] still counts.
+     */
+    suspend fun discard(accountId: String, conversationId: String) {
+        val dropped = mutex.withLock {
+            val held = store.forConversation(accountId, conversationId)
+            held.forEach { store.delete(it.id) }
+            held.size
+        }
+        if (dropped > 0) Log.i(TAG, "discarded $dropped held message(s) with conversation $conversationId")
+    }
 
     /** Send every held message of [conversationId] if it is live now. */
     suspend fun flush(accountId: String, conversationId: String) {

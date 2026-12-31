@@ -32,3 +32,11 @@ ORDER BY id;
 
 deleteById:
 DELETE FROM outbox_message WHERE id = ?;
+
+-- Drop everything still queued for a conversation the user has left.
+-- Without this a removed conversation leaves its held messages behind forever:
+-- the `conversation` row goes, the `outbox_message` rows stay, and nothing can
+-- ever send them because the swarm they name no longer exists. Measured on a
+-- Pixel 7a, 2026-12-31: one orphan row survived the removal of its conversation.
+deleteForConversation:
+DELETE FROM outbox_message WHERE account_id = ? AND conversation_id = ?;

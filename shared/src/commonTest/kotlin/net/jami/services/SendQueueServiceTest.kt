@@ -111,6 +111,24 @@ class SendQueueServiceTest {
     }
 
     @Test
+    fun removingTheConversationDiscardsWhatItWasHolding() = runTest {
+        // Before this, removal left the rows behind: the conversation row and the daemon's
+        // repository went, and these outlived both, naming a swarm that no longer existed. Nothing
+        // could send them and nothing deleted them. Measured on a Pixel 7a on 2026-12-31, where a
+        // removed conversation's held message was still in `outbox_message` afterwards.
+        val env = setUp(peerRole = "invited")
+        env.queue.enqueue(ACC, CONV, "never answered")
+        advanceUntilIdle()
+        assertEquals(1, env.queue.queued(ACC, CONV).size)
+
+        env.stack.conversationFacade.onConversationRemoved(ACC, CONV)
+        advanceUntilIdle()
+
+        assertTrue(env.queue.queued(ACC, CONV).isEmpty(), "a left conversation must hold nothing")
+        assertTrue(env.sent.isEmpty(), "and discarding must not send it on the way out")
+    }
+
+    @Test
     fun heldReplyKeepsItsReplyTo() = runTest {
         val env = setUp(peerRole = "invited")
         env.queue.enqueue(ACC, CONV, "re", replyTo = "m1")
