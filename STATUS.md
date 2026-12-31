@@ -122,7 +122,9 @@ See `doc/apple-bridge-rebuild.md`.
 ### Calling
 - Full call UI: incoming, outgoing, ongoing, held, conference states
 - Video rendering (local preview + remote stream via VideoSink)
-- Audio/video mute, speaker toggle, camera switch
+- Audio/video mute, speaker toggle, camera switch (the switch re-points the daemon's video
+  source since 2026-12-31; before that the peer kept receiving the front camera — see
+  `doc/verification-queue.md` → B)
 - DTMF dialpad
 - On-hold / resume
 - Conference calls: participant grid, moderator controls (mute/kick/video/lock)

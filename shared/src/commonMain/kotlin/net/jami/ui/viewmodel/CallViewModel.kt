@@ -787,13 +787,42 @@ class CallViewModel(
 
     /**
      * Switch between front and back camera.
+     *
+     * Changing the camera is only half the job: the peer kept receiving the front camera for as
+     * long as this did no more than flip the local preview (reported and reproduced on Android,
+     * 2026-12-31). The daemon binds a call's video stream to a *named* input — on Android that
+     * name is the camera id — so opening a different camera locally leaves the call pointing at
+     * the old one. The source has to be renegotiated, exactly as [enableVideoStream] does when
+     * video is first turned on, and as the reference's `CallPresenter.switchVideoInputClick()`
+     * does after its own `changeCamera()`.
+     *
+     * iOS did not show the bug and does not need the renegotiation: `changeCamera` there
+     * reconfigures the live `AVCaptureSession` in place and keeps pushing frames into the same
+     * input, so the source string never changes. Renegotiating anyway is harmless there — the
+     * media list is rebuilt with the same values — and keeping one code path is worth more than
+     * an expect/actual split for a difference the daemon already absorbs.
      */
     fun switchCamera() {
-        val newCamId = hardwareService.changeCamera(false)
-        if (newCamId != null) {
-            val isFront = hardwareService.isPreviewFromFrontCamera
-            _state.value = _state.value.copy(isFrontCamera = isFront)
+        // Nothing to re-point while screen sharing: the call's video source is the screen, and
+        // replacing it with a camera here would silently end the share. The camera still
+        // switches, so the preview restored by stopScreenShare() is the one the user picked.
+        if (_state.value.isScreenSharing) {
+            hardwareService.changeCamera(false)?.let {
+                _state.value = _state.value.copy(isFrontCamera = hardwareService.isPreviewFromFrontCamera)
+            }
+            return
         }
+        val newCamId = hardwareService.changeCamera(false) ?: return
+        _state.value = _state.value.copy(isFrontCamera = hardwareService.isPreviewFromFrontCamera)
+
+        // Only renegotiate when there is a live video stream to re-point. replaceVideoMedia
+        // unmutes the video entry it rewrites, so calling it with video off would turn the
+        // camera on by a side effect of switching it.
+        val hasActiveVideo = !_state.value.isVideoMuted && _state.value.hasLocalVideo
+        if (!hasActiveVideo) return
+        val accountId = currentAccountId ?: return
+        val callId = currentCallId ?: return
+        callService.replaceVideoMedia(accountId, callId, "camera://$newCamId")
     }
 
     /**

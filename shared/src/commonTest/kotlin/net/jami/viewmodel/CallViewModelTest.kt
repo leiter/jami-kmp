@@ -461,4 +461,53 @@ open class CallViewModelTest {
             "a resolve that knows no name must not replace one that is already on screen",
         )
     }
+
+    // ==================== Camera switching ====================
+
+    /**
+     * The peer used to keep receiving the front camera however often the camera was switched,
+     * because [CallViewModel.switchCamera] only flipped the local preview and never told the
+     * daemon the call's video source had changed (Android, 2026-12-31).
+     *
+     * The renegotiation itself cannot be asserted here: [HardwareService] is an `expect class`,
+     * so it cannot be faked, and every actual a test host can reach — desktop's stub and
+     * Android's under Robolectric — has no camera and returns null from `changeCamera`. What is
+     * pinned here is the guard that regressed most easily: `replaceVideoMedia` unmutes the video
+     * entry it rewrites, so switching the camera must not reach it when video is off, or the
+     * switch would turn the camera on as a side effect. The on-device half is in
+     * doc/verification-queue.md.
+     */
+    @Test
+    fun switchCameraWithVideoOffDoesNotRenegotiate() = runTest {
+        val stub = StubDaemonBridge()
+        val scope = viewModelScope()
+        val (vm, callService, accountService) = makeVm(stub, scope)
+        prepareAccountInService(stub, accountService)
+        callService.onIncomingCall(TEST_ACCOUNT_ID, "call_cam", "jami:peer", emptyList())
+        callService.onCallStateChanged(TEST_ACCOUNT_ID, "call_cam", "CURRENT", 0)
+        settle()
+        vm.initIncoming("call_cam")
+        runCurrent()
+        assertFalse(vm.state.value.hasLocalVideo, "an audio call has no local video to re-point")
+
+        stub.mediaChangeRequests.clear()
+        vm.switchCamera()
+        runCurrent()
+
+        assertTrue(
+            stub.mediaChangeRequests.isEmpty(),
+            "switching the camera with video off must not renegotiate, which would unmute it",
+        )
+        assertFalse(vm.state.value.isVideoMuted, "and must not claim video state it did not change")
+        vm.onCleared()
+    }
+
+    /** No call at all: switching the camera is local, and must not reach the daemon. */
+    @Test
+    fun switchCameraWithNoCallDoesNotReachTheDaemon() = runTest {
+        val stub = StubDaemonBridge()
+        val (vm) = makeVm(stub, viewModelScope())
+        vm.switchCamera()
+        assertTrue(stub.mediaChangeRequests.isEmpty())
+    }
 }

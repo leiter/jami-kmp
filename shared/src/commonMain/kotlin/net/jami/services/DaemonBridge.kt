@@ -1607,7 +1607,11 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun registerVideoCallback(id: String, windowId: Long): Boolean = false
     override fun unregisterVideoCallback(id: String, windowId: Long) {}
     override fun switchVideoInput(accountId: String, callId: String, uri: String) {}
-    override fun requestMediaChange(accountId: String, callId: String, mediaList: List<Map<String, String>>) {}
+    /** Every media renegotiation asked of the daemon, so a test can assert the video source. */
+    val mediaChangeRequests = mutableListOf<Pair<String, List<Map<String, String>>>>()
+    override fun requestMediaChange(accountId: String, callId: String, mediaList: List<Map<String, String>>) {
+        mediaChangeRequests.add(callId to mediaList)
+    }
     override fun answerMediaChangeRequest(accountId: String, callId: String, mediaList: List<Map<String, String>>) {}
 
     override fun muteAllParticipants(accountId: String, confId: String) {}
