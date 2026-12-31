@@ -2380,6 +2380,14 @@ private fun FileTransferMessage(
 /**
  * Message input bar with text field and send button.
  * Matches jami-android-client appearance with card container and action buttons.
+ *
+ * **Renders nothing when neither text nor files may be sent** — a follower reading a feed they
+ * cannot post to, for instance. It used to keep the card, put "You cannot write in this
+ * conversation." in the field as a placeholder, and leave an overflow button whose menu had a
+ * single dead entry in it. The reference has no such notice; it takes the composer away:
+ * `cvMessageInput.isVisible = ... && (canText || canFile)`, with `msgInputTxt.isVisible = canText`
+ * separately, so the `canSendText == false, canSendFile == true` case keeps a composer with no
+ * text field. `conversation_read_only` was ours alone — upstream has no equivalent string.
  */
 @Composable
 private fun MessageInputBar(
@@ -2401,6 +2409,21 @@ private fun MessageInputBar(
     canSendFile: Boolean = true,
     /** The createDocument grant (swarms only): shows "New document" in the menu. */
     canCreateDocument: Boolean = false,
+    /**
+     * Whether to offer "Chat extensions" in the overflow menu.
+     *
+     * The reference's condition is `JamiService.getPluginsEnabled() &&
+     * !JamiService.getChatHandlers().isEmpty()`; ours is false because we have no plugin support
+     * at all — the entry's only action is a snackbar reading "Plugins not yet supported". It was
+     * the one item in this menu with no condition on it, so a follower who could neither write
+     * nor attach still got an overflow button holding nothing but that.
+     *
+     * Not read from the daemon yet on purpose: `getPluginsEnabled`/`getChatHandlers` exist in the
+     * Android SWIG bindings but not in the Apple wrapper, whose static library cannot be rebuilt
+     * off a Mac, so putting them on `DaemonBridgeApi` today would mean an Apple actual that
+     * returns a hardcoded false. When plugins are implemented, this is the one place to change.
+     */
+    canUseChatExtensions: Boolean = false,
     onNewDocument: () -> Unit = {},
     /** Files pasted with ⌘V / Ctrl+V (see [clipboardFilesForPaste]); only when [canSendFile]. */
     onPasteFiles: (List<String>) -> Unit = {},
@@ -2415,6 +2438,9 @@ private fun MessageInputBar(
      */
     composerHint: String? = null,
 ) {
+    // Nothing can be sent at all: no card, no placeholder, no overflow button.
+    if (!canSendText && !canSendFile) return
+
     var showMenu by remember { mutableStateOf(false) }
 
     // Outer container with background
@@ -2442,8 +2468,11 @@ private fun MessageInputBar(
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Menu button (3 dots) with dropdown
-                Box {
+                // Menu button (3 dots) with dropdown. Every entry below is conditional, so the
+                // button only earns its place when at least one of them will be there; the
+                // reference merely disables it, which still leaves an empty menu to open.
+                val hasMenuItems = canSendText || canSendFile || canCreateDocument || canUseChatExtensions
+                if (hasMenuItems) Box {
                     IconButton(
                         onClick = { showMenu = true },
                         modifier = Modifier.size(48.dp),
@@ -2558,19 +2587,21 @@ private fun MessageInputBar(
                         }
 
                         // Chat extensions
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.chat_extensions)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Extension,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onChatExtensionsUnsupported()
-                            },
-                        )
+                        if (canUseChatExtensions) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.chat_extensions)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Extension,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onChatExtensionsUnsupported()
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -2603,9 +2634,15 @@ private fun MessageInputBar(
                     }
                 }
 
-                // Text input field — BasicTextField for full padding control
+                // Text input field — BasicTextField for full padding control.
+                //
+                // Hidden outright when text is not granted, as the reference does
+                // (`msgInputTxt.isVisible = canText`). Reaching here with canSendText false means
+                // files are still allowed, so the bar keeps its attachment and camera buttons and
+                // simply has nowhere to type — rather than a field that cannot be typed in
+                // wearing a notice explaining itself.
                 val writeAMessage = composerHint ?: stringResource(Res.string.write_a_message)
-                val readOnlyNotice = stringResource(Res.string.conversation_read_only)
+                if (canSendText) {
                 // Selection is kept here; text set from outside (an edit fills the composer)
                 // gets the cursor at its end. With a plain String value the cursor stayed at
                 // the start, so typing went in front of the text being edited.
@@ -2652,7 +2689,7 @@ private fun MessageInputBar(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (value.isEmpty()) {
                                 Text(
-                                    text = if (canSendText) writeAMessage else readOnlyNotice,
+                                    text = writeAMessage,
                                     style = JamiTheme.typography.bodyLarge,
                                     color = JamiTheme.colors.onSurfaceVariant,
                                 )
@@ -2661,6 +2698,11 @@ private fun MessageInputBar(
                         }
                     },
                 )
+                } else {
+                    // Keep the attachment buttons at the ends of the bar where they were, rather
+                    // than letting them collapse together into the middle.
+                    Spacer(Modifier.weight(1f))
+                }
 
                 // Send button or thumbs up emoji button
                 if (!canSendText) {
