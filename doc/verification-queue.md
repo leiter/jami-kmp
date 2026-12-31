@@ -274,7 +274,13 @@ to end and back twice — harsher than what killed it:
 No crash, no `lowmemorykiller` line, and the app gave memory back when asked: native heap
 91 -> 31 MB, Java heap 28 -> 17 MB.
 
-**What is still wrong, and is filed as gap C.2:** Graphics climbs and never returns — pinned at
+**Followed up the same day — gap C.2 is closed.** A shared Coil 3 loader bounded at 15% of
+available memory replaced the per-composable `remember`. Re-measured identically: peak PSS
+421 -> 330 MB, and under continued scrolling it now falls (330 -> 310) where it used to climb
+(381 -> 421). What remains is that a critical trim does not release the textures (Graphics holds
+at 118 MB) — bounded growth was the defect; prompt release was not.
+
+**The original finding, for the record:** Graphics climbed and never returned — pinned at
 161 MB through a *critical* trim. At the 1024 px cap a chat image is about 3 MB, so seventeen of
 them is ~53 MB; the rest is decoded textures nothing evicts. Each bitmap is held by its own
 `remember(destinationPath)` for as long as the item stays composed, and no bound exists on the

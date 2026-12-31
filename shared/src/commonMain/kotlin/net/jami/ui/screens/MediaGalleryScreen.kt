@@ -61,10 +61,12 @@ import net.jami.ui.components.mediaSharedKey
 import net.jami.ui.components.sharedMediaElement
 import net.jami.di.getViewModel
 import net.jami.ui.theme.JamiTheme
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import okio.Path.Companion.toPath
 import net.jami.ui.utils.extractVideoThumbnail
 import net.jami.ui.utils.toImageBitmap
-import net.jami.ui.utils.GALLERY_TILE_PREVIEW_PX
-import net.jami.ui.utils.toPreviewImageBitmap
 import net.jami.ui.viewmodel.ConversationFileItem
 import net.jami.ui.viewmodel.ConversationFilesViewModel
 import net.jami.ui.viewmodel.FileKind
@@ -172,28 +174,21 @@ private fun MediaGalleryTile(
         contentAlignment = Alignment.Center,
     ) {
         if (item.kind == FileKind.Images) {
-            var imageBitmap by remember(item.localPath) { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(item.localPath) {
-                val path = item.localPath ?: return@LaunchedEffect
-                imageBitmap = withContext(Dispatchers.Default) {
-                    FileUtils.readBytes(path)?.toPreviewImageBitmap(GALLERY_TILE_PREVIEW_PX)
-                }
-            }
-            val bitmap = imageBitmap
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
+            val path = item.localPath
+            if (path != null) {
+                // Coil decodes to this tile's constraints and keeps the result in the app's one
+                // bounded cache, so scrolling a long gallery evicts rather than accumulates.
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalPlatformContext.current)
+                        .data(path.toPath())
+                        .build(),
                     contentDescription = stringResource(Res.string.content_desc_media_thumbnail),
                     modifier = Modifier
                         .fillMaxSize()
                         // The grid is the other place a full-screen image can be opened from,
                         // so a tile is a shared element too — same key as the viewer and as the
                         // chat bubble showing the same file.
-                        .then(
-                            item.localPath
-                                ?.let { Modifier.sharedMediaElement(mediaSharedKey(it)) }
-                                ?: Modifier
-                        ),
+                        .sharedMediaElement(mediaSharedKey(path)),
                     contentScale = ContentScale.Crop,
                 )
             } else {

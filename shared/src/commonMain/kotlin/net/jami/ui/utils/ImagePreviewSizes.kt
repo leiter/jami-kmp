@@ -13,23 +13,14 @@
 package net.jami.ui.utils
 
 /**
- * Preview caps, in pixels on the longest edge. Each is set from how large the thing is actually
- * drawn, with headroom for a high-density screen; decoding past that buys no visible detail and
- * costs 4 bytes a pixel.
+ * Preview cap, in pixels on the longest edge, for the one screen that still decodes by hand.
  *
- * For scale: a 4032x3024 photo is ~48 MB decoded whole, ~3 MB at 1024, and ~190 KB at 256.
- */
-/** Chat bubble: a few hundred dp wide, several alive at once in the list. */
-const val CHAT_IMAGE_PREVIEW_PX = 1024
-
-/** Media gallery tile: a small square in a grid, many on screen together. */
-const val GALLERY_TILE_PREVIEW_PX = 512
-
-/** Files tab tile: same grid, same reasoning. */
-const val FILE_TILE_PREVIEW_PX = 512
-
-/**
- * Full-screen viewer: one picture at a time and it zooms, so the cap is generous. 2048 still
- * exceeds any current phone's long edge, so a fully zoomed-out picture is never soft.
+ * The chat bubbles and the two grids went to Coil, which sizes each decode from the layout
+ * constraints and keeps the results in one bounded, evicting cache — so they need no constant.
+ * The viewer is different: it shows a single picture and zooms it to 8x, so it cannot take its
+ * size from the layout, and being one picture at a time it was never the thing that accumulated.
+ * It keeps a generous explicit cap.
+ *
+ * For scale: a 4032x3024 photo is ~48 MB decoded whole and ~12 MB at 2048.
  */
 const val VIEWER_PREVIEW_PX = 2048

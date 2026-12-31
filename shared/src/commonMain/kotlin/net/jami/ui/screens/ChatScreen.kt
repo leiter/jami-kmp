@@ -116,9 +116,11 @@ import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.jami.ui.utils.extractVideoThumbnail
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import okio.Path.Companion.toPath
 import net.jami.ui.utils.toImageBitmap
-import net.jami.ui.utils.CHAT_IMAGE_PREVIEW_PX
-import net.jami.ui.utils.toPreviewImageBitmap
 import net.jami.utils.FileUtils
 import net.jami.utils.openFile
 import net.jami.utils.shareFile
@@ -2057,21 +2059,11 @@ private fun FileTransferMessage(
     authorAvatar: ByteArray? = null,
 ) {
     // Asynchronously load image bytes for completed picture transfers
-    var imageBitmap by remember(message.destinationPath) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(message.destinationPath, message.transferStatus) {
-        if (message.isPicture &&
-            message.transferStatus == Interaction.TransferStatus.TRANSFER_FINISHED &&
-            message.destinationPath != null) {
-            val bytes = withContext(Dispatchers.Default) {
-                FileUtils.readBytes(message.destinationPath)
-            }
-            // A chat bubble is a few hundred pixels wide and a LazyColumn keeps several
-            // composed at once, so this is the site that brought the app down. Preview-sized
-            // only — the stored file is untouched and the viewer still opens it full size.
-            imageBitmap = bytes?.toPreviewImageBitmap(CHAT_IMAGE_PREVIEW_PX)
-        } else {
-            imageBitmap = null
-        }
+    // Pictures are drawn by Coil from the file itself: it sizes the decode to the bubble and
+    // keeps the result in the app's one bounded cache. This bubble is in a LazyColumn, so it is
+    // exactly where a per-item `remember` holding a bitmap accumulated without limit.
+    val picturePath = message.destinationPath?.takeIf {
+        message.isPicture && message.transferStatus == Interaction.TransferStatus.TRANSFER_FINISHED
     }
 
     // Asynchronously extract first-frame thumbnail for completed video transfers
@@ -2244,10 +2236,12 @@ private fun FileTransferMessage(
                 }
 
                 // ── Image preview (completed pictures only) — tap to open full-screen viewer ──
-                if (imageBitmap != null) {
+                if (picturePath != null) {
                     Spacer(modifier = Modifier.height(JamiTheme.spacing.xs))
-                    Image(
-                        bitmap = imageBitmap!!,
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalPlatformContext.current)
+                            .data(picturePath.toPath())
+                            .build(),
                         contentDescription = message.text,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2256,13 +2250,9 @@ private fun FileTransferMessage(
                             // The thumbnail end of the shared-element transition into the
                             // full-screen viewer: keyed on the file, so the viewer's image is
                             // recognised as the same thing and flies out of this bubble.
-                            .then(
-                                message.destinationPath
-                                    ?.let { Modifier.sharedMediaElement(mediaSharedKey(it)) }
-                                    ?: Modifier
-                            )
+                            .sharedMediaElement(mediaSharedKey(picturePath))
                             .combinedClickable(
-                                onClick = { message.destinationPath?.let { onImageClick(it) } },
+                                onClick = { onImageClick(picturePath) },
                                 onLongClick = openMenu,
                             ),
                         contentScale = ContentScale.Crop,

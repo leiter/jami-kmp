@@ -124,7 +124,24 @@ so the next reader can disagree cheaply.
    that enters the existing conference. The daemon side is already wired.
 
 
-2. **No bounded image cache — decoded pictures are never evicted. Found on hardware 2026-12-31.**
+2. **~~No bounded image cache~~ — CLOSED 2026-12-31, the day it was filed, with Coil 3.**
+   Measured on the same Pixel 7a and the same 17-image conversation that produced the gap: peak
+   PSS 421 -> 330 MB, and under continued scrolling it now *falls* (330 -> 310) where it used to
+   climb (381 -> 421). That fall is the whole point — the cache evicts.
+
+   One shared `ImageLoader`, bounded at 15% of available memory rather than Coil's 25% default,
+   because this app also runs a daemon and must survive a video call on the same heap. Chat
+   bubbles and both grids use `AsyncImage`, which sizes each decode from its own layout
+   constraints, so the hand-picked pixel caps are gone. Two sites stayed hand-rolled on purpose:
+   video thumbnails need a platform metadata retriever Coil does not cover in common code, and
+   the viewer zooms to 8x so it cannot size from layout — showing one picture at a time, it was
+   never what accumulated.
+
+   **Still true, and smaller:** a critical trim-memory does not release the textures (Graphics
+   holds at 118 MB). Bounded growth was the defect; prompt release under pressure was not, and
+   the app now survives the case that killed it. Worth revisiting only if memory bites again.
+
+   (Original entry: **decoded pictures are never evicted.**
    Image bitmaps are decoded by hand in a `LaunchedEffect` and held by `remember(path)` at four
    sites (chat bubbles, gallery tiles, Files tiles, the viewer). Nothing bounds the total and
    nothing evicts: on a Pixel 7a, scrolling a 17-image conversation drove Graphics memory to
@@ -143,7 +160,7 @@ so the next reader can disagree cheaply.
    `coil-compose` knowledge as available tooling. Decide between adopting Coil 3 (KMP-capable,
    handles the Skia platforms too) and writing a small bounded cache behind the existing
    `toPreviewImageBitmap` call sites; the second keeps the dependency count down and is a day's
-   work, the first is less code and better tested.
+   work, the first is less code and better tested.)
 
 3. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
    CI-green; see `plan_feeds.md` and `verification-queue.md` entry 14. The analysis below was

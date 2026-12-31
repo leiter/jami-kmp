@@ -83,6 +83,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.jami.ui.components.actions.JamiFilterChip
 import net.jami.ui.theme.JamiTheme
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import okio.Path.Companion.toPath
 import net.jami.ui.utils.extractVideoThumbnail
 import net.jami.ui.viewmodel.ConversationFileItem
 import net.jami.ui.viewmodel.ConversationFilesState
@@ -90,8 +94,6 @@ import net.jami.ui.viewmodel.FileKind
 import net.jami.utils.FileUtils
 import net.jami.utils.formatFileSize
 import net.jami.ui.utils.toImageBitmap
-import net.jami.ui.utils.FILE_TILE_PREVIEW_PX
-import net.jami.ui.utils.toPreviewImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
 /** After this many items the grid is long enough that getting back to the top is a chore. */
@@ -253,22 +255,33 @@ private fun FileTile(item: ConversationFileItem, onClick: () -> Unit) {
     ) {
         val path = item.localPath
         if (item.hasPreview && path != null) {
-            var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(path) {
-                bitmap = withContext(Dispatchers.Default) {
-                    if (item.kind == FileKind.Images)
-                        FileUtils.readBytes(path)?.toPreviewImageBitmap(FILE_TILE_PREVIEW_PX)
-                    else extractVideoThumbnail(path)
-                }
-            }
-            val bmp = bitmap
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp,
+            if (item.kind == FileKind.Images) {
+                // Coil sizes the decode from this tile's own constraints and holds the result in
+                // one bounded, evicting cache, so a long grid cannot accumulate bitmaps the way
+                // a per-tile `remember` did.
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalPlatformContext.current)
+                        .data(path.toPath())
+                        .build(),
                     contentDescription = stringResource(Res.string.content_desc_media_thumbnail),
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                 )
+            } else {
+                // A video frame needs the platform's metadata retriever, which Coil does not
+                // cover in common code, so this one still decodes by hand.
+                var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
+                LaunchedEffect(path) {
+                    bitmap = withContext(Dispatchers.Default) { extractVideoThumbnail(path) }
+                }
+                bitmap?.let { bmp ->
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = stringResource(Res.string.content_desc_media_thumbnail),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
             // A video reads as a video even before its first frame is decoded, and a picture
             // that is still loading shows black rather than a flash of icon.
