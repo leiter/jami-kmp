@@ -31,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import net.jami.model.Contact
 
 /**
  * The first Compose UI test in the repository.
@@ -59,7 +60,7 @@ class ConversationRowSemanticsTest {
         timestamp = 0L,
         unreadCount = 0,
         avatarBytes = null,
-        isOnline = false,
+        presenceStatus = Contact.PresenceStatus.OFFLINE,
         isRead = true,
         isPinned = pinned,
         isMuted = muted,

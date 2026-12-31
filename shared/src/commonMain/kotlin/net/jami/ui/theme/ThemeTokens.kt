@@ -68,9 +68,31 @@ data class JamiSizes(
     /** Read markers in a chat bubble: a row of peer avatars, so they must stay glyph-sized. */
     val avatarTiny: Dp = 14.dp,
     val avatarSmall: Dp = 32.dp,
+    /**
+     * A list row's leading avatar: the conversation list, where it is the row's anchor.
+     *
+     * 40dp is Material 3's list-item avatar; the reference's own smartlist row uses 56dp
+     * (`item_smartlist.xml`). 32dp, which this used to be, was below both and left the presence
+     * dot — proportional to the avatar — too small to see at all.
+     */
+    val avatarRow: Dp = 40.dp,
     val avatarMedium: Dp = 48.dp,
     val avatarLarge: Dp = 64.dp,
     val avatarXLarge: Dp = 96.dp,
+    /**
+     * The presence dot's diameter as a fraction of the avatar's, border included.
+     *
+     * 1 - sqrt(2)/2, which is the reference's own constant (`AvatarDrawable`'s
+     * `0.29289321881`): it is the radius that places a dot in the bottom-right corner of the
+     * avatar's bounding box exactly tangent to the avatar circle at 45 degrees. A ratio rather
+     * than a per-size constant so every avatar size is right by construction — the four hand-set
+     * sizes below had drifted to between 12% and 57% of their avatar.
+     */
+    val presenceDotRatio: Float = 0.29289322f,
+    /**
+     * Kept because [JamiComponentTokens.PresenceIndicator] still exposes them. [JamiAvatar] no
+     * longer reads them; it derives the dot from [presenceDotRatio].
+     */
     val presenceDotSmall: Dp = 8.dp,
     val presenceDotMedium: Dp = 12.dp,
     val presenceDotLarge: Dp = 14.dp,

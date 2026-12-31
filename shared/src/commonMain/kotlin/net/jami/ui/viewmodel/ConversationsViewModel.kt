@@ -62,7 +62,8 @@ data class AccountItem(
     val subtitle: String,
     val avatarBytes: ByteArray?,
     val isCurrentAccount: Boolean,
-    val isOnline: Boolean,
+    /** Three-valued, so the dot can show "connecting" rather than only on/off. */
+    val presenceStatus: Contact.PresenceStatus,
 )
 
 enum class ConversationFilter { ALL, UNREAD, GROUPS, FEEDS, REQUESTS }
@@ -79,7 +80,12 @@ data class ConversationItem(
     val timestamp: Long,
     val unreadCount: Int,
     val avatarBytes: ByteArray?,
-    val isOnline: Boolean,
+    /**
+     * The peer's presence on the daemon's three levels. This used to be an `isOnline` boolean,
+     * which could not tell a live connection from a stale DHT announcement — see
+     * `toAvatarPresence`.
+     */
+    val presenceStatus: Contact.PresenceStatus,
     /** False when the last interaction has not been read yet — drives bold styling. */
     val isRead: Boolean,
     val isGroup: Boolean = false,
@@ -95,6 +101,16 @@ data class ConversationItem(
      * localized "Syncing…" instead. See [net.jami.model.Conversation.isUnnamedSyncing].
      */
     val isSyncing: Boolean = false,
+    /**
+     * A call is running in this swarm right now, hosted by some member — possibly not us.
+     *
+     * A Jami group call rings nobody: the daemon announces it to the conversation and members
+     * join by placing a call to the swarm, which attaches them to the running conference. So
+     * this flag is the *only* thing that tells anyone the call is happening. Without it a group
+     * call was one the host held alone, because nothing on screen ever mentioned it
+     * (gap C.1, found on hardware 2026-12-31).
+     */
+    val hasActiveCall: Boolean = false,
 )
 
 /**
@@ -108,7 +124,8 @@ data class ConversationsState(
     val pendingRequestItems: List<PendingRequestItem> = emptyList(),
     val currentAccountAvatarBytes: ByteArray? = null,
     /** True when the current account is registered with the daemon. */
-    val isAccountOnline: Boolean = false,
+    /** The active account's own presence, three-valued like a contact's. */
+    val accountPresence: Contact.PresenceStatus = Contact.PresenceStatus.OFFLINE,
     /**
      * Shown as a strip above the list; null when the account can reach its peers.
      *
@@ -200,9 +217,16 @@ class ConversationsViewModel(
                     is ConversationEvent.ConversationReady,
                     is ConversationEvent.ConversationRemoved,
                     is ConversationEvent.ConversationRequestReceived,
+                    // A group or feed photo, title or description changed — the row draws all
+                    // three, so it has to be redrawn.
+                    is ConversationEvent.ConversationProfileUpdated,
                     // Unread styling after a chat was read, and the end of a facade smartlist
                     // reload (REGISTERED / reconnect) that no other event reports.
                     is ConversationEvent.MessagesRead,
+                    // A group call started or ended somewhere in a swarm. The row is the only
+                    // place this is ever announced — nobody is rung — so missing it means
+                    // missing the call entirely.
+                    is ConversationEvent.ActiveCallsChanged,
                     is ConversationEvent.ConversationsLoaded -> {
                         loadConversations()
                     }
@@ -248,7 +272,7 @@ class ConversationsViewModel(
                 if (event is AccountEvent.RegistrationStateChanged) {
                     val account = accountService.currentAccount.value ?: return@collect
                     if (event.accountId == account.accountId) {
-                        _state.value = _state.value.copy(isAccountOnline = account.isRegistered)
+                        _state.value = _state.value.copy(accountPresence = account.presenceStatus)
                         if (account.isRegistered) {
                             // Clear the subscription set so buildConversationItems() re-subscribes
                             subscribedBuddies.clear()
@@ -319,15 +343,15 @@ class ConversationsViewModel(
             contactService.contactEvents.collect { event ->
                 if (event is ContactEvent.PresenceUpdated) {
                     val contactRawId = event.contact.uri.rawRingId
-                    val isOnline = event.contact.isOnline
-                    Log.d(TAG, "PresenceUpdated received: contactRawId=$contactRawId isOnline=$isOnline")
+                    val presence = event.contact.presenceStatus.value
+                    Log.d(TAG, "PresenceUpdated received: contactRawId=$contactRawId presence=$presence")
                     val matchingItems = cachedConversations.filter { it.contactId == contactRawId }
                     Log.d(TAG, "Found ${matchingItems.size} matching conversation items for $contactRawId")
                     if (matchingItems.isEmpty()) {
                         Log.w(TAG, "No matching conversation for presence update. Available contactIds: ${cachedConversations.map { it.contactId }}")
                     }
                     cachedConversations = cachedConversations.map { item ->
-                        if (item.contactId == contactRawId) item.copy(isOnline = isOnline)
+                        if (item.contactId == contactRawId) item.copy(presenceStatus = presence)
                         else item
                     }
                     _state.value = _state.value.copy(
@@ -382,7 +406,7 @@ class ConversationsViewModel(
                 val conversations = buildConversationItems(accountId, query)
 
                 // Re-sync presence from Contact objects. During buildConversationItems(),
-                // presence subscriptions trigger daemon callbacks that update Contact.isOnline.
+                // presence subscriptions trigger daemon callbacks that update Contact.presenceStatus.
                 // But buildConversationItems() may have read the value before the update.
                 // Re-read now to get the latest presence state.
                 val syncedConversations = conversations.map { item ->
@@ -390,9 +414,9 @@ class ConversationsViewModel(
                         val contact = account.getConversations()
                             .mapNotNull { it.contactOrNull }
                             .find { it.uri.rawRingId == item.contactId }
-                        if (contact != null && contact.isOnline != item.isOnline) {
-                            Log.d(TAG, "Re-syncing presence for ${item.contactId}: ${item.isOnline} -> ${contact.isOnline}")
-                            item.copy(isOnline = contact.isOnline)
+                        if (contact != null && contact.presenceStatus.value != item.presenceStatus) {
+                            Log.d(TAG, "Re-syncing presence for ${item.contactId}: ${item.presenceStatus} -> ${contact.presenceStatus.value}")
+                            item.copy(presenceStatus = contact.presenceStatus.value)
                         } else item
                     } else item
                 }
@@ -409,7 +433,7 @@ class ConversationsViewModel(
                     // Not `?: previous`: null is a real state (avatar removed, or an account
                     // without one), and keeping the previous bytes showed a stale/foreign picture.
                     currentAccountAvatarBytes = accountAvatarBytes,
-                    isAccountOnline = account.isRegistered,
+                    accountPresence = account.presenceStatus,
                     accounts = accountItems,
                 )
             } catch (e: Exception) {
@@ -624,10 +648,14 @@ class ConversationsViewModel(
             val timestamp = lastEvent?.timestamp ?: 0L
             val isRead = lastEvent?.isRead ?: true
 
-            // Load contact avatar (scaled + disk-cached via VCardService)
-            val avatarBytes = contact?.let { c ->
-                vCardService.loadPeerAvatar(accountId, c.uri.rawRingId)
-            }
+            // A group or feed carries its own photo in the swarm profile; only a 1:1 takes its
+            // picture from the peer's vCard. The swarm profile was never consulted here, so a
+            // feed avatar set in the details screen appeared there and nowhere else — the row
+            // kept drawing initials.
+            val swarmAvatar = conversation.profileFlow.value.avatar?.takeIf { it.isNotEmpty() }
+            val avatarBytes = swarmAvatar
+                // Load contact avatar (scaled + disk-cached via VCardService)
+                ?: contact?.let { c -> vCardService.loadPeerAvatar(accountId, c.uri.rawRingId) }
 
             val convId = conversation.uri.rawRingId
             val convSettings = settingsRepository.getConversationSettings(convId)
@@ -642,13 +670,14 @@ class ConversationsViewModel(
                 // (HomeScreen's `if (conversation.unreadCount > 0)`) could never appear.
                 unreadCount = conversation.unreadMessageCount(),
                 avatarBytes = avatarBytes,
-                isOnline = contact?.isOnline == true,
+                presenceStatus = contact?.presenceStatus?.value ?: Contact.PresenceStatus.OFFLINE,
                 isRead = isRead,
                 isGroup = isGroup,
                 isFeed = conversation.isFeed,
                 isMuted = settingsRepository.isConversationMuted(convId),
                 isPinned = convSettings.pinned,
                 isSyncing = conversation.isUnnamedSyncing,
+                hasActiveCall = conversation.activeCallsFlow.value.isNotEmpty(),
             )
         }
             // Pinned conversations always float to the top; the order within each group comes
@@ -718,7 +747,7 @@ class ConversationsViewModel(
                 subtitle = subtitle,
                 avatarBytes = avatarBytes,
                 isCurrentAccount = acc.accountId == currentId,
-                isOnline = acc.isRegistered,
+                presenceStatus = acc.presenceStatus,
             )
         }
     }

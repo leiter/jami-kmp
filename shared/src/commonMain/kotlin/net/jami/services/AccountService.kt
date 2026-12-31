@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -145,7 +147,13 @@ class AccountService(
     private val loadingTasks = mutableMapOf<Long, CompletableDeferred<List<SwarmMessage>>>()
 
     // Task ID -> SharedFlow for searchConversation streaming results
-    private val conversationSearches = mutableMapOf<Long, MutableSharedFlow<ConversationSearchResult>>()
+    // A Channel, not a SharedFlow, for two reasons the Files tab turned up. A SharedFlow drops
+    // whatever it emits before anyone subscribes, and the daemon call that starts a search has to
+    // happen before the returned flow can be collected (the task id it returns is the key), so
+    // early batches raced the collector. And a SharedFlow cannot complete, so a collector waited
+    // for an end that never came — the reference completes its own subject here. A channel
+    // buffers from the moment it exists and carries a terminator (null).
+    private val conversationSearches = mutableMapOf<Long, Channel<ConversationSearchResult?>>()
 
     private val accountsMap = mutableMapOf<String, Account>()
 
@@ -848,7 +856,24 @@ class AccountService(
                 count
             )
         }
-        return deferred.await()
+
+        // Bounded, because this deferred has exactly one completion path — resolveSwarmLoaded,
+        // and only when the callback's conversationId still resolves to a cached swarm. A
+        // callback that never arrives, or that arrives after the account was switched or the
+        // conversation dropped from the cache, used to leave this awaiting forever, which the
+        // chat screen showed as a loading spinner that never stopped. Returning the conversation
+        // unchanged instead reports "no new page", and the caller's `hasMoreHistory` stays true,
+        // so scrolling up again retries.
+        val loaded = withTimeoutOrNull(LOAD_HISTORY_TIMEOUT_MS) { deferred.await() }
+        if (loaded != null) return loaded
+
+        Log.w(
+            TAG,
+            "loadMore: no conversationLoaded within ${LOAD_HISTORY_TIMEOUT_MS}ms for " +
+                "${conversation.uri.rawRingId}; abandoning this page"
+        )
+        conversation.loadingMutex.withLock { conversation.abandonLoading(deferred) }
+        return conversation
     }
 
     /**
@@ -890,12 +915,23 @@ class AccountService(
         before: Long = 0,
         maxResult: Long = 0
     ): Flow<ConversationSearchResult> {
-        val flow = MutableSharedFlow<ConversationSearchResult>(extraBufferCapacity = 64)
+        val channel = Channel<ConversationSearchResult?>(capacity = Channel.UNLIMITED)
         val taskId = daemonBridge.searchConversation(
             accountId, conversationUri.rawRingId, author, lastId, query, type, after, before, maxResult, 0
         )
-        conversationSearches[taskId] = flow
-        return flow
+        conversationSearches[taskId] = channel
+        return flow {
+            try {
+                for (batch in channel) {
+                    if (batch == null) break   // the daemon says the search is done
+                    emit(batch)
+                }
+            } finally {
+                // Also removed by the terminator in onMessagesFound; a collector that gives up
+                // early (the screen closed) has to clean up after itself too.
+                conversationSearches.remove(taskId)
+            }
+        }
     }
 
     /**
@@ -925,13 +961,15 @@ class AccountService(
      * Emits to the matching search Flow; completes the Flow when conversationId is empty.
      */
     internal fun onMessagesFound(id: Long, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
+        // An empty conversationId is the daemon's end-of-search marker, not a result.
         if (conversationId.isEmpty()) {
-            conversationSearches.remove(id)
+            conversationSearches.remove(id)?.trySend(null)
             return
         }
         if (messages.isNotEmpty()) {
-            val flow = conversationSearches[id] ?: return
-            scope.launch { flow.emit(ConversationSearchResult(messages)) }
+            // trySend, not an emit from a coroutine: the channel is unbounded, so this cannot
+            // suspend, and the batches keep the order the daemon sent them in.
+            conversationSearches[id]?.trySend(ConversationSearchResult(messages))
         }
     }
 
@@ -1749,6 +1787,13 @@ class AccountService(
 
         /** Upper bound on waiting for an imported archive to be loaded before deleting it. */
         private const val IMPORT_ARCHIVE_CLEANUP_TIMEOUT_MS = 120_000L
+
+        /**
+         * Upper bound on waiting for the daemon's `conversationLoaded` callback for one page of
+         * history. Generous, because fetching a swarm page can mean reaching a peer over the DHT;
+         * the point is only that a lost callback cannot strand the loading spinner for good.
+         */
+        private const val LOAD_HISTORY_TIMEOUT_MS = 30_000L
         const val ACCOUNT_SCHEME_NONE = ""
         const val ACCOUNT_SCHEME_PASSWORD = "password"
         const val ACCOUNT_SCHEME_KEY = "key"

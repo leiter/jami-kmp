@@ -854,7 +854,16 @@ interface DaemonCallbacks {
     fun onConversationMemberEvent(accountId: String, conversationId: String, memberId: String, event: Int)
     fun onMessageReceived(accountId: String, conversationId: String, message: SwarmMessage)
     fun onMessageUpdated(accountId: String, conversationId: String, message: SwarmMessage)
-    fun onMessagesFound(messageId: Int, accountId: String, conversationId: String, messages: List<Map<String, String>>)
+    /**
+     * A page of conversation-search results, or the end-of-search marker (an empty
+     * conversationId).
+     *
+     * [messageId] is the daemon's request token, matched against what `searchConversation`
+     * returned. It is an **unsigned 32-bit** value, so it must be carried as a Long: as an Int,
+     * every token with the high bit set came back negative and matched nothing, and the search
+     * that issued it was never answered.
+     */
+    fun onMessagesFound(messageId: Long, accountId: String, conversationId: String, messages: List<Map<String, String>>)
     /**
      * A conversation's history, and what this account may do in it.
      *
@@ -1078,6 +1087,7 @@ class StubDaemonBridge : DaemonBridgeApi {
 
     /** Recorded sendMessage() calls (edits/deletes use flag 1, reactions flag 2). */
     data class SentMessage(val accountId: String, val conversationId: String, val message: String, val replyTo: String, val flag: Int)
+    data class LoadConversationCall(val accountId: String, val conversationId: String, val fromMessage: String, val size: Int)
     val sentMessages: MutableList<SentMessage> = mutableListOf()
     /** Recorded sendFile() calls; `parent` is the reply-to message id, empty when not a reply. */
     data class SentFile(
@@ -1292,7 +1302,11 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun sendMessage(accountId: String, conversationId: String, message: String, replyTo: String, flag: Int) {
         sentMessages.add(SentMessage(accountId, conversationId, message, replyTo, flag))
     }
-    override fun loadConversation(accountId: String, conversationId: String, fromMessage: String, size: Int) {}
+    /** Every loadConversation() that reached the "daemon", in order. */
+    val loadConversationCalls = mutableListOf<LoadConversationCall>()
+    override fun loadConversation(accountId: String, conversationId: String, fromMessage: String, size: Int) {
+        loadConversationCalls.add(LoadConversationCall(accountId, conversationId, fromMessage, size))
+    }
     override fun getConversationMembers(accountId: String, conversationId: String): List<Map<String, String>> = conversationMembers[conversationId] ?: emptyList()
     override fun getConversationInfo(accountId: String, conversationId: String): Map<String, String> = conversationInfo[conversationId] ?: emptyMap()
     /** Every removeConversation() that reached the "daemon", in order: (accountId, convId). */
@@ -1580,7 +1594,12 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun setActiveCodecList(accountId: String, codecList: List<Long>) {}
     override fun getCodecDetails(accountId: String, codecId: Long): Map<String, String> = emptyMap()
 
-    private var nextTaskId: Long = 1L
+    /**
+     * The next daemon task token. Settable so a test can use a realistic one: the daemon's are
+     * unsigned 32-bit, and a token above 2^31 is what exposed the Int narrowing that silently
+     * dropped every answer to a conversation search (observed on device: 3398562358).
+     */
+    var nextTaskId: Long = 1L
     override fun searchConversation(accountId: String, conversationId: String, author: String, lastId: String, query: String, type: String, after: Long, before: Long, maxResult: Long, flag: Int): Long = nextTaskId++
     /** toMessage of every loadSwarmUntil call, in order. */
     val loadSwarmUntilRequests = mutableListOf<String>()
@@ -1607,7 +1626,11 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun registerVideoCallback(id: String, windowId: Long): Boolean = false
     override fun unregisterVideoCallback(id: String, windowId: Long) {}
     override fun switchVideoInput(accountId: String, callId: String, uri: String) {}
-    override fun requestMediaChange(accountId: String, callId: String, mediaList: List<Map<String, String>>) {}
+    /** Every media renegotiation asked of the daemon, so a test can assert the video source. */
+    val mediaChangeRequests = mutableListOf<Pair<String, List<Map<String, String>>>>()
+    override fun requestMediaChange(accountId: String, callId: String, mediaList: List<Map<String, String>>) {
+        mediaChangeRequests.add(callId to mediaList)
+    }
     override fun answerMediaChangeRequest(accountId: String, callId: String, mediaList: List<Map<String, String>>) {}
 
     override fun muteAllParticipants(accountId: String, confId: String) {}

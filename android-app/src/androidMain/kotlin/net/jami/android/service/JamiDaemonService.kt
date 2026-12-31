@@ -108,7 +108,16 @@ class JamiDaemonService : Service() {
             .setContentIntent(tapIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            // setOngoing is the documented way to ask that this not be swiped away, and it is
+            // what the reference's own service notification sets — nothing more. Since Android
+            // 13 the platform lets the user dismiss a foreground-service notification anyway;
+            // dismissing it does not stop this service, which keeps running until the daemon is
+            // shut down. There is no additional flag the reference uses that we do not.
             .setOngoing(true)
+            // "Jami is running" on a lock screen tells a passer-by which app is installed, and
+            // the reference hides it for that reason (VISIBILITY_SECRET on both the
+            // notification and its channel).
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setSilent(true)
             .build()
 
@@ -169,6 +178,16 @@ class JamiDaemonService : Service() {
             ).apply {
                 description = context.getString(R.string.notif_channel_background_service_descr)
                 setShowBadge(false)
+                // As the reference's service channel does: the running-in-background notice is
+                // not something to show above the lock screen.
+                //
+                // New installs only. A channel's settings belong to the user once it exists, so
+                // this cannot be applied to one already created — the CHANNEL_ID would have to be
+                // bumped to v3, which is what the v2 bump did for IMPORTANCE_LOW. Not done here:
+                // recreating the channel discards whatever the user has since chosen for it, and
+                // that is too much to spend on a lock-screen nicety. `setVisibility` on the
+                // notification itself (above) does take effect everywhere.
+                lockscreenVisibility = Notification.VISIBILITY_SECRET
             }
             nm.createNotificationChannel(channel)
         }

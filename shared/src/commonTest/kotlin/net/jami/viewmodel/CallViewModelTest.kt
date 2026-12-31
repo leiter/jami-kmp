@@ -119,6 +119,75 @@ open class CallViewModelTest {
         vm.onCleared()
     }
 
+    /**
+     * Hanging up a group call that has not started yet must still close the screen.
+     *
+     * A hosted group call has no id of its own: `placeCall` on a swarm returns an empty string,
+     * and the call only becomes reachable when the daemon's conference appears. Navigation out
+     * of the call screen happens only when `callMode` becomes `Ended`, so while both ids were
+     * null `endCall()` returned and the red button did nothing at all — no end, no exit, just a
+     * haptic. On a swarm with no reachable device the conference never starts, which made that
+     * a full FALLBACK_TIMEOUT_MS of a dead hangup button.
+     */
+    @Test
+    fun hangingUpAGroupCallBeforeItStartsEndsTheScreen() = runTest {
+        val stub = StubDaemonBridge()
+        stub.placeCallResult = ""  // what the daemon returns for a hosted swarm call
+        val (vm, _, accountService) = makeVm(stub, viewModelScope())
+        val account = prepareAccountInService(stub, accountService)
+        val conv = account.newSwarm(SYNC_CONV_ID, net.jami.model.Conversation.Mode.AdminInvitesOnly)
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(PEER_ID)))
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(OTHER_PEER_ID)))
+        vm.initOutgoing(
+            contactUri = SYNC_CONV_ID,
+            hasVideo = false,
+            conversationUri = SYNC_CONV_ID,
+        )
+        settle()
+
+        // No conference has arrived, so there is nothing to hang up — but the user asked to go.
+        vm.endCall()
+        settle()
+
+        assertTrue(
+            vm.state.value.callMode is CallMode.Ended,
+            "the hangup button must end the screen even before the conference exists",
+        )
+        vm.onCleared()
+    }
+
+    /**
+     * Hanging up a hosted group call closes the screen without waiting for the daemon.
+     *
+     * The conference a host hangs up is destroyed by the host *detaching* from it, and the
+     * daemon sends no `conferenceRemoved` for that — the destroy shows in its own log and
+     * nothing reaches the client. Navigation happens only on `callMode = Ended`, so the host
+     * sat on a call screen with no call behind it and tapped the red button nine times in one
+     * run, none of which could ever work (two phones, 2026-12-31).
+     */
+    @Test
+    fun hangingUpAHostedGroupCallEndsTheScreenWithoutTheDaemonSayingSo() = runTest {
+        val stub = StubDaemonBridge()
+        stub.placeCallResult = ""
+        val (vm, _, accountService) = makeVm(stub, viewModelScope())
+        val account = prepareAccountInService(stub, accountService)
+        val conv = account.newSwarm(SYNC_CONV_ID, net.jami.model.Conversation.Mode.AdminInvitesOnly)
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(PEER_ID)))
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(OTHER_PEER_ID)))
+        vm.initOutgoing(contactUri = SYNC_CONV_ID, hasVideo = false, conversationUri = SYNC_CONV_ID)
+        settle()
+
+        vm.endCall()
+        settle()
+
+        // No daemon event is delivered here at all — that is the point.
+        assertTrue(
+            vm.state.value.callMode is CallMode.Ended,
+            "the screen must close on the user's own hangup, not on a signal that never comes",
+        )
+        vm.onCleared()
+    }
+
     /** With no peer to resolve, the call fails visibly instead of hanging on "Calling…". */
     @Test
     fun initOutgoingWithNoResolvablePeerFails() = runTest {
@@ -325,6 +394,7 @@ open class CallViewModelTest {
     private companion object {
         const val SYNC_CONV_ID = "52c33a0bdf3038c4026ad0903dd6488022593b53"
         const val PEER_ID = "d9f8c7f0bf768178542d402c6ae233072bfff6df"
+        const val OTHER_PEER_ID = "66d57f55227639b58fdcc6d74ec090446ffa9bc3"
     }
 
     /**
@@ -460,5 +530,54 @@ open class CallViewModelTest {
             vm.state.value.peerName,
             "a resolve that knows no name must not replace one that is already on screen",
         )
+    }
+
+    // ==================== Camera switching ====================
+
+    /**
+     * The peer used to keep receiving the front camera however often the camera was switched,
+     * because [CallViewModel.switchCamera] only flipped the local preview and never told the
+     * daemon the call's video source had changed (Android, 2026-12-31).
+     *
+     * The renegotiation itself cannot be asserted here: [HardwareService] is an `expect class`,
+     * so it cannot be faked, and every actual a test host can reach — desktop's stub and
+     * Android's under Robolectric — has no camera and returns null from `changeCamera`. What is
+     * pinned here is the guard that regressed most easily: `replaceVideoMedia` unmutes the video
+     * entry it rewrites, so switching the camera must not reach it when video is off, or the
+     * switch would turn the camera on as a side effect. The on-device half is in
+     * doc/verification-queue.md.
+     */
+    @Test
+    fun switchCameraWithVideoOffDoesNotRenegotiate() = runTest {
+        val stub = StubDaemonBridge()
+        val scope = viewModelScope()
+        val (vm, callService, accountService) = makeVm(stub, scope)
+        prepareAccountInService(stub, accountService)
+        callService.onIncomingCall(TEST_ACCOUNT_ID, "call_cam", "jami:peer", emptyList())
+        callService.onCallStateChanged(TEST_ACCOUNT_ID, "call_cam", "CURRENT", 0)
+        settle()
+        vm.initIncoming("call_cam")
+        runCurrent()
+        assertFalse(vm.state.value.hasLocalVideo, "an audio call has no local video to re-point")
+
+        stub.mediaChangeRequests.clear()
+        vm.switchCamera()
+        runCurrent()
+
+        assertTrue(
+            stub.mediaChangeRequests.isEmpty(),
+            "switching the camera with video off must not renegotiate, which would unmute it",
+        )
+        assertFalse(vm.state.value.isVideoMuted, "and must not claim video state it did not change")
+        vm.onCleared()
+    }
+
+    /** No call at all: switching the camera is local, and must not reach the daemon. */
+    @Test
+    fun switchCameraWithNoCallDoesNotReachTheDaemon() = runTest {
+        val stub = StubDaemonBridge()
+        val (vm) = makeVm(stub, viewModelScope())
+        vm.switchCamera()
+        assertTrue(stub.mediaChangeRequests.isEmpty())
     }
 }

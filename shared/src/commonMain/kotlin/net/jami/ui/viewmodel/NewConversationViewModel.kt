@@ -167,7 +167,7 @@ class NewConversationViewModel(
                 timestamp = timestamp,
                 unreadCount = 0,
                 avatarBytes = avatarBytes,
-                isOnline = contact?.isOnline == true,
+                presenceStatus = contact?.presenceStatus?.value ?: Contact.PresenceStatus.OFFLINE,
                 isRead = lastEvent?.isRead ?: true,
             )
         }.sortedByDescending { it.timestamp }
@@ -259,7 +259,7 @@ class NewConversationViewModel(
                 timestamp = timestamp,
                 unreadCount = 0,
                 avatarBytes = avatarBytes,
-                isOnline = contact?.isOnline == true,
+                presenceStatus = contact?.presenceStatus?.value ?: Contact.PresenceStatus.OFFLINE,
                 isRead = lastEvent?.isRead ?: true,
             )
         }

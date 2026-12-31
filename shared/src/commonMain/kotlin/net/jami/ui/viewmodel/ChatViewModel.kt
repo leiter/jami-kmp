@@ -310,7 +310,12 @@ data class ChatState(
     val isLoadingMore: Boolean = false,
     val hasMoreHistory: Boolean = true,
     val isContactTyping: Boolean = false,
-    val isContactOnline: Boolean = false,
+    /**
+     * The peer's presence on the daemon's three levels. A boolean here could not distinguish a
+     * live connection from a stale DHT announcement, so the header dot stayed green after the
+     * peer's device had gone.
+     */
+    val contactPresence: Contact.PresenceStatus = Contact.PresenceStatus.OFFLINE,
     /** The status note the peer published, or empty when they have none. 1:1 conversations only. */
     val contactStatusNote: String = "",
     val searchQuery: String = "",
@@ -332,6 +337,24 @@ data class ChatState(
      * the call buttons are hidden instead of dialling the own id.
      */
     val canCall: Boolean = true,
+    /**
+     * A call is live in this swarm, hosted by any member. Nobody is rung for a group call — the
+     * daemon only announces it to the conversation — so this is what makes it joinable at all
+     * (gap C.1). Joining is just placing a call to the swarm: the daemon attaches the caller to
+     * the running conference, which is why no separate join API exists here or in the reference.
+     */
+    val hasActiveCall: Boolean = false,
+    /**
+     * This device is *in* that call, as opposed to merely being told about it.
+     *
+     * The distinction is load-bearing. Placing a call into a conference this device already
+     * hosts makes the daemon try to re-attach the host — "Invalid conference state in attach
+     * participant: current ACTIVE_ATTACHED" — and then **destroys the conference**. So the strip
+     * must offer to *return* here, never to join, and the call buttons must not place a second
+     * call. Observed on two phones 2026-12-31: a working group call was torn down by pressing
+     * call a second time.
+     */
+    val isInActiveCall: Boolean = false,
     /** True for SIP/legacy conversations that do not support messaging. */
     val isLegacy: Boolean = false,
     /**
@@ -579,6 +602,16 @@ class ChatViewModel(
                             appendMessage(event)
                         }
                     }
+                    is ConversationEvent.ActiveCallsChanged -> {
+                        if (event.conversationId == convId) {
+                            val conversation = accountService.getAccount(event.accountId)
+                                ?.getSwarm(convId)
+                            _state.value = _state.value.copy(
+                                hasActiveCall = event.activeCalls.isNotEmpty(),
+                                isInActiveCall = conversation.isThisDeviceInACall(),
+                            )
+                        }
+                    }
                     is ConversationEvent.MessageUpdated -> {
                         if (event.conversationId == convId) {
                             updateMessage(event)
@@ -721,9 +754,12 @@ class ChatViewModel(
                 val isTitleSyncing = conversation?.isUnnamedSyncing == true
                 val title = conversation?.title?.takeIf { it.isNotBlank() }
                     ?: if (isTitleSyncing) "" else conversationId
-                val avatarBytes = conversation?.contactOrNull?.let { contact ->
-                    vCardService.loadPeerAvatar(account.accountId, contact.uri.rawRingId)
-                }
+                // A group or feed has its own photo in the swarm profile; only a 1:1 takes its
+                // picture from the peer's vCard, and `contactOrNull` is null for a group anyway.
+                val avatarBytes = conversation?.profileFlow?.value?.avatar?.takeIf { it.isNotEmpty() }
+                    ?: conversation?.contactOrNull?.let { contact ->
+                        vCardService.loadPeerAvatar(account.accountId, contact.uri.rawRingId)
+                    }
                 val peerUri = conversation?.contactOrNull?.uri?.uri ?: ""
                 val isLegacy = conversation?.isLegacy ?: false
                 Log.d(TAG, "loadConversation: id=$conversationId contact=${conversation?.contactOrNull?.uri} peerUri=$peerUri isGroup=${conversation?.isGroup} isLegacy=$isLegacy")
@@ -745,6 +781,11 @@ class ChatViewModel(
                         conversation?.canPlaceCall() != false,
                     isLegacy = isLegacy,
                     permissions = conversation?.chatPermissions() ?: ChatPermissions(),
+                    // Seeded here, not only from the event: a call that started before this
+                    // screen opened has already been announced, and waiting for the next event
+                    // would hide an in-progress call from whoever just walked in.
+                    hasActiveCall = conversation?.activeCallsFlow?.value?.isNotEmpty() == true,
+                    isInActiveCall = conversation.isThisDeviceInACall(),
                 )
                 conversation?.let(::subscribeToPermissions)
                 observeConnectivity(account.accountId)
@@ -841,8 +882,7 @@ class ChatViewModel(
         presenceJob?.cancel()
         presenceJob = scope.launch {
             contact.presenceStatus.collect { status ->
-                val isOnline = status != Contact.PresenceStatus.OFFLINE
-                _state.value = _state.value.copy(isContactOnline = isOnline)
+                _state.value = _state.value.copy(contactPresence = status)
             }
         }
         statusNoteJob?.cancel()
@@ -1573,13 +1613,16 @@ class ChatViewModel(
             val items = history.mapNotNull { interaction ->
                 interactionToMessageItem(interaction)
             }
-            val withSeparators = injectDateSeparators(items)
             // Keep not-yet-echoed sends visible across history rebuilds: in-flight optimistic
             // bubbles, and messages still held in the durable outbox (restored after a restart).
             val inFlight = _state.value.messages.filter { it.id.startsWith("pending-") }
             val held = sendQueue.queued(accountId, conversationId).map { heldBubble(it) }
+            // Separators are injected over the pending bubbles too. They used to be concatenated
+            // after the injection, so a send made just after midnight — the first message of a new
+            // day — had no day separator above it until the daemon echoed it back.
+            val withSeparators = injectDateSeparators(items + inFlight + held)
             _state.value = _state.value.copy(
-                messages = applySequencingTo(applyReadMarkers(withSeparators) + inFlight + held),
+                messages = applySequencingTo(applyReadMarkers(withSeparators)),
                 isLoading = false,
             )
             refreshMessageHold()
@@ -2337,3 +2380,26 @@ internal fun deliveryIndicatorFor(message: MessageItem): DeliveryIndicatorKind =
     else -> DeliveryIndicatorKind.None
 }
 
+/**
+ * Whether this device is in [this] conversation's call — as opposed to merely having a
+ * `Conference` object still hanging off it.
+ *
+ * This gates the chat's "join" strip and its call buttons, so a wrong answer is expensive in
+ * both directions: say yes too eagerly and the user cannot join or start a call at all; say no
+ * while they are in one and tapping join destroys the conference they are hosting.
+ *
+ * It used to be `currentCall != null`, which asks a different question — is a conference
+ * *attached* — and that has now been wrong twice. A conference stays attached when nothing
+ * detaches it, and nothing does when the daemon reports no `conferenceRemoved`. Both times the
+ * result was the same: the conversation row announced an ongoing call while the chat refused to
+ * offer the banner to join it (two phones, 2026-12-31).
+ *
+ * So this asks whether the attached call is actually *running*. An ended conference answers no
+ * even if it is never cleaned up, which makes the guard self-healing instead of dependent on a
+ * detach that may never come. Cleaning it up is still right, and `ConversationFacade` does —
+ * this just no longer rests on it.
+ */
+private fun net.jami.model.Conversation?.isThisDeviceInACall(): Boolean {
+    val state = this?.currentCall?.state ?: return false
+    return !state.isOver
+}

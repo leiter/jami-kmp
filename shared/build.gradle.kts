@@ -122,6 +122,7 @@ kotlin {
                 implementation(libs.koin.compose)
                 implementation(libs.koin.compose.viewmodel)
                 implementation(libs.okio)
+                implementation(libs.coil.compose)
                 implementation(libs.ktor.client.core)
                 implementation(libs.sqldelight.runtime)
                 implementation(libs.sqldelight.coroutines)

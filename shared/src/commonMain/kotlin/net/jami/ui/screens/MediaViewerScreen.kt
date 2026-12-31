@@ -71,6 +71,8 @@ import net.jami.utils.FileUtils
 import net.jami.ui.components.mediaSharedKey
 import net.jami.ui.components.sharedMediaElement
 import net.jami.ui.utils.toImageBitmap
+import net.jami.ui.utils.VIEWER_PREVIEW_PX
+import net.jami.ui.utils.toPreviewImageBitmap
 import kotlin.math.abs
 
 /**
@@ -247,7 +249,10 @@ private fun ZoomableImagePage(
     LaunchedEffect(path) {
         isLoading = true
         imageBitmap = withContext(Dispatchers.Default) {
-            FileUtils.readBytes(path)?.toImageBitmap()
+            // The viewer fills the screen and zooms, so it gets a generous cap rather than a
+            // tile-sized one — but still a cap: a 12-megapixel original has far more detail
+            // than any phone screen can show, and decoding all of it is what exhausted the heap.
+            FileUtils.readBytes(path)?.toPreviewImageBitmap(VIEWER_PREVIEW_PX)
         }
         isLoading = false
     }

@@ -56,6 +56,21 @@ class Account(
         get() = registrationState == RegistrationState.TRYING
 
     /**
+     * This account's own presence, on the same three levels the daemon reports for a contact.
+     *
+     * Mirrors the reference's `Account.presenceStatus`: registered is CONNECTED, a registration
+     * still in flight is AVAILABLE, anything else is OFFLINE. Keeping it three-valued is what
+     * lets our own avatar show the amber dot while connecting instead of jumping from nothing
+     * to a confident green.
+     */
+    val presenceStatus: Contact.PresenceStatus
+        get() = when {
+            isRegistered -> Contact.PresenceStatus.CONNECTED
+            isTrying -> Contact.PresenceStatus.AVAILABLE
+            else -> Contact.PresenceStatus.OFFLINE
+        }
+
+    /**
      * Registration failed for a reason worth telling the user apart from simply being offline.
      *
      * Mirrors the reference's `Account.isInError`: `ERROR_NEED_MIGRATION` is deliberately not in

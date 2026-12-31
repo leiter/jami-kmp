@@ -116,12 +116,17 @@ import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.jami.ui.utils.extractVideoThumbnail
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import okio.Path.Companion.toPath
 import net.jami.ui.utils.toImageBitmap
 import net.jami.utils.FileUtils
 import net.jami.utils.openFile
 import net.jami.utils.shareFile
 import net.jami.utils.shareText
 import net.jami.utils.Log
+import net.jami.utils.formatFileSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -227,6 +232,7 @@ import net.jami.ui.components.mediaSharedKey
 import net.jami.ui.components.sharedMediaElement
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
+import net.jami.ui.components.content.toAvatarPresence
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.platform.AppPermission
 import net.jami.ui.platform.FilePickerEffect
@@ -675,7 +681,7 @@ fun ChatScreen(
                                 avatarBytes = state.contactAvatarBytes,
                                 size = AvatarSize.Small,
                                 showPresence = true,
-                                presenceStatus = if (state.isContactOnline) PresenceStatus.Online else PresenceStatus.Offline,
+                                presenceStatus = state.contactPresence.toAvatarPresence(),
                             )
                             Spacer(Modifier.width(JamiTheme.spacing.m))
                             Column {
@@ -725,7 +731,11 @@ fun ChatScreen(
                         // switched off — the reference disables them with the offline panel.
                         // None in an ended conversation either: nobody is left to call, and the
                         // composer is already replaced by "Conversation ended."
-                        if (state.canCall && !state.isEnded &&
+                        // Not while this device is already in the conversation's call: placing
+                        // a second one makes the daemon re-attach a host that is already
+                        // attached, and it destroys the conference. The reference disables these
+                        // for the same reason (`displayOngoingCallPane`).
+                        if (state.canCall && !state.isEnded && !state.isInActiveCall &&
                             state.connectivityBanner != ConnectivityBanner.AccountOffline) {
                         IconButton(onClick = { onCallClick(state.peerUri.ifEmpty { conversationId }, false) }) {
                             Icon(
@@ -805,6 +815,16 @@ fun ChatScreen(
         ) {
             // Above everything, including search results: why nothing sent here will arrive.
             state.connectivityBanner?.let { ConnectivityBannerStrip(it) }
+
+            // A call is running in this conversation. Nobody was rung for it — a Jami group
+            // call is announced to the swarm, not dialled to its members — so this strip is how
+            // anyone finds out, and tapping it is how they get in. Joining is an ordinary call
+            // to the conversation: the daemon attaches the caller to the running conference.
+            if (state.hasActiveCall && !state.isInActiveCall) {
+                OngoingCallStrip(
+                    onJoin = { onCallClick(state.peerUri.ifEmpty { conversationId }, false) },
+                )
+            }
 
             if (state.isSearchActive) {
                 // ── Search mode: show results instead of message list ──
@@ -2021,15 +2041,6 @@ private fun CallMessage(message: MessageItem) {
 }
 
 /**
- * Returns a human-readable file size string (KMP-safe, no String.format).
- */
-private fun formatFileSize(bytes: Long): String = when {
-    bytes >= 1_000_000L -> "${bytes / 1_000_000L}.${(bytes % 1_000_000L) / 100_000L} MB"
-    bytes >= 1_000L     -> "${bytes / 1_000L} KB"
-    else                -> "$bytes B"
-}
-
-/**
  * File transfer card. Mirrors item_conv_file_peer/me.xml from the Android client.
  *
  * Layout (inside a bubble aligned left/right like a text bubble):
@@ -2062,18 +2073,11 @@ private fun FileTransferMessage(
     authorAvatar: ByteArray? = null,
 ) {
     // Asynchronously load image bytes for completed picture transfers
-    var imageBitmap by remember(message.destinationPath) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(message.destinationPath, message.transferStatus) {
-        if (message.isPicture &&
-            message.transferStatus == Interaction.TransferStatus.TRANSFER_FINISHED &&
-            message.destinationPath != null) {
-            val bytes = withContext(Dispatchers.Default) {
-                FileUtils.readBytes(message.destinationPath)
-            }
-            imageBitmap = bytes?.toImageBitmap()
-        } else {
-            imageBitmap = null
-        }
+    // Pictures are drawn by Coil from the file itself: it sizes the decode to the bubble and
+    // keeps the result in the app's one bounded cache. This bubble is in a LazyColumn, so it is
+    // exactly where a per-item `remember` holding a bitmap accumulated without limit.
+    val picturePath = message.destinationPath?.takeIf {
+        message.isPicture && message.transferStatus == Interaction.TransferStatus.TRANSFER_FINISHED
     }
 
     // Asynchronously extract first-frame thumbnail for completed video transfers
@@ -2246,10 +2250,12 @@ private fun FileTransferMessage(
                 }
 
                 // ── Image preview (completed pictures only) — tap to open full-screen viewer ──
-                if (imageBitmap != null) {
+                if (picturePath != null) {
                     Spacer(modifier = Modifier.height(JamiTheme.spacing.xs))
-                    Image(
-                        bitmap = imageBitmap!!,
+                    AsyncImage(
+                        model = ImageRequest.Builder(LocalPlatformContext.current)
+                            .data(picturePath.toPath())
+                            .build(),
                         contentDescription = message.text,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2258,13 +2264,9 @@ private fun FileTransferMessage(
                             // The thumbnail end of the shared-element transition into the
                             // full-screen viewer: keyed on the file, so the viewer's image is
                             // recognised as the same thing and flies out of this bubble.
-                            .then(
-                                message.destinationPath
-                                    ?.let { Modifier.sharedMediaElement(mediaSharedKey(it)) }
-                                    ?: Modifier
-                            )
+                            .sharedMediaElement(mediaSharedKey(picturePath))
                             .combinedClickable(
-                                onClick = { message.destinationPath?.let { onImageClick(it) } },
+                                onClick = { onImageClick(picturePath) },
                                 onLongClick = openMenu,
                             ),
                         contentScale = ContentScale.Crop,
@@ -2388,6 +2390,14 @@ private fun FileTransferMessage(
 /**
  * Message input bar with text field and send button.
  * Matches jami-android-client appearance with card container and action buttons.
+ *
+ * **Renders nothing when neither text nor files may be sent** — a follower reading a feed they
+ * cannot post to, for instance. It used to keep the card, put "You cannot write in this
+ * conversation." in the field as a placeholder, and leave an overflow button whose menu had a
+ * single dead entry in it. The reference has no such notice; it takes the composer away:
+ * `cvMessageInput.isVisible = ... && (canText || canFile)`, with `msgInputTxt.isVisible = canText`
+ * separately, so the `canSendText == false, canSendFile == true` case keeps a composer with no
+ * text field. `conversation_read_only` was ours alone — upstream has no equivalent string.
  */
 @Composable
 private fun MessageInputBar(
@@ -2409,6 +2419,21 @@ private fun MessageInputBar(
     canSendFile: Boolean = true,
     /** The createDocument grant (swarms only): shows "New document" in the menu. */
     canCreateDocument: Boolean = false,
+    /**
+     * Whether to offer "Chat extensions" in the overflow menu.
+     *
+     * The reference's condition is `JamiService.getPluginsEnabled() &&
+     * !JamiService.getChatHandlers().isEmpty()`; ours is false because we have no plugin support
+     * at all — the entry's only action is a snackbar reading "Plugins not yet supported". It was
+     * the one item in this menu with no condition on it, so a follower who could neither write
+     * nor attach still got an overflow button holding nothing but that.
+     *
+     * Not read from the daemon yet on purpose: `getPluginsEnabled`/`getChatHandlers` exist in the
+     * Android SWIG bindings but not in the Apple wrapper, whose static library cannot be rebuilt
+     * off a Mac, so putting them on `DaemonBridgeApi` today would mean an Apple actual that
+     * returns a hardcoded false. When plugins are implemented, this is the one place to change.
+     */
+    canUseChatExtensions: Boolean = false,
     onNewDocument: () -> Unit = {},
     /** Files pasted with ⌘V / Ctrl+V (see [clipboardFilesForPaste]); only when [canSendFile]. */
     onPasteFiles: (List<String>) -> Unit = {},
@@ -2423,6 +2448,9 @@ private fun MessageInputBar(
      */
     composerHint: String? = null,
 ) {
+    // Nothing can be sent at all: no card, no placeholder, no overflow button.
+    if (!canSendText && !canSendFile) return
+
     var showMenu by remember { mutableStateOf(false) }
 
     // Outer container with background
@@ -2450,8 +2478,11 @@ private fun MessageInputBar(
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Menu button (3 dots) with dropdown
-                Box {
+                // Menu button (3 dots) with dropdown. Every entry below is conditional, so the
+                // button only earns its place when at least one of them will be there; the
+                // reference merely disables it, which still leaves an empty menu to open.
+                val hasMenuItems = canSendText || canSendFile || canCreateDocument || canUseChatExtensions
+                if (hasMenuItems) Box {
                     IconButton(
                         onClick = { showMenu = true },
                         modifier = Modifier.size(48.dp),
@@ -2566,19 +2597,21 @@ private fun MessageInputBar(
                         }
 
                         // Chat extensions
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.chat_extensions)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Extension,
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onChatExtensionsUnsupported()
-                            },
-                        )
+                        if (canUseChatExtensions) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.chat_extensions)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Extension,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onChatExtensionsUnsupported()
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -2611,9 +2644,15 @@ private fun MessageInputBar(
                     }
                 }
 
-                // Text input field — BasicTextField for full padding control
+                // Text input field — BasicTextField for full padding control.
+                //
+                // Hidden outright when text is not granted, as the reference does
+                // (`msgInputTxt.isVisible = canText`). Reaching here with canSendText false means
+                // files are still allowed, so the bar keeps its attachment and camera buttons and
+                // simply has nowhere to type — rather than a field that cannot be typed in
+                // wearing a notice explaining itself.
                 val writeAMessage = composerHint ?: stringResource(Res.string.write_a_message)
-                val readOnlyNotice = stringResource(Res.string.conversation_read_only)
+                if (canSendText) {
                 // Selection is kept here; text set from outside (an edit fills the composer)
                 // gets the cursor at its end. With a plain String value the cursor stayed at
                 // the start, so typing went in front of the text being edited.
@@ -2660,7 +2699,7 @@ private fun MessageInputBar(
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (value.isEmpty()) {
                                 Text(
-                                    text = if (canSendText) writeAMessage else readOnlyNotice,
+                                    text = writeAMessage,
                                     style = JamiTheme.typography.bodyLarge,
                                     color = JamiTheme.colors.onSurfaceVariant,
                                 )
@@ -2669,6 +2708,11 @@ private fun MessageInputBar(
                         }
                     },
                 )
+                } else {
+                    // Keep the attachment buttons at the ends of the bar where they were, rather
+                    // than letting them collapse together into the middle.
+                    Spacer(Modifier.weight(1f))
+                }
 
                 // Send button or thumbs up emoji button
                 if (!canSendText) {
@@ -3177,6 +3221,55 @@ private fun MentionSuggestions(
             SuggestionChip(
                 onClick = { onSelect(name) },
                 label = { Text(name) },
+            )
+        }
+    }
+}
+
+/**
+ * "A call is happening here — join it."
+ *
+ * Deliberately not styled as an error or a warning: it is an invitation, and the one moment the
+ * app has to offer it. It sits above the message list so it stays visible while reading back,
+ * because a call that scrolled off screen is a call nobody joins.
+ */
+@Composable
+private fun OngoingCallStrip(onJoin: () -> Unit) {
+    val joinLabel = stringResource(Res.string.conversation_action_go_to_call)
+    Surface(
+        color = JamiTheme.colors.primary,
+        contentColor = JamiTheme.colors.onPrimary,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // One tap target spanning the strip, labelled as the action it performs, so a
+                // screen reader offers "join call" rather than reading a sentence and a button.
+                .clickable(onClick = onJoin)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = joinLabel
+                }
+                .padding(horizontal = JamiTheme.spacing.m, vertical = JamiTheme.spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Call,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(JamiTheme.spacing.s))
+            Text(
+                text = stringResource(Res.string.ongoing_call),
+                style = JamiTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(Res.string.conversation_action_go_to_call),
+                style = JamiTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }

@@ -540,11 +540,21 @@ class ContactDetailsViewModel(
     /**
      * Update a swarm group's avatar (admin only — the daemon rejects this call otherwise).
      */
+    /**
+     * Set a group or feed's photo (admin only; the daemon enforces it), or clear it with null.
+     *
+     * Scaled first, to 512 on the longest side, exactly as the 1:1 path in [setContactAvatar]
+     * already does and as the reference does for this very case
+     * (`createScaledBitmap(source, 512).compress(JPEG, 90)` in its avatar dialog). This used to
+     * send the picked file's raw bytes: a phone photo is several megabytes, base64 adds a third
+     * more, and the result goes into the swarm's git history as a conversation-info commit.
+     */
     fun updateGroupAvatar(avatarBytes: ByteArray?) {
         val accountId = currentAccountId ?: return
         val swarmId = _state.value.swarmId.takeIf { it.isNotEmpty() } ?: return
-        conversationFacade.updateConversationAvatar(accountId, swarmId, avatarBytes)
-        _state.value = _state.value.copy(groupAvatarBytes = avatarBytes)
+        val scaled = avatarBytes?.let { net.jami.ui.utils.scaleImageBytes(it, 512) }
+        conversationFacade.updateConversationAvatar(accountId, swarmId, scaled)
+        _state.value = _state.value.copy(groupAvatarBytes = scaled)
     }
 
     /**

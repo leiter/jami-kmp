@@ -893,6 +893,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="filter_unread">Unread</string>
     <string name="filter_groups">Groups</string>
     <string name="filter_requests">Requests</string>
+    <string name="filter_images">Images</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_audio">Audio</string>
+    <string name="filter_documents">Documents</string>
+    <string name="files_tab_empty">No shared files yet</string>
+    <string name="files_tab_no_match">No files of this kind</string>
     <string name="home_no_pending_requests">No pending invitations</string>
 
     <string name="permission_dialog_post_notifications_title">Allow notifications</string>

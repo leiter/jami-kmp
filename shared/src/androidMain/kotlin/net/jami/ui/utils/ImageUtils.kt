@@ -17,6 +17,28 @@ import java.io.ByteArrayOutputStream
 actual fun ByteArray.toImageBitmap(): ImageBitmap? =
     BitmapFactory.decodeByteArray(this, 0, size)?.asImageBitmap()
 
+actual fun ByteArray.toPreviewImageBitmap(maxSize: Int): ImageBitmap? {
+    // Bounds first: inJustDecodeBounds reads the header only and allocates no pixels, so an
+    // oversized picture never occupies memory at full size even briefly.
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(this, 0, size, bounds)
+    val srcW = bounds.outWidth
+    val srcH = bounds.outHeight
+    // A corrupt or unsupported file reports no bounds; fall back and let the full decode decide,
+    // rather than silently dropping a picture that would otherwise have been drawn.
+    if (srcW <= 0 || srcH <= 0) return toImageBitmap()
+
+    // Largest power-of-two sub-sample that still leaves the longest edge >= maxSize, so the
+    // result is never upscaled into blur. BitmapFactory rounds to a power of two anyway.
+    var sampleSize = 1
+    while (maxOf(srcW, srcH) / (sampleSize * 2) >= maxSize) {
+        sampleSize *= 2
+    }
+
+    val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    return BitmapFactory.decodeByteArray(this, 0, size, opts)?.asImageBitmap()
+}
+
 actual suspend fun extractVideoThumbnail(filePath: String): ImageBitmap? =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {

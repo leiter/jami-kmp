@@ -96,6 +96,33 @@ class AndroidNotificationService(
     private val vCardService: VCardService,
 ) : NotificationService {
 
+    /**
+     * Post a notification, and never take the app down if the platform refuses it.
+     *
+     * `NotificationManager.notify` throws [IllegalArgumentException] for a notification the
+     * platform considers malformed, and on Android 14+ that includes a perfectly ordinary
+     * CallStyle one that is not backed by a foreground service. We hit it for real: when a
+     * second member joined a hosted group call, the host tried to post a CallStyle notification
+     * for the joining call, the platform rejected it with
+     *
+     *     CallStyle notifications must be for a foreground service or user initated job
+     *     or use a fullScreenIntent
+     *
+     * and because the throw happened on a coroutine dispatcher with no handler, it killed the
+     * process — so from the user's side the host "hung up" the moment anyone joined
+     * (two phones, 2026-12-31).
+     *
+     * A notification that cannot be shown is a cosmetic loss. Losing the call, the daemon and
+     * every conversation with it is not, so this never rethrows.
+     */
+    private fun notifySafely(notifId: Int, notification: Notification) {
+        try {
+            notificationManager.notify(notifId, notification)
+        } catch (e: Exception) {
+            Log.w(TAG, "Notification $notifId refused by the platform: ${e.message}")
+        }
+    }
+
     /** The last fully-built call notification, reused by the call foreground service. */
     private var lastCallNotification: android.app.Notification? = null
 
@@ -385,7 +412,7 @@ class AndroidNotificationService(
         // only a placeholder for the window before the first call state arrives, since
         // startForeground() needs *some* notification immediately.
         lastCallNotification?.let {
-            notificationManager.notify(notifId, it)
+            notifySafely(notifId, it)
             Log.d(TAG, "Showing call notification: $notifId (reusing the call notification)")
             return it
         }
@@ -403,7 +430,7 @@ class AndroidNotificationService(
         applySoundAndVibration(builder)
 
         val notification = builder.build()
-        notificationManager.notify(notifId, notification)
+        notifySafely(notifId, notification)
         Log.d(TAG, "Showing call notification: $notifId")
         return notification
     }
@@ -615,7 +642,7 @@ class AndroidNotificationService(
         // may start before or after this runs — and whichever is second must not replace a
         // rich notification with a bare one.
         lastCallNotification = built
-        notificationManager.notify(notifId, built)
+        notifySafely(notifId, built)
         Log.d(TAG, "Showing call notification for conference: ${conference.id} (id=$notifId)")
     }
 
@@ -649,7 +676,7 @@ class AndroidNotificationService(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(notifId, notification)
+        notifySafely(notifId, notification)
         Log.d(TAG, "Showing missed call notification: $notifId")
     }
 
@@ -675,7 +702,7 @@ class AndroidNotificationService(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(notifId, notification)
+        notifySafely(notifId, notification)
         Log.d(TAG, "Showing group call notification: $notifId")
     }
 
@@ -809,7 +836,7 @@ class AndroidNotificationService(
         // Apply sound/vibration settings
         applySoundAndVibration(builder)
 
-        notificationManager.notify(notifId, builder.build())
+        notifySafely(notifId, builder.build())
         Log.d(TAG, "Showing individual text notification for conversation: $conversationKey")
 
         // Create and update the group summary notification
@@ -829,7 +856,7 @@ class AndroidNotificationService(
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setOnlyAlertOnce(true) // Only alert for the first message in the group
 
-        notificationManager.notify(summaryNotificationId, summaryBuilder.build())
+        notifySafely(summaryNotificationId, summaryBuilder.build())
         Log.d(TAG, "Showing group summary notification for conversation: $conversationKey")
     }
 
@@ -921,7 +948,7 @@ class AndroidNotificationService(
         // Apply sound/vibration settings
         applySoundAndVibration(builder)
 
-        notificationManager.notify(notifId, builder.build())
+        notifySafely(notifId, builder.build())
         Log.d(TAG, "Showing trust request notification for account: ${account.accountId}, ${pending.size} pending")
     }
 
@@ -985,7 +1012,7 @@ class AndroidNotificationService(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(notifId, notification)
+        notifySafely(notifId, notification)
         Log.d(TAG, "Showing file transfer notification: ${info.fileId}, progress: $progress%")
     }
 
@@ -1047,7 +1074,7 @@ class AndroidNotificationService(
             .setAutoCancel(false)
             .build()
 
-        notificationManager.notify(notifId, notification)
+        notifySafely(notifId, notification)
         Log.d(TAG, "Showing location notification for contact: ${contact.uri.uri}")
     }
 
@@ -1081,7 +1108,7 @@ class AndroidNotificationService(
             .setAutoCancel(false)
             .build()
 
-        notificationManager.notify(NOTIF_SERVICE, notification)
+        notifySafely(NOTIF_SERVICE, notification)
         Log.d(TAG, "Connection status updated: connected=$connected")
     }
 
@@ -1104,7 +1131,7 @@ class AndroidNotificationService(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(notifId, notification)
+        notifySafely(notifId, notification)
         Log.d(TAG, "Test push notification shown for account: $accountId")
     }
 

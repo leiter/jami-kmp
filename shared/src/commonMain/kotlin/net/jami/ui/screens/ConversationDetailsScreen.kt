@@ -61,6 +61,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -103,6 +105,7 @@ import net.jami.di.getViewModel
 import net.jami.model.MemberRole
 import net.jami.ui.components.actions.JamiIconButton
 import net.jami.ui.components.content.AvatarSize
+import net.jami.ui.components.content.ConversationFilesGrid
 import net.jami.ui.components.content.JamiAvatar
 import net.jami.ui.components.notification.JamiAlertDialog
 import net.jami.ui.platform.AppPermission
@@ -132,11 +135,13 @@ import org.jetbrains.compose.resources.stringResource
  * - Tab row: Details | Files
  * - Details tab: identity card (registered username, Jami ID, QR/Share)
  *                + conversation card (Secure P2P, conversation type, Swarm ID)
- * - Files tab: placeholder
+ * - Files tab: every file shared in the conversation, filtered by kind
  *
  * @param conversationId The conversation ID (raw ring ID / swarm hex) to display.
  * @param onBack Called when the user navigates back.
- * @param onCallClick Called with `isVideo` flag when a call button is tapped.
+ * @param onCallClick Called with the callee (peer URI, or the conversation id for a group)
+ *   and an `isVideo` flag when a call button is tapped. Shaped like [ChatScreen]'s callback of
+ *   the same name so both can hand the navigator the same route.
  * @param onQrClick Called when the QR code button is tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,12 +149,14 @@ import org.jetbrains.compose.resources.stringResource
 fun ConversationDetailsScreen(
     conversationId: String,
     onBack: () -> Unit,
-    onCallClick: (isVideo: Boolean) -> Unit = {},
+    onCallClick: (contactId: String, isVideo: Boolean) -> Unit = { _, _ -> },
     onQrClick: () -> Unit = {},
     onOpenDocument: (accountId: String, conversationId: String, documentId: String, name: String) -> Unit = { _, _, _, _ -> },
 ) {
     val viewModel = getViewModel<ContactDetailsViewModel>()
     val documentsViewModel = getViewModel<net.jami.ui.viewmodel.CollabDocumentsViewModel>()
+    val filesViewModel = getViewModel<net.jami.ui.viewmodel.ConversationFilesViewModel>()
+    val filesState by filesViewModel.state.collectAsState()
     val state by viewModel.state.collectAsState()
     val detailsFocusMemory = rememberTvFocusMemory()
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -157,6 +164,9 @@ fun ConversationDetailsScreen(
     var qrBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var showGroupTitleDialog by remember { mutableStateOf(false) }
     var showGroupAvatarPicker by remember { mutableStateOf(false) }
+    var showGroupPhotoMenu by remember { mutableStateOf(false) }
+    var showGroupCamera by remember { mutableStateOf(false) }
+    var requestGroupCamera by remember { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val shareSubject = stringResource(Res.string.share_contact_subject)
     val shareBody = stringResource(
@@ -173,6 +183,7 @@ fun ConversationDetailsScreen(
 
     LaunchedEffect(conversationId) {
         viewModel.loadContact(conversationId)
+        filesViewModel.load(conversationId)
     }
 
     // The contact was deleted, blocked, left, or removed from another device: there is nothing
@@ -181,17 +192,37 @@ fun ConversationDetailsScreen(
         if (state.isGone) onBack()
     }
 
-    // Group avatar picker — admins only, mirrors AccountSettingsScreen's own-profile avatar flow
+    // Group / feed avatar — admins only, mirrors AccountSettingsScreen's own-profile avatar flow.
+    //
+    // Tapping it used to open the gallery and nothing else. The reference serves this case and
+    // the account profile from one dialog (`dialog_profile.xml`), which offers gallery, camera
+    // and remove; a feed photo taken on the spot was simply not reachable.
+    fun useGroupPhoto(path: String?) {
+        if (path == null) return
+        coroutineScope.launch(Dispatchers.Default) {
+            val bytes = FileUtils.readBytes(path)
+            // The picker's copy is no longer needed once read (desktop originals are kept).
+            net.jami.utils.ScratchFiles.deleteIfScratch(path)
+            withContext(Dispatchers.Main) { viewModel.updateGroupAvatar(bytes) }
+        }
+    }
+
     FilePickerEffect(show = showGroupAvatarPicker, mimeTypes = listOf("image/*")) { path ->
         showGroupAvatarPicker = false
-        if (path != null) {
-            coroutineScope.launch(Dispatchers.Default) {
-                val bytes = FileUtils.readBytes(path)
-                // The picker's copy is no longer needed once read (desktop originals are kept).
-                net.jami.utils.ScratchFiles.deleteIfScratch(path)
-                withContext(Dispatchers.Main) { viewModel.updateGroupAvatar(bytes) }
-            }
-        }
+        useGroupPhoto(path)
+    }
+
+    PermissionRequesterEffect(
+        permission = AppPermission.Camera,
+        request = requestGroupCamera,
+        onResult = { granted ->
+            requestGroupCamera = false
+            if (granted) showGroupCamera = true
+        },
+    )
+    ImageCaptureEffect(show = showGroupCamera) { path ->
+        showGroupCamera = false
+        useGroupPhoto(path)
     }
 
     if (showGroupTitleDialog) {
@@ -423,11 +454,26 @@ fun ConversationDetailsScreen(
             )
         },
     ) { padding ->
+        val showFilesTab = state.isSwarm && !state.isBlocked
+        // The Files tab brings its own scrolling: it is a LazyVerticalGrid, and a lazy list
+        // inside a verticalScroll parent is measured with an infinite maximum height, which
+        // Compose refuses — it threw `Vertically scrollable component was measured with an
+        // infinity maximum height constraints` and took the app down the moment the grid had a
+        // row to measure. It went unseen because the grid never got that far: the search behind
+        // it never completed (the request token was being narrowed to Int), so the tab sat on a
+        // spinner and the two defects hid each other.
+        //
+        // So: scroll the page for the tabs that need it, and for the Files tab let the grid have
+        // the remaining height and scroll itself.
+        val filesTabSelected = selectedTab == 1 && showFilesTab
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState()),
+                .then(
+                    if (filesTabSelected) Modifier
+                    else Modifier.verticalScroll(rememberScrollState())
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(JamiTheme.spacing.l))
@@ -456,7 +502,7 @@ fun ConversationDetailsScreen(
                     avatarBytes = headerAvatarBytes,
                     size = AvatarSize.XLarge,
                     modifier = when {
-                        canEditGroup -> Modifier.clickable { showGroupAvatarPicker = true }
+                        canEditGroup -> Modifier.clickable { showGroupPhotoMenu = true }
                         // A 1:1 peer: a photo of your own for them (local only).
                         state.canEditContactProfile -> Modifier.clickable(
                             onClickLabel = stringResource(Res.string.content_desc_profile_photo),
@@ -473,7 +519,7 @@ fun ConversationDetailsScreen(
                             .minimumInteractiveComponentSize()
                             .size(28.dp)
                             .background(JamiTheme.colors.primary, RoundedCornerShape(50))
-                            .clickable { showGroupAvatarPicker = true },
+                            .clickable { showGroupPhotoMenu = true },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -482,6 +528,31 @@ fun ConversationDetailsScreen(
                             tint = JamiTheme.colors.onPrimary,
                             modifier = Modifier.size(16.dp),
                         )
+                        DropdownMenu(
+                            expanded = showGroupPhotoMenu,
+                            onDismissRequest = { showGroupPhotoMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.open_the_gallery)) },
+                                leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                                onClick = { showGroupPhotoMenu = false; showGroupAvatarPicker = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.take_a_photo)) },
+                                leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                                onClick = { showGroupPhotoMenu = false; requestGroupCamera = true },
+                            )
+                            if (state.groupAvatarBytes != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(Res.string.remove_photo)) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                    onClick = {
+                                        showGroupPhotoMenu = false
+                                        viewModel.updateGroupAvatar(null)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -544,6 +615,11 @@ fun ConversationDetailsScreen(
             // Not in a feed. A group call is a real thing and keeps its buttons, but a feed is
             // an announcement space: its members are an audience, most of them cannot even post,
             // and ringing them is not an action it offers. Seen offered on a device, 2026-12-28.
+            //
+            // A 1:1 call is placed to the peer; a group call has no single peer, so the
+            // conversation id stands in — the same `ifEmpty` fallback ChatScreen's own call
+            // buttons use.
+            val calleeId = state.contactUri.ifEmpty { conversationId }
             if (!state.isFeed) Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -553,13 +629,13 @@ fun ConversationDetailsScreen(
                 CallActionButton(
                     icon = Icons.Default.Call,
                     label = stringResource(Res.string.action_audio),
-                    onClick = { onCallClick(false) },
+                    onClick = { onCallClick(calleeId, false) },
                     modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "audio"),
                 )
                 CallActionButton(
                     icon = Icons.Default.Videocam,
                     label = stringResource(Res.string.action_video),
-                    onClick = { onCallClick(true) },
+                    onClick = { onCallClick(calleeId, true) },
                     // TV: start on Video call, as the reference's TV contact screen (doc/plan_tv.md, A2).
                     modifier = Modifier.tvFocusRestorable(detailsFocusMemory, "video", initial = true),
                 )
@@ -567,10 +643,17 @@ fun ConversationDetailsScreen(
 
             Spacer(Modifier.height(JamiTheme.spacing.l))
 
-            val showDocumentsTab = state.isSwarm && !state.isBlocked
+            // A feed has no collaborative documents. The reference is explicit about it:
+            // `groupConversationDetailsTabs` ends with
+            // `if (mode == Conversation.Mode.Feed) tabs else tabs + Documents`.
+            val showDocumentsTab = state.isSwarm && !state.isBlocked && !state.isFeed
             // Tab row
             TabRow(
-                selectedTabIndex = if (selectedTab == 2 && !showDocumentsTab) 0 else selectedTab,
+                selectedTabIndex = when {
+                    selectedTab == 1 && !showFilesTab -> 0
+                    selectedTab == 2 && !showDocumentsTab -> 0
+                    else -> selectedTab
+                },
                 containerColor = JamiTheme.colors.surface,
                 contentColor = JamiTheme.colors.primary,
             ) {
@@ -579,11 +662,16 @@ fun ConversationDetailsScreen(
                     onClick = { selectedTab = 0 },
                     text = { Text(stringResource(Res.string.details)) },
                 )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(stringResource(Res.string.tab_files)) },
-                )
+                // Files live in the swarm's history, so a legacy conversation has none to
+                // list, and the reference drops every tab but the details for a blocked
+                // contact. Same gate as the documents tab below.
+                if (showFilesTab) {
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text(stringResource(Res.string.tab_files)) },
+                    )
+                }
                 // Documents exist only in swarms, and the reference drops the tab for a blocked
                 // contact along with everything but the details.
                 if (showDocumentsTab) {
@@ -615,7 +703,11 @@ fun ConversationDetailsScreen(
                     onCopyIdentifier = { copyToClipboard(state.identityHash) },
                     onCopySwarmId = { copyToClipboard(state.swarmId) },
                 )
-                1 -> FilesTabContent()
+                1 -> if (showFilesTab) ConversationFilesGrid(
+                    state = filesState,
+                    onFilterChange = { filesViewModel.setFilter(it) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -1194,22 +1286,6 @@ private fun MemberRoleBadge(role: MemberRole?) {
         )
     }
     Spacer(Modifier.width(JamiTheme.spacing.xs))
-}
-
-@Composable
-private fun FilesTabContent() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(Res.string.swarm_detail_no_document),
-            style = JamiTheme.typography.bodyMedium,
-            color = JamiTheme.colors.onSurfaceVariant,
-        )
-    }
 }
 
 /**

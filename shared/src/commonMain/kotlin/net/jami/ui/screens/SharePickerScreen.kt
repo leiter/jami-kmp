@@ -40,6 +40,7 @@ import jami_kmp.shared.generated.resources.title_share_with
 import net.jami.di.getViewModel
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
+import net.jami.ui.components.content.toAvatarPresence
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.viewmodel.ConversationItem
@@ -121,8 +122,7 @@ private fun ShareConversationItem(
             avatarBytes = conversation.avatarBytes,
             size = AvatarSize.Small,
             showPresence = true,
-            presenceStatus = if (conversation.isOnline) PresenceStatus.Online
-            else PresenceStatus.Offline,
+            presenceStatus = conversation.presenceStatus.toAvatarPresence(),
         )
 
         Spacer(Modifier.width(JamiTheme.spacing.m))

@@ -135,7 +135,18 @@ class Conversation(
 
     // ==================== Message Tracking ====================
 
-    val lastDisplayedMessages: MutableMap<String, String> = mutableMapOf()
+    /**
+     * peer -> the last message they have read. Replaced wholesale, never mutated in place.
+     *
+     * The daemon writes this from its own thread while the chat screen reads it. As a
+     * `MutableMap` that was a crash waiting for the timing: iterating it to build the read
+     * markers threw `ConcurrentModificationException` out of a coroutine dispatcher with no
+     * handler, which kills the process — seen opening a conversation on a Pixel 7a
+     * (2026-12-31). Handing out an immutable snapshot makes the read side safe by
+     * construction, so no caller has to remember to copy it.
+     */
+    val lastDisplayedMessages: Map<String, String> get() = _lastDisplayedMessages.value
+    private val _lastDisplayedMessages = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Peers' restored read positions whose message has not been loaded yet (peer -> message). */
     private val pendingDisplayed: MutableMap<String, String> = mutableMapOf()
@@ -161,6 +172,21 @@ class Conversation(
     internal fun startLoading(): CompletableDeferred<Conversation> {
         _loadingDeferred?.let { return it }
         return CompletableDeferred<Conversation>().also { _loadingDeferred = it }
+    }
+
+    /**
+     * Give up on a load that never answered, so the next attempt starts a fresh one.
+     *
+     * Only clears the slot if [deferred] is still the one parked there, so a load that has since
+     * been replaced is left alone. The abandoned deferred is deliberately not cancelled: every
+     * awaiter reaches it through [AccountService.loadMore], which has its own timeout.
+     *
+     * Caller must hold [loadingMutex].
+     */
+    internal fun abandonLoading(deferred: CompletableDeferred<Conversation>): Boolean {
+        if (_loadingDeferred !== deferred) return false
+        _loadingDeferred = null
+        return true
     }
 
     /**
@@ -493,8 +519,16 @@ class Conversation(
 
     // ---- Collaborative documents ----
     // Documents exist only in swarms; elsewhere these say no rather than "no model, allowed".
+    //
+    // And not in a feed, by mode rather than by permission. The reference decides it the same
+    // way — `groupConversationDetailsTabs` ends with
+    // `if (mode == Conversation.Mode.Feed) tabs else tabs + Documents` — and it has to be by
+    // mode here, because `hasPermission` reads unreported permissions as *granted*: a feed whose
+    // daemon says nothing about CreateDocument would otherwise offer "New document" in the
+    // composer menu.
 
-    fun canCreateDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.CreateDocument)
+    fun canCreateDocument(): Boolean =
+        isSwarm && !isFeed && hasPermission(ConversationPermission.CreateDocument)
 
     /** Retiring a document for everyone; the daemon additionally takes it only from its author. */
     fun canDeleteDocument(): Boolean = isSwarm && hasPermission(ConversationPermission.DeleteDocument)
@@ -758,8 +792,34 @@ class Conversation(
         }
 
         if (!added) {
-            Log.e("Conversation", "Unable to attach interaction $id with parent ${interaction.parentId} - prepending to history")
-            aggregateHistory.add(0, interaction)
+            // The parent commit is not in the loaded window, so the DAG gives us no position for
+            // this message. It still has a timestamp, so put it where that says.
+            //
+            // It used to go to index 0. A message that arrived today then sat at the very top of
+            // the conversation, ahead of all older history, and `injectDateSeparators` — correct
+            // on a wrong list — drew a "Today" separator as the first row, with older messages
+            // under it and today's real messages still at the bottom. Swarm history is never
+            // re-sorted (`sortHistory` excludes swarms, because order is meant to come from the
+            // DAG), so one bad insert survived until the conversation was rebuilt from scratch.
+            //
+            // The reference drops the message from the list here and keeps it only in `messages`,
+            // which trades a visibly wrong position for a silently missing message. Ordering by
+            // time keeps it and puts it in a defensible place.
+            //
+            // One known limit: `lastEvent` is deliberately left alone, so if this message is the
+            // newest, the conversation list's preview still shows the previous one until the next
+            // rebuild. That was equally true of both earlier behaviours.
+            val successor = aggregateHistory.indexOfFirst { it.timestamp > interaction.timestamp }
+            val index = if (successor < 0) aggregateHistory.size else successor
+            Log.w(
+                "Conversation",
+                "Unable to attach interaction $id with parent ${interaction.parentId} - " +
+                    "inserting by timestamp at $index of ${aggregateHistory.size}"
+            )
+            aggregateHistory.add(index, interaction)
+            // The old code did not announce this at all, so the row appeared only on the next
+            // full rebuild of the list.
+            _updatedElements.emit(Pair(interaction, ElementStatus.ADD))
         }
     }
 
@@ -892,7 +952,7 @@ class Conversation(
             newMessage?.type != null &&
             (currentLast == null || isAfter(currentLast, newMessage))
         ) {
-            lastDisplayedMessages[contactId] = messageId
+            _lastDisplayedMessages.value = _lastDisplayedMessages.value + (contactId to messageId)
         }
     }
 

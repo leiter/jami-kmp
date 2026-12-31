@@ -100,7 +100,107 @@ so the next reader can disagree cheaply.
 
 ## C. The real gaps, in the order they are worth doing
 
-1. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
+1. ~~**A member cannot join a hosted group call**~~ — **closed 2026-12-31**, found on hardware, not by reading.
+   A Jami group call rings nobody. The host opens a conference and the daemon announces it to the
+   swarm; every other member is told a call is *active* and must **join** it. The host half is
+   correct here, and was watched working end to end: `placeCall` on the conversation id returns an
+   empty call id — the expected result for a swarm, which the reference states outright at
+   `CallService.kt:316` — the daemon creates the conference, attaches the host and binds audio,
+   and the swarm receives `activeCalls=1`. Our client binds it through
+   `subscribeToHostedConference` and the watchdog correctly stays quiet.
+
+   The other half does not exist. `onActiveCallsChanged` reaches `ConversationFacade` and stops
+   there: nothing in `ui/` renders it outside `CallScreen`'s in-call picker. The reference puts
+   "Ongoing call" on the conversation list row (`SmartListViewHolder.kt:116`), which is how a
+   member finds the call and joins.
+
+   The telling detail: **`ongoing_call` is in our `values/strings.xml` and translated into 95
+   locales, and no Kotlin anywhere in jami-kmp references it.** The string was resampled; the
+   feature behind it never was. So a group call today is a call the host can hold alone — on two
+   phones it looks like the callee "hanging up on its own", because nothing actionable ever
+   appears and the row goes quiet when the host leaves.
+
+   **CLOSED 2026-12-31** (`5e354d9c`, `84457b94`), verified on both phones. The conversation row
+   shows "Ongoing call", the chat gets a tappable strip, and both are spoken. Proof from the
+   host's daemon, which is the part no amount of reading could settle:
+
+       [conf:1668409559499706] Adding call 2966162663169445
+       [conf:1668409559499706] Binding participant audio: 2966162663169445 with 1 streams
+
+   One conference, two devices. The joiner's `placeCall` returns a **real call id** where the
+   host's returns an empty string — that asymmetry is how you tell joining from hosting.
+
+   Two things the hardware taught that the gap above got wrong:
+
+   - **There is no join API, and none was needed.** Joining *is* placing a call to the
+     conversation; the daemon attaches the caller to the running conference. The reference's
+     `ongoing_call_pane` (`ConversationPresenter.clickOnGoingPane` → `mConversation?.currentCall`)
+     is "return to the call you are in", not "join someone else's". Our call button already did
+     the right thing. The join was never missing — only the announcement was.
+   - **Announcing it uncovered a crash that made group calls impossible anyway.** The host
+     received a joining member as an ordinary incoming call and tried to post a second CallStyle
+     notification for it; Android 14+ refuses one not backed by a foreground service, the throw
+     landed on an unhandled dispatcher, and the host process died the moment anyone joined. It
+     read on the phones as the host "hanging up by itself", and the joiner got SIP 481 because
+     the far end genuinely had gone. Fixed in `84457b94`. Nothing had ever reached this fault
+     because nobody had ever been able to join a group call to trigger it.
+
+   Still open, each small and separate:
+
+   - The host posts a *separate* per-call notification for a member joining a conference it
+     already hosts. `84457b94` makes it harmless (a logged refusal) rather than correct.
+   - **Returning** to an ongoing call from the chat. The reference has it via
+     `goToCallActivity(conf.id)`; our call screen only knows how to place a call, not attach to a
+     running one, so the strip is hidden from whoever is already in the call rather than offering
+     a way back. Half-building this is how the regression below returns.
+
+   Recorded because it cost a working call: while implementing this, the strip was shown to the
+   host too. Tapping it placed a second call into a conference this device already hosted, the
+   daemon refused the re-attach ("Invalid conference state in attach participant: current
+   ACTIVE_ATTACHED") and **destroyed the conference**. `Conversation.currentCall`, not the
+   announcement, is what says whether *this* device is in the call; conflating the two turns a
+   join button into a hangup button.
+
+
+2. **~~No bounded image cache~~ — CLOSED 2026-12-31, the day it was filed, with Coil 3.**
+   Measured on the same Pixel 7a and the same 17-image conversation that produced the gap: peak
+   PSS 421 -> 330 MB, and under continued scrolling it now *falls* (330 -> 310) where it used to
+   climb (381 -> 421). That fall is the whole point — the cache evicts.
+
+   One shared `ImageLoader`, bounded at 15% of available memory rather than Coil's 25% default,
+   because this app also runs a daemon and must survive a video call on the same heap. Chat
+   bubbles and both grids use `AsyncImage`, which sizes each decode from its own layout
+   constraints, so the hand-picked pixel caps are gone. Two sites stayed hand-rolled on purpose:
+   video thumbnails need a platform metadata retriever Coil does not cover in common code, and
+   the viewer zooms to 8x so it cannot size from layout — showing one picture at a time, it was
+   never what accumulated.
+
+   **Still true, and smaller:** a critical trim-memory does not release the textures (Graphics
+   holds at 118 MB). Bounded growth was the defect; prompt release under pressure was not, and
+   the app now survives the case that killed it. Worth revisiting only if memory bites again.
+
+   (Original entry: **decoded pictures are never evicted.**
+   Image bitmaps are decoded by hand in a `LaunchedEffect` and held by `remember(path)` at four
+   sites (chat bubbles, gallery tiles, Files tiles, the viewer). Nothing bounds the total and
+   nothing evicts: on a Pixel 7a, scrolling a 17-image conversation drove Graphics memory to
+   161 MB, where it **stayed through a critical trim-memory**. Heap memory is released properly;
+   textures are not.
+
+   This is the remainder of the crash fixed in `32315804`. Decoding at preview size (that commit)
+   cut the per-image cost by roughly an order of magnitude and stopped the low-memory killer
+   reaping the app, which is why this is a gap rather than an emergency. But cost per image times
+   an unbounded count is still unbounded, so a long enough image-heavy conversation will grow
+   until it is killed again.
+
+   The fix is a shared bitmap cache with LRU eviction and a memory bound, keyed by path and
+   requested size, replacing the per-composable `remember`. That is what Coil does, and why most
+   Compose apps use it rather than hand-rolled decoding — the project already lists
+   `coil-compose` knowledge as available tooling. Decide between adopting Coil 3 (KMP-capable,
+   handles the Skia platforms too) and writing a small bounded cache behind the existing
+   `toPreviewImageBitmap` call sites; the second keeps the dependency count down and is a day's
+   work, the first is less code and better tested.)
+
+3. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
    CI-green; see `plan_feeds.md` and `verification-queue.md` entry 14. The analysis below was
    right that it was unblocked and right about the single daemon entry point. It was wrong in one
    way worth recording: it assumed the work was *resampling* upstream. Two of the six phases found
@@ -113,14 +213,14 @@ so the next reader can disagree cheaply.
    (`startFeedConversation`, present in the bindings and exported by the installed library) plus
    conversation-preference handling. The UI is six upstream commits old and can be resampled the
    way this project resamples everything else. This is the largest piece of ready-to-build work.)
-2. **Contact lists — blocked on the library, not on effort.** `getContactMetadata` and
+4. **Contact lists — blocked on the library, not on effort.** `getContactMetadata` and
    `setContactMetadata` are **absent from jami-kmp's 712 bindings and absent from the 507
    library's exports**. Nothing can be built against them here until the daemon moves. Note also
    that building it from November's punch list as written would use the wrong name and the wrong
    storage key: upstream renamed `labels` to `lists` and aligned the key with Qt in this window.
-3. **Message threads — open, unstarted.** Zero files in jami-kmp reference `threadId` or a thread
+5. **Message threads — open, unstarted.** Zero files in jami-kmp reference `threadId` or a thread
    state; upstream has three plus a threading test.
-4. **Plugin system — still a product decision, not a technical one.** It is 20 of the 41
+6. **Plugin system — still a product decision, not a technical one.** It is 20 of the 41
    API-difference entries and so dominates any naive reading of the gap, while being a single
    question: are plugins wanted on mobile at all? `doc/plan_plugin_system.md`.
 
@@ -192,11 +292,54 @@ write-up in `daemon-upgrade.md` → "What moving to 509 means"; library archived
 So § C's shape is confirmed from the library rather than inferred: feeds ready now, contact lists
 behind one scoped bump that buys exactly that feature and two callbacks.
 
+### F.1 A torn-down conference stops the peer from calling again — daemon, not client
+
+**Found on two phones 2026-12-31, reproducible, and outside anything we can fix in Kotlin.**
+
+After a group call ends, the next join from the same peer is never answered. The joiner's daemon
+asks for a SIP channel and the host's daemon **logs nothing at all** — the request does not
+reach it. The two calls are otherwise identical:
+
+| | first join 14:52:44 | second join 14:52:59 |
+|---|---|---|
+| `placeCall` | returns a call id | returns a call id |
+| `Ask <device> for a new SIP channel` | sent | sent |
+| host answers | **~120 ms** | **never** |
+| result | CONNECTING → RINGING → CURRENT in 331 ms | no state change, ever |
+
+Between them the first call ended with `HUNGUP 487`, the host tearing down the conference.
+
+What rules out the obvious explanations:
+
+- **Not the network.** It reproduces with both phones on the same WiFi, and it reproduced
+  identically when one was on mobile data. Switching changed nothing.
+- **Not connectivity in general.** Messaging between the two devices keeps working throughout —
+  a text message arrives from the host four seconds before the failing join. Only the SIP
+  channel is unserved.
+- **Not a stale announcement.** The swarm announces the correct conference and the correct host
+  device, freshly, each time; the joiner dials exactly the right device. (This was mistaken for
+  a stale entry at first, by reading device ids out of logs where each phone mostly prints its
+  *peer's* id.)
+- **Not `No channeled socket with this peer`.** That warning appears on the successful join too,
+  0.7 s before it connects. It means there is no cached socket, not that opening one failed.
+
+So something in the host daemon's connection manager stops serving SIP channel requests for a
+peer once a conference with that peer has been destroyed. Restarting the app does not clear it;
+the devices re-establish channels on their own several minutes later.
+
+**What the client does about it:** nothing, except fail honestly. A group-call join now gives up
+after `FALLBACK_TIMEOUT_MS` and reports the failure, where it used to sit on "Calling…"
+indefinitely with no connection, no error and no timeout.
+
+**Before investing further, try a newer daemon.** We run the library from the official cx.ring
+**507** APK (see above). This may already be fixed upstream; that check is cheap and comes first.
+If it is not, it needs reporting against jami-daemon with the trace above, not more client work.
+
 ## Punch list
 
 | # | Item | Blocked by | Size |
 |---|---|---|---|
-| 1 | **Feeds** — resample upstream's six commits | nothing | large |
+| 1 | ~~Feeds~~ | **done 2026-12-28**, see § C.3 | — |
 | 2 | ~~Extract and verify the cx.ring 509 library~~ | **done 2026-12-28** | — |
 | 3 | **Message threads** | nothing | medium |
 | 4 | **Bodo (`brx`) and Odia (`or`) locales** | nothing | trivial |
@@ -204,6 +347,7 @@ behind one scoped bump that buys exactly that feature and two callbacks.
 | 6 | **Contact lists** (as `lists`, with Qt's key) | the 509 bump — scoped, see below | medium |
 | 7 | **Plugin system** | a product decision | large |
 | 8 | Android-17 backup hardening | the AGP 9 stage (needs a Mac) | small |
+| 9 | **Daemon: re-open a SIP channel after a conference ends** | § F.1 — try a newer daemon first | unknown |
 
 Not in this list, deliberately: **Android TV**, which is a standing decision from 2026-12-12 with
 its own plan (`doc/plan_tv.md`) and is not a parity gap — upstream's TV surface is long-standing

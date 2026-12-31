@@ -23,6 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import net.jami.ui.utils.newJamiImageLoader
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import net.jami.di.getViewModel
@@ -46,6 +50,15 @@ import net.jami.utils.Log
 @Composable
 fun JamiApp() {
     Log.i("JAMI_KOIN_APP", "JamiApp composable entered — about to resolve AppSettingsViewModel")
+
+    // One bounded, evicting image cache for the whole app. setSafe is a no-op if a loader is
+    // already set, so re-entering this composable cannot replace a live cache. See
+    // [newJamiImageLoader] for why the bound matters more than the loader does.
+    val platformContext = LocalPlatformContext.current
+    remember(platformContext) {
+        SingletonImageLoader.setSafe { newJamiImageLoader(platformContext) }
+    }
+
     val appSettingsViewModel = getViewModel<AppSettingsViewModel>()
     val appSettingsState by appSettingsViewModel.state.collectAsState()
 

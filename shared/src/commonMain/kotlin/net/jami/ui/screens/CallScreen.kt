@@ -162,6 +162,7 @@ import net.jami.ui.viewmodel.InCallMessageUi
 import net.jami.ui.viewmodel.CallStats
 import androidx.compose.ui.text.font.FontFamily
 import net.jami.ui.components.ConferenceParticipantsSheet
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 // ==================== Public entry points ====================
@@ -900,7 +901,17 @@ private fun AudioCallBackground(
                 is CallMode.Outgoing -> stringResource(Res.string.call_outgoing)
                 is CallMode.OnHold -> stringResource(Res.string.call_on_hold)
                 is CallMode.OnGoing -> if (state.isConference)
-                    "${state.participantCount} participants"
+                    // participantCount is the daemon's list of *remote* participants, which
+                    // does not include us — so the host sitting alone in a conference read
+                    // "0 participants", and host plus one joiner read "1 participants". The
+                    // count the user is looking for includes themselves. The string was also
+                    // hardcoded English with no plural form, and stayed English on a German
+                    // phone while every label around it was translated.
+                    pluralStringResource(
+                        Res.plurals.call_participant_count,
+                        state.participantCount + 1,
+                        state.participantCount + 1,
+                    )
                 else stringResource(Res.string.call_human_state_current)
                 is CallMode.Ended -> stringResource(
                     when (state.missingInput) {

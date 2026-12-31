@@ -337,7 +337,20 @@ private fun MainNavigation(needsMigration: Boolean) {
         callService.callUpdates.collect { call ->
             if (call.isIncoming && call.callStatus == Call.CallStatus.RINGING) {
                 val callId = call.daemonId ?: return@collect
-                if (navController.currentDestination?.route?.startsWith("call/view/") != true) {
+                // Not while a call screen is already up — either of them, which is why this
+                // tests "call/" and not just the incoming route "call/view/".
+                //
+                // A member joining a group call reaches the host as an ordinary incoming call,
+                // 650ms before the daemon attaches it to the conference, so there is nothing on
+                // it yet to recognise a joiner by. The host was sitting on the outgoing call
+                // screen ("call/…"), which this guard did not cover, so every join threw the
+                // host off its own conference and onto a 1:1 screen for the joiner — showing
+                // their raw 40-hex Jami ID in place of the group (two phones, 2026-12-31).
+                //
+                // Hijacking a call in progress to present another one is wrong even when it is
+                // a real second caller. Answering one is still handled, by `showCall` from the
+                // incoming screen (call waiting, I10) — that is a user's choice, not this.
+                if (navController.currentDestination?.route?.startsWith("call/") != true) {
                     navController.navigate(Screen.ViewCall.createRoute(callId)) {
                         launchSingleTop = true
                     }
@@ -649,6 +662,13 @@ private fun MainNavigation(needsMigration: Boolean) {
             ConversationDetailsScreen(
                 conversationId = conversationId,
                 onBack = { navController.popBackStack() },
+                // Without this the audio and video buttons on the details screen kept the
+                // no-op default and did nothing at all (seen on a device, 2026-12-31).
+                onCallClick = { contactId, isVideo ->
+                    navController.navigate(
+                        Screen.Call.createRoute(contactId, isVideo, conversationId)
+                    )
+                },
                 onOpenDocument = { accountId, convId, documentId, name ->
                     Screen.CollabEditor.pendingName = name
                     navController.navigate(Screen.CollabEditor.createRoute(accountId, convId, documentId))

@@ -971,11 +971,8 @@ class ConversationFacade(
                         applyDaemonMember(account, conversation, member)
                     }
 
-                    // Set title if available
-                    val title = info["title"]
-                    if (!title.isNullOrEmpty()) {
-                        conversation.setProfile(Profile(title, null))
-                    }
+                    // The swarm's own profile — title, photo and description.
+                    applyConversationProfile(conversation, info)
 
                     // Preferences live in the swarm, so another device may have changed them
                     // while this one was away.
@@ -1363,8 +1360,33 @@ class ConversationFacade(
         }
     }
 
+    /**
+     * Detach a finished conference from its conversation.
+     *
+     * [CallService.onConferenceRemoved] drops the conference from its own map and marks it OVER,
+     * but the `Conference` the conversation holds is a different reference and was never taken
+     * off it. For an ordinary call that did not show, because `removeConference` also runs when
+     * the last *participant call* ends. A hosted group call has no participant call for the host
+     * — the host is attached, not a participant — so nothing ever cleared it and
+     * `Conversation.currentCall` stayed non-null for the life of the process.
+     *
+     * That stale conference is read as "this device is in a call". After the group-call guard
+     * landed (`5e354d9c`) it had teeth: the chat hid its call buttons while a call was in
+     * progress, so once a group call ended the buttons never came back and **no further call
+     * could be placed at all, in either direction** (two phones, 2026-12-31).
+     */
     private fun onConfStateChange(conference: Conference) {
-        Log.d(TAG, "onConfStateChange: ${conference.id}")
+        Log.d(TAG, "onConfStateChange: ${conference.id} state=${conference.state}")
+        if (conference.state?.isOver != true) return
+        val account = accountService.getAccount(conference.accountId) ?: return
+        // By conversation id when the conference carries one, else by looking for whoever holds
+        // it. The id has been null here before, and a conference nobody detaches is read as
+        // "this device is in a call" for the life of the process.
+        val conversation = conference.conversationId?.let { account.getSwarm(it) }
+            ?: account.getConversations().firstOrNull { it.getConference(conference.id) != null }
+            ?: return
+        conversation.removeConference(conference)
+        Log.d(TAG, "onConfStateChange: detached ended conference ${conference.id} from ${conversation.uri.rawRingId}")
     }
 
     // ==================== Helper Functions ====================
@@ -1576,10 +1598,7 @@ class ConversationFacade(
         // -> OneToOne), as the reference does.
         val newMode = if (existing != null && existing.mode != mode) mode else null
 
-        val title = info["title"]
-        if (!title.isNullOrEmpty()) {
-            conversation.setProfile(Profile(title, null))
-        }
+        applyConversationProfile(conversation, info)
 
         // Members first, so conversation.contact is resolvable when conversationStarted() runs.
         try {
@@ -1893,9 +1912,9 @@ class ConversationFacade(
      * Called when messages are found from search.
      * Delegates task resolution to AccountService, then emits the conversation event.
      */
-    internal fun onMessagesFound(messageId: Int, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
-        Log.d(TAG, "onMessagesFound: $conversationId found=${messages.size}")
-        accountService.onMessagesFound(messageId.toLong(), accountId, conversationId, messages)
+    internal fun onMessagesFound(messageId: Long, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
+        Log.d(TAG, "onMessagesFound: id=$messageId $conversationId found=${messages.size}")
+        accountService.onMessagesFound(messageId, accountId, conversationId, messages)
         scope.launch {
             _conversationEvents.emit(ConversationEvent.MessagesFound(accountId, conversationId, messages))
         }
@@ -2144,6 +2163,32 @@ class ConversationFacade(
     }
 
     /**
+     * Apply a swarm's stored profile — title, photo and description — from the daemon's
+     * `conversationInfos` map.
+     *
+     * Both places that read that map used to take the title alone and pass `null` for the avatar,
+     * so a group or feed photo existed only in memory, put there by a live
+     * ConversationProfileUpdated callback, and was gone at the next launch. The map has carried
+     * all three fields the whole time. A conversation with a photo but no title also got no
+     * profile at all, because the guard tested the title only.
+     */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    private fun applyConversationProfile(conversation: Conversation, info: Map<String, String>) {
+        val title = info["title"]
+        val description = info["description"]?.ifEmpty { null }
+        val avatar = info["avatar"]?.ifEmpty { null }?.let {
+            try {
+                kotlin.io.encoding.Base64.decode(it)
+            } catch (e: Exception) {
+                Log.w(TAG, "applyConversationProfile: undecodable avatar on ${conversation.uri.rawRingId}", e)
+                null
+            }
+        }
+        if (title.isNullOrEmpty() && avatar == null && description == null) return
+        conversation.setProfile(Profile(title, avatar, description))
+    }
+
+    /**
      * Called when conversation profile is updated.
      */
     internal fun onConversationProfileUpdated(accountId: String, conversationId: String, profile: Map<String, String>) {
@@ -2165,6 +2210,9 @@ class ConversationFacade(
             }
         } ?: conversation.profileFlow.value.avatar
         conversation.setProfile(Profile(title, avatar, description))
+        scope.launch {
+            _conversationEvents.emit(ConversationEvent.ConversationProfileUpdated(accountId, conversationId))
+        }
     }
 
     /**
@@ -2251,7 +2299,14 @@ class ConversationFacade(
      * Called when active calls in a conversation change.
      */
     internal fun onActiveCallsChanged(accountId: String, conversationId: String, activeCalls: List<Map<String, String>>) {
-        Log.d(TAG, "onActiveCallsChanged: $conversationId calls=${activeCalls.size}")
+        // The device of each announced call, not just how many there are. A join dials the
+        // device the swarm names as hosting, so a stale entry sends it to the wrong phone —
+        // a device that hosted earlier and is no longer in the call, which can be *this* one.
+        // Without the ids in the log that is invisible: the count looks perfectly normal.
+        Log.d(TAG, "onActiveCallsChanged: $conversationId calls=${activeCalls.size} " +
+            activeCalls.joinToString(prefix = "[", postfix = "]") {
+                "conf=${it["id"]} uri=${it["uri"]} device=${it["device"]}"
+            })
 
         val account = accountService.getAccount(accountId) ?: return
         val conversation = account.getSwarm(conversationId) ?: return
@@ -2501,6 +2556,18 @@ data class ConversationList(
  * Events emitted by ConversationFacade for daemon callbacks.
  */
 sealed class ConversationEvent {
+    /**
+     * A swarm's own profile changed — its title, photo or description.
+     *
+     * Emitted so the conversation list can redraw. Without it a profile change reached the model
+     * and nothing asked the list to look again, so a new group or feed photo (and a rename)
+     * stayed invisible there until some unrelated event forced a reload.
+     */
+    data class ConversationProfileUpdated(
+        val accountId: String,
+        val conversationId: String
+    ) : ConversationEvent()
+
     data class ConversationReady(
         val accountId: String,
         val conversationId: String

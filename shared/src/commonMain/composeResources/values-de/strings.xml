@@ -564,6 +564,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="filter_all">Alle</string>
     <string name="filter_unread">Ungelesen</string>
     <string name="filter_groups">Gruppen</string>
+    <string name="filter_images">Bilder</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_audio">Audio</string>
+    <string name="filter_documents">Dokumente</string>
+    <string name="files_tab_empty">Noch keine geteilten Dateien</string>
+    <string name="files_tab_no_match">Keine Dateien dieser Art</string>
     <string name="emoji_picker_title">Reaktion hinzufügen</string>
     <string name="emoji_picker_search">Emoji suchen</string>
     <string name="emoji_picker_recent">Zuletzt verwendet</string>

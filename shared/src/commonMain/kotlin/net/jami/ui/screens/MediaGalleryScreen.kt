@@ -61,20 +61,28 @@ import net.jami.ui.components.mediaSharedKey
 import net.jami.ui.components.sharedMediaElement
 import net.jami.di.getViewModel
 import net.jami.ui.theme.JamiTheme
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import okio.Path.Companion.toPath
 import net.jami.ui.utils.extractVideoThumbnail
 import net.jami.ui.utils.toImageBitmap
-import net.jami.ui.navigation.pagedImagePaths
-import net.jami.ui.viewmodel.ChatViewModel
-import net.jami.ui.viewmodel.MessageItem
-import net.jami.ui.viewmodel.MessageType
+import net.jami.ui.viewmodel.ConversationFileItem
+import net.jami.ui.viewmodel.ConversationFilesViewModel
+import net.jami.ui.viewmodel.FileKind
 import net.jami.utils.FileUtils
 
 /**
  * Grid of all image/video attachments shared in a conversation.
  *
- * Reuses [ChatViewModel] for the message history query (filtered down to completed
- * picture/video transfers) rather than a dedicated ViewModel, mirroring how
- * [ChatScreen] already loads the conversation.
+ * Backed by [ConversationFilesViewModel], which asks the daemon for the conversation's whole
+ * transfer history. It used to filter [ChatViewModel]'s loaded message list instead, which meant
+ * the grid only ever showed the history the chat had paged in: right on a short conversation,
+ * short by an unknowable amount on a long one, and never visibly wrong. Details screen and
+ * gallery now answer that question from the same place.
+ *
+ * The gallery stays pictures-and-videos-only — its tiles open a viewer that can do nothing with a
+ * PDF. The details screen's Files tab shows every kind.
  *
  * @param conversationId The conversation whose shared media to display.
  * @param onBack Called when the user navigates back.
@@ -90,16 +98,16 @@ fun MediaGalleryScreen(
     onImageClick: (filePath: String, imagePaths: List<String>) -> Unit = { _, _ -> },
     onVideoClick: (filePath: String, fileName: String) -> Unit = { _, _ -> },
 ) {
-    val viewModel = getViewModel<ChatViewModel>()
+    val viewModel = getViewModel<ConversationFilesViewModel>()
     val state by viewModel.state.collectAsState()
 
     LaunchedEffect(conversationId) {
-        viewModel.loadConversation(conversationId)
+        viewModel.load(conversationId)
     }
 
-    val mediaItems = state.messages.filter {
-        it.type == MessageType.Transfer && it.destinationPath != null && (it.isPicture || it.isVideo)
-    }
+    // Only what this device can actually open: a transfer nobody downloaded has no bytes to show.
+    val mediaItems = state.files.filter { it.hasPreview }
+    val imagePaths = mediaItems.filter { it.kind == FileKind.Images }.mapNotNull { it.localPath }.distinct()
 
     Scaffold(
         topBar = {
@@ -141,8 +149,9 @@ fun MediaGalleryScreen(
                     MediaGalleryTile(
                         item = item,
                         onClick = {
-                            val path = item.destinationPath ?: return@MediaGalleryTile
-                            if (item.isVideo) onVideoClick(path, item.text) else onImageClick(path, pagedImagePaths(state.messages))
+                            val path = item.localPath ?: return@MediaGalleryTile
+                            if (item.kind == FileKind.Videos) onVideoClick(path, item.displayName)
+                            else onImageClick(path, imagePaths)
                         },
                     )
                 }
@@ -153,7 +162,7 @@ fun MediaGalleryScreen(
 
 @Composable
 private fun MediaGalleryTile(
-    item: MessageItem,
+    item: ConversationFileItem,
     onClick: () -> Unit,
 ) {
     Box(
@@ -164,29 +173,22 @@ private fun MediaGalleryTile(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (item.isPicture) {
-            var imageBitmap by remember(item.destinationPath) { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(item.destinationPath) {
-                val path = item.destinationPath ?: return@LaunchedEffect
-                imageBitmap = withContext(Dispatchers.Default) {
-                    FileUtils.readBytes(path)?.toImageBitmap()
-                }
-            }
-            val bitmap = imageBitmap
-            if (bitmap != null) {
-                Image(
-                    bitmap = bitmap,
+        if (item.kind == FileKind.Images) {
+            val path = item.localPath
+            if (path != null) {
+                // Coil decodes to this tile's constraints and keeps the result in the app's one
+                // bounded cache, so scrolling a long gallery evicts rather than accumulates.
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalPlatformContext.current)
+                        .data(path.toPath())
+                        .build(),
                     contentDescription = stringResource(Res.string.content_desc_media_thumbnail),
                     modifier = Modifier
                         .fillMaxSize()
                         // The grid is the other place a full-screen image can be opened from,
                         // so a tile is a shared element too — same key as the viewer and as the
                         // chat bubble showing the same file.
-                        .then(
-                            item.destinationPath
-                                ?.let { Modifier.sharedMediaElement(mediaSharedKey(it)) }
-                                ?: Modifier
-                        ),
+                        .sharedMediaElement(mediaSharedKey(path)),
                     contentScale = ContentScale.Crop,
                 )
             } else {
@@ -196,9 +198,9 @@ private fun MediaGalleryTile(
             // First frame, as the chat bubble shows it (extractVideoThumbnail), under the play icon
             // that marks the tile as a video. Black with the icon alone until the frame is ready,
             // or if the file has none to give.
-            var thumbnail by remember(item.destinationPath) { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(item.destinationPath) {
-                thumbnail = item.destinationPath?.let { extractVideoThumbnail(it) }
+            var thumbnail by remember(item.localPath) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(item.localPath) {
+                thumbnail = item.localPath?.let { extractVideoThumbnail(it) }
             }
             thumbnail?.let {
                 Image(

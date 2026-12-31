@@ -53,7 +53,18 @@ are best checked together, and a pass on one is not a pass on the others.
 
 ## B. Things that could never have worked before the fix
 
-These are the two where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
+These are the ones where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
+
+- **The outgoing camera follows a camera switch (Android).** Until 2026-12-31 `switchCamera()`
+  only flipped the local preview; the daemon's call input stayed bound to the camera id chosen when
+  video was turned on, which is always the front one, so the peer received the front camera however
+  often the button was pressed. It now renegotiates the video source. **This cannot be covered by a
+  test**: `HardwareService` is an `expect class`, and every actual a test host can reach has no
+  camera and returns null from `changeCamera`, so only the guards are pinned
+  (`CallViewModelTest.switchCameraWithVideoOffDoesNotRenegotiate`). On two phones in a video call,
+  press switch-camera and check **on the far end** that the image changes; then with video off,
+  press it and check video stays off; then during a screen share, press it and check the share
+  survives. iOS never had the bug and should be re-checked once for a regression.
 
 - **Screen sharing on Android 14+.** From API 34 the platform refuses to redeem a capture consent
   token unless a `mediaProjection` foreground service is already running. Neither the permission
@@ -68,6 +79,221 @@ These are the two where the fix is load-bearing rather than cosmetic, so a verdi
   unverified. Add a contact, type immediately, and kill the app before the peer joins; the message
   must arrive once the conversation goes live. See `doc/stabilization-findings-2026-09-04.md`
   (F1/F4).
+
+## B2. Added 2026-12-31 — small, and all on the conversation details screen
+
+### Verified on hardware 2026-12-31 (Pixel 7a API 37, Pixel 2 API 30, both on `50a85f17` + the two fixes below)
+
+Driven with `scripts/uiprobe`; screenshots read directly. **Two defects were found that no unit
+test could have caught, and they had been hiding each other** — see `8d5da450` and `f6b18673`.
+
+- **PASS — three-state presence.** All three states visible at once on both phones: a connected
+  peer green, `marco203` and `MyMacTest` amber (announced, not connected), feeds/groups and
+  offline contacts no dot, own account green. The amber state is exactly the case that used to
+  render green, so the original report ("still showing green after the phone was shut down") is
+  answered. Green and amber were separately confirmed by the user in use.
+  See "The dot that never goes out" below for the one part left open.
+- **PASS — 40dp row avatar and its dot.** Judged by eye from screenshots: the dot is findable at a
+  glance at 420dpi on both phones, and offline rows carry no dot.
+- **PASS — no Documents tab in a feed, with a control.** `Probe Feed` offers Details / Dateien /
+  Mitglieder only. The group `thanksGroup` and a 1:1 both still offer `Dokumente`, so it is hidden
+  for feeds alone and not everywhere.
+- **PASS — a follower's view of a feed, with a control.** On the Pixel 2 (member) `Probe Feed` has
+  no composer at all: no card, no read-only notice, no overflow button. On the Pixel 7a (poster)
+  the composer is present — and carries no "Chat-Erweiterungen" item, so the plugin gate holds.
+- **PASS — the Files tab, after two fixes.** A feed listed a video with its extracted thumbnail and
+  play badge, an image, and an audio row with its size; a 1:1 listed two images, one as a generic
+  tile because it is not downloaded here (the documented `hasPreview` rule, seen in the wild). The
+  chips offer only the kinds present, and tapping `Videos` narrowed the grid.
+- **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Placing calls with
+  them was confirmed separately later the same day — see the call-buttons entry below.
+- **NOT TESTED, left for a session together:** section C's Bluetooth routing, and the media
+  gallery's *depth* against a conversation that has more media than the chat pages in. (The camera profile photo, the feed/group photo and the call buttons — 1:1
+  and group — were all since covered by the user; the group call turned up gap C.1.)
+- **No sign of either chat bug.** Neither `no conversationLoaded within` nor
+  `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
+  evidence, not evidence of absence — both are intermittent and neither was provoked.
+
+
+Written and unit-tested where a unit test can reach; none of it has been looked at on a phone.
+
+- **PASS 2026-12-31 (user-tested, traced in both daemons) — the audio and video call buttons on
+  contact details**, from a **1:1**. They had been wired to a default no-op callback and did
+  nothing at all. Both now place a real call that reaches the far device:
+
+  | | caller (Pixel 7a) | callee (Pixel 2) | outcome |
+  |---|---|---|---|
+  | Audio | `2799471970325106`, `mediaCount=1` | `5931988079367479` rang | declined, `code=603` |
+  | Video | `8700667931137334`, `mediaCount=2` | `6642841589762421` | answered, `status=CURRENT` ~15s |
+
+  The video call established media rather than only ringing, so this covers the whole path and
+  not just the button. Worth recording explicitly: the **audio** button offers `mediaCount=1` and
+  starts no camera — the `type [VIDEO] ... source [camera://1]` line in a shared logcat belongs
+  to the video call, and mistaking the two looks exactly like an audio call switching the camera on.
+
+  **The group path, tested the same day: the host half passes, the member half does not exist.**
+  Audio from a group's details screen placed the call correctly on the conversation id
+  (`mediaCount=1`); the daemon created conference `5493038588182691`, attached the host, bound
+  audio and announced `activeCalls=1` to the swarm; our client bound it and the hosted-conference
+  watchdog correctly stayed quiet. The host hung up deliberately after ~11s and the teardown was
+  clean.
+
+  What is missing is the **other members' way in**: a group call rings nobody, so a member must
+  join an announced call, and we render nothing to join from. `ongoing_call` is translated into 95
+  locales and referenced from no Kotlin in the project. Recorded as gap C.1 in
+  `gap-analysis-2026-12.md` — it is a missing feature, not a verification verdict, so it does not
+  belong on this list.
+- **The Files tab** (contacts, groups and feeds — one screen, so one grid). It was a hardcoded
+  "You have no documents yet." Check: files that were never downloaded appear as named cells;
+  pictures and videos that were downloaded show a thumbnail; the kind chips narrow the grid; a
+  conversation with no files says so rather than spinning. Feeds especially — a feed's posts carry
+  the media that first made this visible.
+- **The media gallery** now reads the same daemon search instead of the chat's loaded history, so
+  it should list media older than whatever the chat has paged in.
+
+  **Partly checked 2026-12-31.** The gallery opens, runs the daemon search and renders what it
+  finds — and its token was `2623607489`, above 2^31, so it was subject to the same dropped-answer
+  bug as the Files tab until that morning. **The depth question is still open**: it was tried on a
+  conversation holding two files whose history had been cleared, where the chat already showed
+  everything (`found=2`). Proving the gallery reaches *past* the chat's paged-in history needs a
+  conversation with real depth.
+
+  **Deliberate divergence, decided by the user 2026-12-31 — do not "fix" this.** Our gallery
+  filters `hasPreview` (`MediaGalleryScreen.kt:105`), so media not downloaded to this device is
+  not listed; downloading it makes it appear. The reference does not filter — the `&& i.isComplete`
+  in `ConversationGalleryFragment.kt:62` is commented out on purpose, so it lists media whether or
+  not it is local. Ours was raised as an unintended divergence and kept on purpose: the behaviour
+  is predictable, and the Files tab already lists the un-downloaded files as named tiles, so
+  nothing is unreachable.
+- **PASS 2026-12-31 (user-tested) — a feed's photo, end to end**, and a group's, which took the
+  same path. Three separate defects fed the one symptom ("shows in the details screen, nowhere
+  else, gone after a restart"): it was sent unscaled, the daemon's stored profile was never read
+  back at launch, and neither the conversation list nor the chat header ever consulted the swarm
+  profile. All three are answered: the photo reaches the conversation list row and the chat
+  header, survives a restart, and arrives on the other device — the last being the part no unit
+  test can reach, and the one that proves the daemon accepted the commit.
+- **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
+  conversation.", no overflow button), and the details screen has no Documents tab. Then check an
+  admin still sees composer, Documents tab and all.
+- **STILL BROKEN, reported again 2026-12-31 on the fixed build — the chat screen's stuck refresh
+  spinner, and the stray "Today" separator.** Both fixes shipped that morning (`b770d99b`,
+  `50a85f17`), and the user saw both symptoms again afterwards. **Treat the diagnosis below as
+  wrong, or at best incomplete: neither fix addressed the real cause.**
+
+  The strongest evidence for that: both fixes log when they engage, and on both phones
+  `loadMore: no conversationLoaded within` and `Unable to attach interaction` have fired **zero**
+  times. So the code paths that were changed are not the ones producing the symptom. (Caveat on
+  that count: the buffers had been cleared earlier the same session, so it covers recent use, not
+  the whole day.)
+
+  What is actually needed next is a **reproduction**, which nobody has yet — it was found by
+  reading, not by triggering, and the fix was shipped on that basis. Worth capturing when it next
+  happens: which conversation, whether it had just been opened or scrolled back, and a logcat
+  taken before the screen is left.
+
+  The original, now-doubted reasoning follows.
+
+  Both were found in
+  source, not reproduced, so what needs watching is whether they stop happening in use — the
+  reporter saw them "from time to time" with no known trigger.
+  For the spinner: a lost `conversationLoaded` callback now gives up after 30s instead of waiting
+  for ever. Watch logcat for `loadMore: no conversationLoaded within` — if that line appears in
+  normal use, the timeout is doing its job but something upstream is dropping callbacks, which is
+  worth its own look.
+  For the ordering: watch for `Unable to attach interaction` with `inserting by timestamp`. That
+  line firing is normal (it means a message arrived whose parent is outside the loaded window);
+  what matters is that the message now appears in date order rather than at the top of the
+  conversation. Note that the conversation list's last-message preview is **not** updated for such
+  a message — a known, documented limit of the fix.
+- **Three-state presence, and whether absence actually becomes visible.** The reported symptom
+  was a green dot surviving the peer's phone being shut down. The cause found in source was that
+  the UI collapsed the daemon's three levels to a boolean, so CONNECTED and AVAILABLE both drew
+  green; that part is fixed and unit-tested. What is **not** established is the premise it rests
+  on: that the daemon promptly reports CONNECTED -> AVAILABLE when a peer's device goes away. No
+  daemon source is checked out here, so this was inferred from the reference's two indicator
+  colours, not read.
+  Test it with two devices: watch the observer's logcat for `onPresenceUpdate` while the other
+  phone is shut down, and note **how long** the flip to amber takes and whether it arrives at all.
+  If no event arrives, the fix is cosmetic and the real defect is upstream of the UI — the dot
+  would then stay amber instead of green, which is less wrong but still wrong. Expect the amber
+  state to outlive the device regardless: nothing in Jami says "this peer is gone", so it persists
+  until the DHT announcement expires.
+- **PASS 2026-12-31 (user-tested) — taking a profile photo with the camera**, newly reachable in
+  two places that only offered the gallery: the account's own avatar (Account settings) and a group
+  or feed avatar (details screen, as admin). Tested **including with the camera permission
+  revoked**, which is the branch that matters and the one that cannot be driven from a script: a
+  refusal leaves the avatar alone instead of wedging the screen or writing an empty photo. The 1:1
+  contact-photo path, which already had capture and now shares the same effect, shows no regression.
+- **Conversation-list avatar at 40dp with a proportional presence dot.** The point of the change is
+  how big it looks, so this one is only answerable by eye: the online dot should be findable at a
+  glance, and an offline contact now shows no dot at all.
+
+### The dot that never goes out — LOW PRIORITY, parked 2026-12-31
+
+Green and amber behave correctly in use. What is unproven is whether a contact ever returns to
+**no dot** once it has been seen.
+
+Two paths can set OFFLINE, and across a full session on both phones **neither ever fired**:
+`newBuddyNotification` arrived only with `status=1` and `status=2`, never `0`, and
+`subscriptionStateChanged` was never called at all. So every dot-less row on screen is at its
+construction-time default, not a state the daemon reported. Nothing has ever travelled back down.
+
+This is most likely **not ours**. The reference calls `setPresence` from exactly one place,
+`Account.presenceUpdate`, driven by that same callback, and its `subscriptionStateChanged` only
+logs — so if the daemon does not send `0`, the official client is stuck on amber too. Our change
+did not create this; it made it visible, by stopping AVAILABLE from borrowing CONNECTED's green.
+The user's own testing agrees the behaviour matches the official client, which is why this is
+parked rather than queued.
+
+Caveat on the evidence: no peer actually left the network during that session, so "never seen"
+is ~40 minutes with nothing to report, not a demonstration that the daemon withholds `0`.
+
+To settle it, if it ever matters: take one phone off the network with
+`adb shell svc wifi disable` + `svc data disable` (reversible over USB), then watch the other's
+logcat for `onPresenceUpdate` for longer than the DHT announcement TTL — 10 minutes at least.
+That single run answers both how fast green drops to amber and whether amber ever clears. If `0`
+never arrives, the honest fix is a client-side staleness rule, not waiting on the daemon.
+
+### Image memory — PASS 2026-12-31, with a bounded follow-up (gap C.2)
+
+The reported symptom was the app dying with many images in a chat. It was not an exception: the
+low-memory killer reaped it, burning 86% kernel CPU, and took Play Services and the Bluetooth
+stack down with it. Cause and fix in `32315804`: every picture was decoded at full resolution.
+
+Measured after the fix on a Pixel 7a, against a conversation holding **17 images**, scrolled end
+to end and back twice — harsher than what killed it:
+
+| stage | TOTAL PSS | Graphics |
+|---|---|---|
+| home screen | 272 MB | 69 MB |
+| chat opened | 303 MB | 89 MB |
+| scrolled through all 17 | 381 MB | 147 MB |
+| scrolled up and down twice more | 421 MB | 161 MB |
+| after a critical trim-memory | 351 MB | 161 MB |
+
+No crash, no `lowmemorykiller` line, and the app gave memory back when asked: native heap
+91 -> 31 MB, Java heap 28 -> 17 MB.
+
+**Followed up the same day — gap C.2 is closed.** A shared Coil 3 loader bounded at 15% of
+available memory replaced the per-composable `remember`. Re-measured identically: peak PSS
+421 -> 330 MB, and under continued scrolling it now falls (330 -> 310) where it used to climb
+(381 -> 421). What remains is that a critical trim does not release the textures (Graphics holds
+at 118 MB) — bounded growth was the defect; prompt release was not.
+
+**The original finding, for the record:** Graphics climbed and never returned — pinned at
+161 MB through a *critical* trim. At the 1024 px cap a chat image is about 3 MB, so seventeen of
+them is ~53 MB; the rest is decoded textures nothing evicts. Each bitmap is held by its own
+`remember(destinationPath)` for as long as the item stays composed, and no bound exists on the
+total. The catastrophic failure is gone; unbounded growth in a long image-heavy chat is not.
+
+**A note on the build, since it cost an hour and will recur.** Two "fixes" that were not:
+`mergeLibDexStandardDebug` failed mid-delete on a locked transform directory, and every later
+build reused the damaged dex, which the app reported as
+`NoClassDefFoundError: net/jami/ui/platform/AppLanguage` — a class with nothing to do with the
+change. `./gradlew clean` did **not** cure it: `org.gradle.caching=true`, so 31 tasks came back
+FROM-CACHE and refilled the damage. Only `rm -rf ~/.gradle/caches/build-cache-1` plus
+`--no-build-cache` did. **The tell is the clock**: a real build of this project is ~2 minutes, so
+a "BUILD SUCCESSFUL in 9s" after a clean means nothing was built. Suspect the cache before the code.
 
 ## C. Audio routing on API ≤30
 
