@@ -107,6 +107,18 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
   conversation.", no overflow button), and the details screen has no Documents tab. Then check an
   admin still sees composer, Documents tab and all.
+- **The chat screen's stuck refresh spinner, and the stray "Today" separator.** Both were found in
+  source, not reproduced, so what needs watching is whether they stop happening in use — the
+  reporter saw them "from time to time" with no known trigger.
+  For the spinner: a lost `conversationLoaded` callback now gives up after 30s instead of waiting
+  for ever. Watch logcat for `loadMore: no conversationLoaded within` — if that line appears in
+  normal use, the timeout is doing its job but something upstream is dropping callbacks, which is
+  worth its own look.
+  For the ordering: watch for `Unable to attach interaction` with `inserting by timestamp`. That
+  line firing is normal (it means a message arrived whose parent is outside the loaded window);
+  what matters is that the message now appears in date order rather than at the top of the
+  conversation. Note that the conversation list's last-message preview is **not** updated for such
+  a message — a known, documented limit of the fix.
 - **Three-state presence, and whether absence actually becomes visible.** The reported symptom
   was a green dot surviving the peer's phone being shut down. The cause found in source was that
   the UI collapsed the daemon's three levels to a boolean, so CONNECTED and AVAILABLE both drew

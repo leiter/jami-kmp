@@ -1580,13 +1580,16 @@ class ChatViewModel(
             val items = history.mapNotNull { interaction ->
                 interactionToMessageItem(interaction)
             }
-            val withSeparators = injectDateSeparators(items)
             // Keep not-yet-echoed sends visible across history rebuilds: in-flight optimistic
             // bubbles, and messages still held in the durable outbox (restored after a restart).
             val inFlight = _state.value.messages.filter { it.id.startsWith("pending-") }
             val held = sendQueue.queued(accountId, conversationId).map { heldBubble(it) }
+            // Separators are injected over the pending bubbles too. They used to be concatenated
+            // after the injection, so a send made just after midnight — the first message of a new
+            // day — had no day separator above it until the daemon echoed it back.
+            val withSeparators = injectDateSeparators(items + inFlight + held)
             _state.value = _state.value.copy(
-                messages = applySequencingTo(applyReadMarkers(withSeparators) + inFlight + held),
+                messages = applySequencingTo(applyReadMarkers(withSeparators)),
                 isLoading = false,
             )
             refreshMessageHold()

@@ -781,8 +781,34 @@ class Conversation(
         }
 
         if (!added) {
-            Log.e("Conversation", "Unable to attach interaction $id with parent ${interaction.parentId} - prepending to history")
-            aggregateHistory.add(0, interaction)
+            // The parent commit is not in the loaded window, so the DAG gives us no position for
+            // this message. It still has a timestamp, so put it where that says.
+            //
+            // It used to go to index 0. A message that arrived today then sat at the very top of
+            // the conversation, ahead of all older history, and `injectDateSeparators` — correct
+            // on a wrong list — drew a "Today" separator as the first row, with older messages
+            // under it and today's real messages still at the bottom. Swarm history is never
+            // re-sorted (`sortHistory` excludes swarms, because order is meant to come from the
+            // DAG), so one bad insert survived until the conversation was rebuilt from scratch.
+            //
+            // The reference drops the message from the list here and keeps it only in `messages`,
+            // which trades a visibly wrong position for a silently missing message. Ordering by
+            // time keeps it and puts it in a defensible place.
+            //
+            // One known limit: `lastEvent` is deliberately left alone, so if this message is the
+            // newest, the conversation list's preview still shows the previous one until the next
+            // rebuild. That was equally true of both earlier behaviours.
+            val successor = aggregateHistory.indexOfFirst { it.timestamp > interaction.timestamp }
+            val index = if (successor < 0) aggregateHistory.size else successor
+            Log.w(
+                "Conversation",
+                "Unable to attach interaction $id with parent ${interaction.parentId} - " +
+                    "inserting by timestamp at $index of ${aggregateHistory.size}"
+            )
+            aggregateHistory.add(index, interaction)
+            // The old code did not announce this at all, so the row appeared only on the next
+            // full rebuild of the list.
+            _updatedElements.emit(Pair(interaction, ElementStatus.ADD))
         }
     }
 
