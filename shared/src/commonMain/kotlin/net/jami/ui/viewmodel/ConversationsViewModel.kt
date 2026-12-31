@@ -200,6 +200,9 @@ class ConversationsViewModel(
                     is ConversationEvent.ConversationReady,
                     is ConversationEvent.ConversationRemoved,
                     is ConversationEvent.ConversationRequestReceived,
+                    // A group or feed photo, title or description changed — the row draws all
+                    // three, so it has to be redrawn.
+                    is ConversationEvent.ConversationProfileUpdated,
                     // Unread styling after a chat was read, and the end of a facade smartlist
                     // reload (REGISTERED / reconnect) that no other event reports.
                     is ConversationEvent.MessagesRead,
@@ -624,10 +627,14 @@ class ConversationsViewModel(
             val timestamp = lastEvent?.timestamp ?: 0L
             val isRead = lastEvent?.isRead ?: true
 
-            // Load contact avatar (scaled + disk-cached via VCardService)
-            val avatarBytes = contact?.let { c ->
-                vCardService.loadPeerAvatar(accountId, c.uri.rawRingId)
-            }
+            // A group or feed carries its own photo in the swarm profile; only a 1:1 takes its
+            // picture from the peer's vCard. The swarm profile was never consulted here, so a
+            // feed avatar set in the details screen appeared there and nowhere else — the row
+            // kept drawing initials.
+            val swarmAvatar = conversation.profileFlow.value.avatar?.takeIf { it.isNotEmpty() }
+            val avatarBytes = swarmAvatar
+                // Load contact avatar (scaled + disk-cached via VCardService)
+                ?: contact?.let { c -> vCardService.loadPeerAvatar(accountId, c.uri.rawRingId) }
 
             val convId = conversation.uri.rawRingId
             val convSettings = settingsRepository.getConversationSettings(convId)

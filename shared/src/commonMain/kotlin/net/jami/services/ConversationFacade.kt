@@ -971,11 +971,8 @@ class ConversationFacade(
                         applyDaemonMember(account, conversation, member)
                     }
 
-                    // Set title if available
-                    val title = info["title"]
-                    if (!title.isNullOrEmpty()) {
-                        conversation.setProfile(Profile(title, null))
-                    }
+                    // The swarm's own profile — title, photo and description.
+                    applyConversationProfile(conversation, info)
 
                     // Preferences live in the swarm, so another device may have changed them
                     // while this one was away.
@@ -1576,10 +1573,7 @@ class ConversationFacade(
         // -> OneToOne), as the reference does.
         val newMode = if (existing != null && existing.mode != mode) mode else null
 
-        val title = info["title"]
-        if (!title.isNullOrEmpty()) {
-            conversation.setProfile(Profile(title, null))
-        }
+        applyConversationProfile(conversation, info)
 
         // Members first, so conversation.contact is resolvable when conversationStarted() runs.
         try {
@@ -2144,6 +2138,32 @@ class ConversationFacade(
     }
 
     /**
+     * Apply a swarm's stored profile — title, photo and description — from the daemon's
+     * `conversationInfos` map.
+     *
+     * Both places that read that map used to take the title alone and pass `null` for the avatar,
+     * so a group or feed photo existed only in memory, put there by a live
+     * ConversationProfileUpdated callback, and was gone at the next launch. The map has carried
+     * all three fields the whole time. A conversation with a photo but no title also got no
+     * profile at all, because the guard tested the title only.
+     */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    private fun applyConversationProfile(conversation: Conversation, info: Map<String, String>) {
+        val title = info["title"]
+        val description = info["description"]?.ifEmpty { null }
+        val avatar = info["avatar"]?.ifEmpty { null }?.let {
+            try {
+                kotlin.io.encoding.Base64.decode(it)
+            } catch (e: Exception) {
+                Log.w(TAG, "applyConversationProfile: undecodable avatar on ${conversation.uri.rawRingId}", e)
+                null
+            }
+        }
+        if (title.isNullOrEmpty() && avatar == null && description == null) return
+        conversation.setProfile(Profile(title, avatar, description))
+    }
+
+    /**
      * Called when conversation profile is updated.
      */
     internal fun onConversationProfileUpdated(accountId: String, conversationId: String, profile: Map<String, String>) {
@@ -2165,6 +2185,9 @@ class ConversationFacade(
             }
         } ?: conversation.profileFlow.value.avatar
         conversation.setProfile(Profile(title, avatar, description))
+        scope.launch {
+            _conversationEvents.emit(ConversationEvent.ConversationProfileUpdated(accountId, conversationId))
+        }
     }
 
     /**
@@ -2501,6 +2524,18 @@ data class ConversationList(
  * Events emitted by ConversationFacade for daemon callbacks.
  */
 sealed class ConversationEvent {
+    /**
+     * A swarm's own profile changed — its title, photo or description.
+     *
+     * Emitted so the conversation list can redraw. Without it a profile change reached the model
+     * and nothing asked the list to look again, so a new group or feed photo (and a rename)
+     * stayed invisible there until some unrelated event forced a reload.
+     */
+    data class ConversationProfileUpdated(
+        val accountId: String,
+        val conversationId: String
+    ) : ConversationEvent()
+
     data class ConversationReady(
         val accountId: String,
         val conversationId: String

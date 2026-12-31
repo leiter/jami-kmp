@@ -721,9 +721,12 @@ class ChatViewModel(
                 val isTitleSyncing = conversation?.isUnnamedSyncing == true
                 val title = conversation?.title?.takeIf { it.isNotBlank() }
                     ?: if (isTitleSyncing) "" else conversationId
-                val avatarBytes = conversation?.contactOrNull?.let { contact ->
-                    vCardService.loadPeerAvatar(account.accountId, contact.uri.rawRingId)
-                }
+                // A group or feed has its own photo in the swarm profile; only a 1:1 takes its
+                // picture from the peer's vCard, and `contactOrNull` is null for a group anyway.
+                val avatarBytes = conversation?.profileFlow?.value?.avatar?.takeIf { it.isNotEmpty() }
+                    ?: conversation?.contactOrNull?.let { contact ->
+                        vCardService.loadPeerAvatar(account.accountId, contact.uri.rawRingId)
+                    }
                 val peerUri = conversation?.contactOrNull?.uri?.uri ?: ""
                 val isLegacy = conversation?.isLegacy ?: false
                 Log.d(TAG, "loadConversation: id=$conversationId contact=${conversation?.contactOrNull?.uri} peerUri=$peerUri isGroup=${conversation?.isGroup} isLegacy=$isLegacy")
