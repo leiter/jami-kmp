@@ -1357,6 +1357,13 @@ class CallViewModel(
     }
 
     private fun handleConferenceUpdate(conf: Conference) {
+        // The participant count has been wrong twice, in both directions, and each time the
+        // argument was conducted on guesses about which of these three collections the screen
+        // was counting. They disagree: `participants` are Call objects we happen to hold,
+        // `participantInfo` is the daemon's roster filtered by a *video* rectangle, and the
+        // daemon's own participant list is neither. Log all three.
+        Log.d(TAG, "conference ${conf.id} conv=${conf.conversationId} " +
+            "participants=${conf.participants.size} info=${conf.participantInfo.size}")
         currentConference = conf
         if (conf.isSimpleCall) {
             // Single-call conference: delegate to the underlying call state

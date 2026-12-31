@@ -1046,6 +1046,8 @@ class CallService(
                     if (!conf.contains(callId)) conf.addParticipant(call)
                     if (callId != confId) conferences.remove(callId)
                 }
+                Log.d(TAG, "onConferenceCreated: $confId conv='$conversationId' " +
+                    "daemonParticipants=${participants.size} ours=${conf.participants.size}")
                 _conferenceUpdates.emit(conf)
                 updateCurrentConferences()
             }
@@ -1067,10 +1069,26 @@ class CallService(
                     if (!conf.contains(callId)) conf.addParticipant(call)
                     if (callId != confId) conferences.remove(callId)
                 }
+                Log.d(TAG, "onConferenceChanged: $confId state=$state " +
+                    "daemonParticipants=${participants.size} ours=${conf.participants.size} " +
+                    "unknown=${participants.count { calls[it] == null }}")
                 val toRemove = conf.participants.filter { it.daemonId !in participants }
                 for (call in toRemove) { call.confId = null; conf.removeParticipant(call) }
+                // Emit first, unconditionally, as jami-client-android does
+                // (`conferenceSubject.onNext(conf)` before any downgrade). This used to come
+                // *after* an early return, so the one event that should have raised the
+                // participant count never reached the call screen.
+                _conferenceUpdates.emit(conf)
                 val remaining = conf.participants
-                if (remaining.size == 1) {
+                // Downgrade only when somebody actually LEFT. Keying it on `size == 1` alone
+                // misread a *join*: on the host of a swarm group call the host is not one of
+                // `participants` — only the joiners are — so the first person to arrive took
+                // the conference to exactly one participant and it was torn back down into a
+                // plain call. The host then sat on "1 participant" however many people joined
+                // (three phones, 2026-12-31). The reference gates this on `removed`, and on a
+                // conference that can become a call at all; a hosted swarm conference never
+                // can, which `conversationId` is what marks.
+                if (toRemove.isNotEmpty() && remaining.size == 1 && conf.conversationId == null) {
                     val lastCall = remaining.first()
                     lastCall.confId = null
                     conferences.remove(confId)
@@ -1079,7 +1097,6 @@ class CallService(
                     _callUpdates.emit(lastCall)
                     return@withLock
                 }
-                _conferenceUpdates.emit(conf)
                 updateCurrentConferences()
             }
         }
@@ -1129,6 +1146,7 @@ class CallService(
                     confInfo
                 }
                 conference.isModerator = isModerator
+                Log.d(TAG, "onConferenceInfoUpdated: $confId raw=${info.size} kept=${newInfo.size}")
                 conference.setInfo(newInfo)
                 _conferenceUpdates.emit(conference)
             }

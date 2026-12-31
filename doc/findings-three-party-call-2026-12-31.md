@@ -36,18 +36,47 @@ joining, delivered, read. The across-a-restart half of that feature is still unw
 
 ## Defects found
 
-### 1. The host's participant count never moves — "1 participant" with three people in the call
+### 1. The host's participant count never moves — "1 participant" with three people in the call — FIXED
 
 The host showed `1 participant` throughout, with two participants bound. Read twice, minutes
 apart, so not a stale frame. The joiners show **no count at all** — only *Sprechend* and a timer.
 
-The mechanism looks structural rather than arithmetic: **`onConferenceInfosUpdated` is not wired
-anywhere in the codebase.** `getConferenceInfos` exists as a *pull* API on `DaemonBridge`, with no
-caller on the hot path, and `participantCount` is assigned in exactly one place
-(`CallViewModel:1406`, `conf.participants.size`) inside the conference-update handler. So nothing
-pushes a participant change to the call screen. `onConfStateChange` does fire repeatedly during
-the call (`state=CURRENT` at 15:51:26, :27 and 15:51:54), so the daemon is talking; we are not
-listening to the callback that carries the roster.
+**FIXED 2026-12-31. The explanation below was wrong and is kept because it was wrong in an
+instructive way.** `onConferenceInfosUpdated` *is* wired, all the way through
+`DaemonCallbacksImpl` to `CallService.onConferenceInfoUpdated`; it was never the problem. Guessing
+at the mechanism from a reading of the code produced a confident, false diagnosis, and the real
+cause only appeared once three collections were logged during a live call.
+
+The real cause was in `onConferenceChanged`. It ended with:
+
+    val remaining = conf.participants
+    if (remaining.size == 1) { ...; _callUpdates.emit(lastCall); return@withLock }
+    _conferenceUpdates.emit(conf)
+
+Two faults in four lines. The emit came *after* an early return, so the one event that should
+raise the count never reached the call screen; and the downgrade-to-a-plain-call was keyed on
+`size == 1` alone, which misreads a **join**. On the host of a swarm group call the host is not
+one of `participants` — only joiners are — so the first person to arrive took the conference to
+exactly one participant and it was promptly torn back down into a plain call. The reference does
+neither: it emits unconditionally, and gates the downgrade on a participant having actually been
+*removed*.
+
+Measured on the host during a live two-party group call, before the fix:
+
+    onConferenceCreated: 5912… conv='a505c42c…' daemonParticipants=0 ours=0
+    onConferenceInfoUpdated: 5912… raw=1 kept=1
+    onConferenceChanged: 5912… state=ACTIVE_ATTACHED daemonParticipants=1 ours=1 unknown=0
+    (no further CallViewModel update — the screen stayed at participants=0, "1 participant")
+
+The joiner's missing count was a second, independent fault: `Conference.isSimpleCall` asked only
+whether there was one local `Call` whose id matched the conference's, which is exactly a joiner's
+situation, so `handleConferenceUpdate` returned early into plain-call rendering while the daemon
+was reporting a two-person roster. It now also requires the daemon's roster not to contradict it.
+That is safe because a plain 1:1 receives **no** conference info at all — measured, zero
+`onConferenceInfoUpdated` on both ends of a connected 1:1, against two per update in a group call.
+
+After the fix, on hardware: host **2 Teilnehmer**, joiner **2 Teilnehmer**, and a plain 1:1 still
+reads *Sprechend* on both ends.
 
 Note this is **not** the fix made earlier the same day. That fix corrected the *rendering* — a
 hardcoded English literal that also excluded the host — and it is doing its job: the host alone

@@ -66,8 +66,20 @@ class Conference(
     val confState: Call.CallStatus?
         get() = if (participants.size == 1) participants[0].callStatus else _state.value
 
+    /**
+     * A conference that is really just one call wearing a wrapper.
+     *
+     * The daemon's roster has the deciding vote. A joiner in a swarm group call holds exactly
+     * one [Call] — the one it placed — and our wrapper is keyed by that call's id, so the first
+     * two clauses are both true and the joiner's screen fell through to plain-call rendering and
+     * showed no participant count at all, while the daemon was telling us the conference had two
+     * people in it. A plain 1:1 is safe from the extra clause because the daemon sends it no
+     * conference info whatsoever: measured on two phones, `onConferenceInfoUpdated` fired zero
+     * times on both ends of a connected 1:1, and twice per update in a group call (2026-12-31).
+     */
     val isSimpleCall: Boolean
-        get() = participants.size == 1 && id == participants[0].daemonId
+        get() = participants.size == 1 && id == participants[0].daemonId &&
+                participantInfo.size <= 1
 
     val isConference: Boolean
         get() = participants.size > 1 || conversationId != null ||

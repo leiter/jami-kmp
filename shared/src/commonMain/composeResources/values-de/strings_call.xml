@@ -73,4 +73,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="call_decline">Ablehnen</string>
     <string name="call_conference_participants">Konferenz (%1$d Teilnehmer)</string>
     <string name="call_perm_microphone_required">Zum Annehmen ist eine Mikrofonberechtigung erforderlich</string>
+    <plurals name="call_participant_count">
+        <item quantity="one">%1$d Teilnehmer</item>
+        <item quantity="other">%1$d Teilnehmer</item>
+    </plurals>
 </resources>
