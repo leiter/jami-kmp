@@ -292,6 +292,49 @@ write-up in `daemon-upgrade.md` → "What moving to 509 means"; library archived
 So § C's shape is confirmed from the library rather than inferred: feeds ready now, contact lists
 behind one scoped bump that buys exactly that feature and two callbacks.
 
+### F.1 A torn-down conference stops the peer from calling again — daemon, not client
+
+**Found on two phones 2026-12-31, reproducible, and outside anything we can fix in Kotlin.**
+
+After a group call ends, the next join from the same peer is never answered. The joiner's daemon
+asks for a SIP channel and the host's daemon **logs nothing at all** — the request does not
+reach it. The two calls are otherwise identical:
+
+| | first join 14:52:44 | second join 14:52:59 |
+|---|---|---|
+| `placeCall` | returns a call id | returns a call id |
+| `Ask <device> for a new SIP channel` | sent | sent |
+| host answers | **~120 ms** | **never** |
+| result | CONNECTING → RINGING → CURRENT in 331 ms | no state change, ever |
+
+Between them the first call ended with `HUNGUP 487`, the host tearing down the conference.
+
+What rules out the obvious explanations:
+
+- **Not the network.** It reproduces with both phones on the same WiFi, and it reproduced
+  identically when one was on mobile data. Switching changed nothing.
+- **Not connectivity in general.** Messaging between the two devices keeps working throughout —
+  a text message arrives from the host four seconds before the failing join. Only the SIP
+  channel is unserved.
+- **Not a stale announcement.** The swarm announces the correct conference and the correct host
+  device, freshly, each time; the joiner dials exactly the right device. (This was mistaken for
+  a stale entry at first, by reading device ids out of logs where each phone mostly prints its
+  *peer's* id.)
+- **Not `No channeled socket with this peer`.** That warning appears on the successful join too,
+  0.7 s before it connects. It means there is no cached socket, not that opening one failed.
+
+So something in the host daemon's connection manager stops serving SIP channel requests for a
+peer once a conference with that peer has been destroyed. Restarting the app does not clear it;
+the devices re-establish channels on their own several minutes later.
+
+**What the client does about it:** nothing, except fail honestly. A group-call join now gives up
+after `FALLBACK_TIMEOUT_MS` and reports the failure, where it used to sit on "Calling…"
+indefinitely with no connection, no error and no timeout.
+
+**Before investing further, try a newer daemon.** We run the library from the official cx.ring
+**507** APK (see above). This may already be fixed upstream; that check is cheap and comes first.
+If it is not, it needs reporting against jami-daemon with the trace above, not more client work.
+
 ## Punch list
 
 | # | Item | Blocked by | Size |
