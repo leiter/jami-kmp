@@ -126,6 +126,77 @@ find the conversation not live, and leave it. There is no expiry, and no user-vi
 cancel it. Harmless today, and arguably correct for a peer who is merely slow to accept, but
 nothing distinguishes "slow" from "never".
 
+## A3. Verified on hardware 2026-12-31 — camera switch and screen share
+
+Pixel 7a (API 37) calling the Pixel 2 (API 30), video both ways. The Huawei sat this one out: it
+cannot hold a call (§ A2).
+
+### The outgoing camera follows a camera switch — PASS
+
+The fix's claim was that the *daemon's call input* now follows the switch, not only the local
+preview. That is exactly what the daemon says, and it is a far better oracle than looking at a
+picture:
+
+    17:49:36.969  Start video RTP sender: input [camera://0] - muted [NO]
+    17:50:11.386  Start video RTP sender: input [camera://1] - muted [NO]
+
+And the far end observably re-establishes the stream each time, with a dimension change:
+
+    17:50:08.555  decodingStopped()  3601034234740673
+    17:50:09.677  decodingStarted()  3601034234740673  480x720
+
+**The other two sub-checks this queue asked for cannot be performed at all**, and that is the
+answer rather than a failure to test them. With video off, the switch-camera button is *replaced*
+by `Halten`; during a screen share, likewise. So neither guarded path in `switchCamera()` — the
+`isScreenSharing` branch and the `hasActiveVideo` early return — is reachable by a user. They are
+defensive only, and `CallViewModelTest.switchCameraWithVideoOffDoesNotRenegotiate` covers what the
+UI already prevents. Worth noting that the `isScreenSharing` branch's comment reasons about what
+the user sees after pressing switch *during* a share, which the UI never offers.
+
+### Screen sharing on Android 14+ — PASS
+
+On API 37, consent is granted and the call's video source becomes the screen:
+
+    17:58:17.223  ScreenShareService: screen share projection ready and handed to HardwareService
+    17:58:19.034  Start video RTP sender: input [camera://desktop] - muted [NO]
+
+The far end confirms it by decoding a screen-shaped frame, `1072x1616`, where the camera had been
+sending `480x720`.
+
+### DEFECT: a slow consent is silently discarded
+
+`SCREEN_SHARE_PERMISSION_TIMEOUT_MS` is **30 s**, and on Android 14+ that is easy to exceed,
+because the platform flow now takes more steps than it used to: the dialog defaults to *Eine App
+teilen*, and sharing the whole screen means opening a selector, choosing *Gesamten Bildschirm
+teilen*, and confirming — past a paragraph of warning text a first-time user will actually read.
+Measured, exceeding it:
+
+    17:56:11.078  Screen share permission request started
+    17:56:41.072  startScreenShare: permission not granted within timeout, giving up
+    17:56:48.872  Screen share permission granted, handed to ScreenShareService
+    17:56:48.893  ScreenShareService: screen share projection ready and handed to HardwareService
+
+The user completes the whole flow, grants the permission, and **nothing happens**: the RTP sender
+stays on `camera://1`, the peer keeps seeing the camera, and the UI shows no error, no sharing
+state and no way to retry beyond starting over.
+
+**It does not leak.** `ScreenShareService`'s unconsumed check fires 60 s later, logs `projection
+never consumed`, drops the projection and stops the foreground service — verified: the service is
+gone and `dumpsys media_projection` names no holder. So this is a feedback and timing defect, not
+a resource one. The fix is to tell the user, or to accept a late grant rather than discard it.
+
+### Three notes for whoever automates this
+
+- **`screencap` cannot see the remote video.** Far-end frames came back pure black (mean
+  brightness 0.9/255) while the call was healthy and the screen on, because the video renders in a
+  surface the screenshot does not capture. Comparing far-end pixels is not a usable oracle; the
+  decoder's own `decodingStarted()` dimensions are.
+- **The in-call controls auto-hide in about two seconds**, so a dump-then-tap can miss them, and a
+  dump taken a moment too late returns only the video surfaces with no labels. That looked at
+  first like the controls had no content descriptions — they do; the dump was simply late.
+- **Device clocks are skewed.** The far end logged its stream restart ~1.5 s *before* the host
+  logged the switch that caused it. Correlate within one device's log, never across two.
+
 ## A2. Blocked on a device defect — API 26
 
 **The Huawei cannot hold a call.** A connected audio call, 1:1 or group, aborts the app about a
@@ -156,7 +227,7 @@ goes back to ordinary use.
 
 These are the ones where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
 
-- **The outgoing camera follows a camera switch (Android).** Until 2026-12-31 `switchCamera()`
+- **The outgoing camera follows a camera switch (Android).** **Closed 2026-12-31 — § A3.** Until 2026-12-31 `switchCamera()`
   only flipped the local preview; the daemon's call input stayed bound to the camera id chosen when
   video was turned on, which is always the front one, so the peer received the front camera however
   often the button was pressed. It now renegotiates the video source. **This cannot be covered by a
@@ -167,7 +238,7 @@ These are the ones where the fix is load-bearing rather than cosmetic, so a verd
   press it and check video stays off; then during a screen share, press it and check the share
   survives. iOS never had the bug and should be re-checked once for a regression.
 
-- **Screen sharing on Android 14+.** From API 34 the platform refuses to redeem a capture consent
+- **Screen sharing on Android 14+.** **Closed 2026-12-31 — § A3**, with one defect found. From API 34 the platform refuses to redeem a capture consent
   token unless a `mediaProjection` foreground service is already running. Neither the permission
   nor the service existed, so screen share cannot have worked on any Android 14+ device.
   `ScreenShareService` now enters the foreground first and only then redeems the token. **One
