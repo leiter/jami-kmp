@@ -107,8 +107,8 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   chips offer only the kinds present, and tapping `Videos` narrowed the grid.
 - **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Placing calls with
   them was confirmed separately later the same day — see the call-buttons entry below.
-- **NOT TESTED, left for a session together:** the media gallery scroll comparison and section C's
-  Bluetooth routing. (The camera profile photo, the feed/group photo and the call buttons — 1:1
+- **NOT TESTED, left for a session together:** section C's Bluetooth routing, and the media
+  gallery's *depth* against a conversation that has more media than the chat pages in. (The camera profile photo, the feed/group photo and the call buttons — 1:1
   and group — were all since covered by the user; the group call turned up gap C.0.)
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
@@ -149,8 +149,22 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
   conversation with no files says so rather than spinning. Feeds especially — a feed's posts carry
   the media that first made this visible.
 - **The media gallery** now reads the same daemon search instead of the chat's loaded history, so
-  it should list media older than whatever the chat has paged in. Scroll a long conversation's
-  gallery and compare against the chat.
+  it should list media older than whatever the chat has paged in.
+
+  **Partly checked 2026-12-31.** The gallery opens, runs the daemon search and renders what it
+  finds — and its token was `2623607489`, above 2^31, so it was subject to the same dropped-answer
+  bug as the Files tab until that morning. **The depth question is still open**: it was tried on a
+  conversation holding two files whose history had been cleared, where the chat already showed
+  everything (`found=2`). Proving the gallery reaches *past* the chat's paged-in history needs a
+  conversation with real depth.
+
+  **Deliberate divergence, decided by the user 2026-12-31 — do not "fix" this.** Our gallery
+  filters `hasPreview` (`MediaGalleryScreen.kt:105`), so media not downloaded to this device is
+  not listed; downloading it makes it appear. The reference does not filter — the `&& i.isComplete`
+  in `ConversationGalleryFragment.kt:62` is commented out on purpose, so it lists media whether or
+  not it is local. Ours was raised as an unintended divergence and kept on purpose: the behaviour
+  is predictable, and the Files tab already lists the un-downloaded files as named tiles, so
+  nothing is unreachable.
 - **PASS 2026-12-31 (user-tested) — a feed's photo, end to end**, and a group's, which took the
   same path. Three separate defects fed the one symptom ("shows in the details screen, nowhere
   else, gone after a restart"): it was sent unscaled, the daemon's stored profile was never read
