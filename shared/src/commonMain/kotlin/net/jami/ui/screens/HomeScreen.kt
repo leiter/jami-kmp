@@ -891,7 +891,9 @@ internal fun ConversationListItem(
         JamiAvatar(
             displayName = name,
             avatarBytes = conversation.avatarBytes,
-            size = AvatarSize.Small,
+            // A row avatar, not the toolbar's: at 32dp the presence dot — which is a fraction of
+            // the avatar — came out 4dp of colour, effectively invisible on a phone.
+            size = AvatarSize.Row,
             // A group has no single presence; its row always showed "offline" (2026-11-24).
             showPresence = !conversation.isGroup,
             presenceStatus = if (conversation.isOnline) PresenceStatus.Online

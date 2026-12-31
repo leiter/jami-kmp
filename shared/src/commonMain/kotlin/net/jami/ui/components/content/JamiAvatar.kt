@@ -18,9 +18,7 @@ package net.jami.ui.components.content
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -51,7 +49,10 @@ import kotlin.math.abs
 enum class AvatarSize {
     /** Glyph-sized, for the read markers at the end of a chat bubble. */
     Tiny,
-    Small, Medium, Large, XLarge
+    Small,
+    /** A list row's leading avatar, e.g. the conversation list. Larger than [Small]. */
+    Row,
+    Medium, Large, XLarge
 }
 
 /**
@@ -91,6 +92,7 @@ fun JamiAvatar(
     val avatarDp = when (size) {
         AvatarSize.Tiny -> JamiTheme.sizes.avatarTiny
         AvatarSize.Small -> JamiTheme.sizes.avatarSmall
+        AvatarSize.Row -> JamiTheme.sizes.avatarRow
         AvatarSize.Medium -> JamiTheme.sizes.avatarMedium
         AvatarSize.Large -> JamiTheme.sizes.avatarLarge
         AvatarSize.XLarge -> JamiTheme.sizes.avatarXLarge
@@ -99,18 +101,18 @@ fun JamiAvatar(
     val initialsStyle = when (size) {
         AvatarSize.Tiny -> JamiTheme.typography.avatarInitialsSmall
         AvatarSize.Small -> JamiTheme.typography.avatarInitialsSmall
+        AvatarSize.Row -> JamiTheme.typography.avatarInitialsSmall
         AvatarSize.Medium -> JamiTheme.typography.avatarInitialsMedium
         AvatarSize.Large -> JamiTheme.typography.avatarInitialsLarge
         AvatarSize.XLarge -> JamiTheme.typography.avatarInitialsXLarge
     }
 
-    val presenceDotSize = when (size) {
-        AvatarSize.Tiny -> JamiTheme.sizes.presenceDotSmall
-        AvatarSize.Small -> JamiTheme.sizes.presenceDotSmall
-        AvatarSize.Medium -> JamiTheme.sizes.presenceDotMedium
-        AvatarSize.Large -> JamiTheme.sizes.presenceDotLarge
-        AvatarSize.XLarge -> JamiTheme.sizes.presenceDotXLarge
-    }
+    // Derived from the avatar rather than picked per size, as the reference does: the dot is
+    // internally tangent to the avatar circle at 45 degrees whatever the avatar's diameter.
+    // The border is an eighth of the dot, which is the reference's `strokeWidth = radius / 4`,
+    // leaving three quarters of the dot as colour.
+    val presenceDotSize = avatarDp * JamiTheme.sizes.presenceDotRatio
+    val presenceBorder = presenceDotSize / 8f
 
     val bitmap = remember(avatarBytes) { avatarBytes?.toImageBitmap() }
 
@@ -158,27 +160,30 @@ fun JamiAvatar(
             )
         }
 
-        // Presence indicator dot
-        if (showPresence) {
-            // Away and Offline must not share a colour, or the two states are indistinguishable.
+        // Presence indicator dot.
+        //
+        // Offline draws nothing, as the reference does (`AvatarDrawable.drawPresence` is reached
+        // only when the status is not OFFLINE). A grey dot on every offline row is noise, and it
+        // costs the online dot the contrast that makes it findable at a glance. The distinction
+        // between Away and Offline survives where it matters: both are still spoken, through
+        // `presenceDescription` above.
+        if (showPresence && presenceStatus != PresenceStatus.Offline) {
             val dotColor = when (presenceStatus) {
                 PresenceStatus.Online -> JamiTheme.colors.positive
-                PresenceStatus.Away -> JamiTheme.colors.warning
-                PresenceStatus.Offline -> JamiTheme.colors.onSurfaceVariant
+                // Away must not share Online's colour, or the two read as one state.
+                else -> JamiTheme.colors.warning
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .offset(x = (-1).dp, y = (-1).dp)
                     .size(presenceDotSize)
                     .clip(CircleShape)
-                    .background(JamiTheme.colors.surface)
-                    .border(width = JamiTheme.spacing.xxs, color = JamiTheme.colors.surface, shape = CircleShape),
+                    .background(JamiTheme.colors.surface),
+                contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(presenceDotSize - JamiTheme.spacing.xs)
+                        .size(presenceDotSize - presenceBorder * 2f)
                         .clip(CircleShape)
                         .background(dotColor),
                 )
