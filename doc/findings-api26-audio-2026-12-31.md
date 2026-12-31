@@ -7,7 +7,8 @@ testing something else.
 
 ## The headline
 
-**A connected audio call kills the app on this device, and it is not specific to group calls.**
+**A connected audio call kills the app on this device, it is not specific to group calls, and it
+is not our bug** — the official client crashes identically on the same device (see below).
 A plain 1:1 audio call reached `CURRENT` at 16:53:15.901 and the process aborted 0.9 s later.
 That rules out the conference path, the participant roster, and everything else group-shaped.
 
@@ -34,6 +35,51 @@ on a thread the daemon owns.
 The denied-permission crash is the Binder reference-count corruption described in the companion
 document. It is probably downstream of the same thing — an audio object released twice after the
 capture path fails — but it is no longer the interesting case, because users grant the permission.
+
+## It is not our bug: the official client crashes identically
+
+**Measured 2026-12-31, after the above.** The official **cx.ring 507** APK — the very build whose
+`libjami-core-jni.so` this repo ships — was installed on the same device, given its own fresh
+account and the same runtime permissions, made a contact of the Pixel 7a, and placed an audio
+call to it. Our app answered. cx.ring reached `CURRENT` and **aborted 100 ms later**:
+
+    17:18:08.660  CallStateChange 3798853309459430->CURRENT
+    17:18:08.760  F libc : Fatal signal 6 (SIGABRT), code -6 in tid 25170 (AudioRecord)
+    17:18:08.864  F DEBUG: pid: 24232, tid: 25170, name: AudioRecord  >>> cx.ring <<<
+    17:18:08.873  F DEBUG: Abort message: 'terminating due to uncaught exception
+                           of type St9bad_alloc: std::bad_alloc'
+
+Same thread name, same signal, same abort message as ours, at the same point in the call. The
+process died and was restarted by the system with a new pid, landing back on the conversation
+list with no call.
+
+**So the defect is upstream, in the daemon, and nothing in our Kotlin can fix it.** That is worth
+stating plainly because the instinct on finding a crash in your own app is to look for your own
+mistake, and three separate hypotheses were chased here before the one experiment that could
+settle attribution was run. It took twenty minutes and should have been first.
+
+Two corollaries follow:
+
+- The `getHardwareAudioFormat` callback was checked on the way and is **correct** — in fact more
+  defensive than the reference's, and the daemon never calls it on either client.
+- Neither we nor the reference calls `setAudioManager`, so the daemon chooses its own audio layer
+  in both. There is no app-side lever being pulled differently.
+
+### What can actually be done about it
+
+1. **Try a newer daemon.** cx.ring **509**'s library is already archived at
+   `../so-archive/official-cx.ring-509-arm64/`, and upstream may have fixed this. Testing it
+   cheaply means the 509 *APK*, not the library: 509 exports 743 JNI entry points against our
+   bindings' 712, so dropping it into this app aborts in `JNI_OnLoad`. The APK was downloaded on
+   2026-12-28 and not kept.
+2. **Report it upstream**, which is now a well-formed report: their own build, their own crash, a
+   named device, a 100 ms reproduction.
+3. **Patch the daemon ourselves** — blocked on a working native build, which this project's native
+   build notes record as mixed-NDK and corrupt.
+
+Option 1 decides whether this is a fix-by-upgrade or an open upstream bug, and it is the only one
+that is cheap. It does not depend on the binding migration: the official APK carries its own
+bindings and tests the daemon alone.
 
 ## Why the allocation plausibly fails
 

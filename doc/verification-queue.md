@@ -87,7 +87,8 @@ are best checked together, and a pass on one is not a pass on the others.
 second after it connects, in the daemon's audio layer. Full record:
 `doc/findings-api26-audio-2026-12-31.md`. Anything here that needs that device *in a call* is
 blocked until it is fixed; everything that needs it for messaging, invitations or the outbox
-works.
+works. **The official cx.ring 507 crashes identically on the same device**, so this is an
+upstream daemon defect, not ours, and no Kotlin change will fix it.
 
 ## B. Things that could never have worked before the fix
 
