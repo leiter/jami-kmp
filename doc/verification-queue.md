@@ -91,7 +91,8 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   peer green, `marco203` and `MyMacTest` amber (announced, not connected), feeds/groups and
   offline contacts no dot, own account green. The amber state is exactly the case that used to
   render green, so the original report ("still showing green after the phone was shut down") is
-  answered for the *rendering*. The daemon's CONNECTED -> AVAILABLE **timing** is still untested.
+  answered. Green and amber were separately confirmed by the user in use.
+  See "The dot that never goes out" below for the one part left open.
 - **PASS — 40dp row avatar and its dot.** Judged by eye from screenshots: the dot is findable at a
   glance at 420dpi on both phones, and offline rows carry no dot.
 - **PASS — no Documents tab in a feed, with a control.** `Probe Feed` offers Details / Dateien /
@@ -106,9 +107,9 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   chips offer only the kinds present, and tapping `Videos` narrowed the grid.
 - **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Only that they
   render and are wired as far as the screen; **placing a call was not attempted.**
-- **NOT TESTED, left for a session together:** the presence flip timing (needs a device to leave
-  the network), taking a profile photo with the camera, a feed/group photo end to end across both
-  devices, the media gallery scroll comparison, and section C's Bluetooth routing.
+- **NOT TESTED, left for a session together:** taking a profile photo with the camera, a feed/group
+  photo end to end across both devices, the media gallery scroll comparison, and section C's
+  Bluetooth routing.
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
   evidence, not evidence of absence — both are intermittent and neither was provoked.
@@ -172,6 +173,32 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **Conversation-list avatar at 40dp with a proportional presence dot.** The point of the change is
   how big it looks, so this one is only answerable by eye: the online dot should be findable at a
   glance, and an offline contact now shows no dot at all.
+
+### The dot that never goes out — LOW PRIORITY, parked 2026-12-31
+
+Green and amber behave correctly in use. What is unproven is whether a contact ever returns to
+**no dot** once it has been seen.
+
+Two paths can set OFFLINE, and across a full session on both phones **neither ever fired**:
+`newBuddyNotification` arrived only with `status=1` and `status=2`, never `0`, and
+`subscriptionStateChanged` was never called at all. So every dot-less row on screen is at its
+construction-time default, not a state the daemon reported. Nothing has ever travelled back down.
+
+This is most likely **not ours**. The reference calls `setPresence` from exactly one place,
+`Account.presenceUpdate`, driven by that same callback, and its `subscriptionStateChanged` only
+logs — so if the daemon does not send `0`, the official client is stuck on amber too. Our change
+did not create this; it made it visible, by stopping AVAILABLE from borrowing CONNECTED's green.
+The user's own testing agrees the behaviour matches the official client, which is why this is
+parked rather than queued.
+
+Caveat on the evidence: no peer actually left the network during that session, so "never seen"
+is ~40 minutes with nothing to report, not a demonstration that the daemon withholds `0`.
+
+To settle it, if it ever matters: take one phone off the network with
+`adb shell svc wifi disable` + `svc data disable` (reversible over USB), then watch the other's
+logcat for `onPresenceUpdate` for longer than the DHT announcement TTL — 10 minutes at least.
+That single run answers both how fast green drops to amber and whether amber ever clears. If `0`
+never arrives, the honest fix is a client-side staleness rule, not waiting on the daemon.
 
 ## C. Audio routing on API ≤30
 
