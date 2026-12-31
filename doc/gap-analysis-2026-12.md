@@ -339,7 +339,7 @@ If it is not, it needs reporting against jami-daemon with the trace above, not m
 
 | # | Item | Blocked by | Size |
 |---|---|---|---|
-| 1 | **Feeds** — resample upstream's six commits | nothing | large |
+| 1 | ~~Feeds~~ | **done 2026-12-28**, see § C.3 | — |
 | 2 | ~~Extract and verify the cx.ring 509 library~~ | **done 2026-12-28** | — |
 | 3 | **Message threads** | nothing | medium |
 | 4 | **Bodo (`brx`) and Odia (`or`) locales** | nothing | trivial |
@@ -347,6 +347,7 @@ If it is not, it needs reporting against jami-daemon with the trace above, not m
 | 6 | **Contact lists** (as `lists`, with Qt's key) | the 509 bump — scoped, see below | medium |
 | 7 | **Plugin system** | a product decision | large |
 | 8 | Android-17 backup hardening | the AGP 9 stage (needs a Mac) | small |
+| 9 | **Daemon: re-open a SIP channel after a conference ends** | § F.1 — try a newer daemon first | unknown |
 
 Not in this list, deliberately: **Android TV**, which is a standing decision from 2026-12-12 with
 its own plan (`doc/plan_tv.md`) and is not a parity gap — upstream's TV surface is long-standing
