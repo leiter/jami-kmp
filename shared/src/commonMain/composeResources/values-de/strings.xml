@@ -782,4 +782,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         <item quantity="other">%1$d Unterhaltungen</item>
     </plurals>
     <string name="conversation_filter_feeds">Feeds</string>
+    <string name="permission_photo_library">Jami greift auf Ihre Fotomediathek zu, damit Sie Bilder in Unterhaltungen senden können.</string>
+    <string name="permission_photo_library_add">Jami speichert empfangene Fotos und Videos in Ihrer Fotomediathek.</string>
 </resources>

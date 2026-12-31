@@ -1037,4 +1037,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         <item quantity="one">%1$d comment</item>
         <item quantity="other">%1$d comments</item>
     </plurals>
+    <!-- iOS permission prompts; reach the system through scripts/generate_native_strings.py. -->
+    <string name="permission_photo_library">Jami accesses your photo library so you can send images in conversations.</string>
+    <string name="permission_photo_library_add">Jami saves photos and videos you receive to your photo library.</string>
 </resources>

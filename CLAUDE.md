@@ -147,6 +147,8 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 - **Locale folders** (`values-de/`, `values-fr/`, …) mirror the same 5-file structure. A locale file only needs the keys it overrides; everything else falls back to `values/`.
 - `values/` is the canonical default (English). A key must exist there before it can be referenced as `Res.string.key` — adding it only in a locale folder will cause a compile error.
 - **Importing translations:** `python3 scripts/sync_android_strings.py <jami-client-android>` takes Android's translations for every used key whose English still matches (add-only by default; `--update`, `--new-locales`, `--dry-run`). A KMP-only key whose English equals an Android string under another name can be mapped in `scripts/android_string_aliases.txt` — review the meaning first; identical English is not identical meaning. Chinese folders are script-checked (Simplified vs Traditional) and take a right-script sibling's string when upstream's is in the wrong one.
+- **Strings the system reads itself** (iOS permission prompts, Android's background-service notification) are generated from the catalogue: after changing one, or adding a locale, run `python3 scripts/generate_native_strings.py`. Never edit `*.lproj/InfoPlist.strings` or `strings_service.xml` by hand.
+
 **Coverage, measured 2026-12-29.** 1479 canonical keys across 95 locale folders (103 since
 2026-12-31, when the 8 folders only upstream had were added; `brx`, `or` and the three `en-*` hold
 1–13 strings each and otherwise show English), and **no
