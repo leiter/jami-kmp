@@ -228,6 +228,7 @@ import net.jami.ui.components.mediaSharedKey
 import net.jami.ui.components.sharedMediaElement
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
+import net.jami.ui.components.content.toAvatarPresence
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.platform.AppPermission
 import net.jami.ui.platform.FilePickerEffect
@@ -676,7 +677,7 @@ fun ChatScreen(
                                 avatarBytes = state.contactAvatarBytes,
                                 size = AvatarSize.Small,
                                 showPresence = true,
-                                presenceStatus = if (state.isContactOnline) PresenceStatus.Online else PresenceStatus.Offline,
+                                presenceStatus = state.contactPresence.toAvatarPresence(),
                             )
                             Spacer(Modifier.width(JamiTheme.spacing.m))
                             Column {

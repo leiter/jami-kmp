@@ -310,7 +310,12 @@ data class ChatState(
     val isLoadingMore: Boolean = false,
     val hasMoreHistory: Boolean = true,
     val isContactTyping: Boolean = false,
-    val isContactOnline: Boolean = false,
+    /**
+     * The peer's presence on the daemon's three levels. A boolean here could not distinguish a
+     * live connection from a stale DHT announcement, so the header dot stayed green after the
+     * peer's device had gone.
+     */
+    val contactPresence: Contact.PresenceStatus = Contact.PresenceStatus.OFFLINE,
     /** The status note the peer published, or empty when they have none. 1:1 conversations only. */
     val contactStatusNote: String = "",
     val searchQuery: String = "",
@@ -844,8 +849,7 @@ class ChatViewModel(
         presenceJob?.cancel()
         presenceJob = scope.launch {
             contact.presenceStatus.collect { status ->
-                val isOnline = status != Contact.PresenceStatus.OFFLINE
-                _state.value = _state.value.copy(isContactOnline = isOnline)
+                _state.value = _state.value.copy(contactPresence = status)
             }
         }
         statusNoteJob?.cancel()

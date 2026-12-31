@@ -45,6 +45,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import net.jami.model.Contact
 
 /**
  * The TV home (doc/plan_tv.md, A3) driven by a remote: it starts on the newest conversation,
@@ -56,7 +57,8 @@ class TvHomeScreenTest {
 
     private fun conversation(id: String, name: String) = ConversationItem(
         id = id, contactId = null, displayName = name, lastMessage = "", timestamp = 0,
-        unreadCount = 0, avatarBytes = null, isOnline = false, isRead = true,
+        unreadCount = 0, avatarBytes = null,
+        presenceStatus = Contact.PresenceStatus.OFFLINE, isRead = true,
     )
 
     private val bob = PendingRequestItem(

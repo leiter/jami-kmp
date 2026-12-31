@@ -38,6 +38,7 @@ import jami_kmp.shared.generated.resources.Res
 import jami_kmp.shared.generated.resources.content_desc_presence_away
 import jami_kmp.shared.generated.resources.content_desc_presence_offline
 import jami_kmp.shared.generated.resources.content_desc_presence_online
+import net.jami.model.Contact
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.utils.toImageBitmap
 import org.jetbrains.compose.resources.stringResource
@@ -60,6 +61,29 @@ enum class AvatarSize {
  */
 enum class PresenceStatus {
     Online, Away, Offline
+}
+
+/**
+ * The daemon's three presence levels, as the dot draws them.
+ *
+ * The distinction is the whole point and was lost for a long time: every call site used to ask
+ * `Contact.isOnline`, a boolean that is true for both CONNECTED and AVAILABLE, so a peer who had
+ * merely announced itself on the DHT looked exactly like one you were connected to. When such a
+ * peer's device went away the daemon dropped it from CONNECTED to AVAILABLE and the dot did not
+ * change, staying green until the DHT announcement itself expired minutes later.
+ *
+ * The reference draws the same three (`AvatarDrawable`): no dot when offline, `available_indicator`
+ * (#E59028, amber) for announced-but-not-connected, `online_indicator` (#0B8271, green) for a live
+ * connection.
+ *
+ * Absence is still never instant — nothing in Jami says "this peer is gone", so even the amber
+ * state outlives the device by however long its announcement has left. What this restores is the
+ * prompt green-to-amber flip that says the connection has dropped.
+ */
+fun Contact.PresenceStatus.toAvatarPresence(): PresenceStatus = when (this) {
+    Contact.PresenceStatus.CONNECTED -> PresenceStatus.Online
+    Contact.PresenceStatus.AVAILABLE -> PresenceStatus.Away
+    Contact.PresenceStatus.OFFLINE -> PresenceStatus.Offline
 }
 
 /**

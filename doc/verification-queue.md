@@ -107,6 +107,19 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
   conversation.", no overflow button), and the details screen has no Documents tab. Then check an
   admin still sees composer, Documents tab and all.
+- **Three-state presence, and whether absence actually becomes visible.** The reported symptom
+  was a green dot surviving the peer's phone being shut down. The cause found in source was that
+  the UI collapsed the daemon's three levels to a boolean, so CONNECTED and AVAILABLE both drew
+  green; that part is fixed and unit-tested. What is **not** established is the premise it rests
+  on: that the daemon promptly reports CONNECTED -> AVAILABLE when a peer's device goes away. No
+  daemon source is checked out here, so this was inferred from the reference's two indicator
+  colours, not read.
+  Test it with two devices: watch the observer's logcat for `onPresenceUpdate` while the other
+  phone is shut down, and note **how long** the flip to amber takes and whether it arrives at all.
+  If no event arrives, the fix is cosmetic and the real defect is upstream of the UI — the dot
+  would then stay amber instead of green, which is less wrong but still wrong. Expect the amber
+  state to outlive the device regardless: nothing in Jami says "this peer is gone", so it persists
+  until the DHT announcement expires.
 - **Taking a profile photo with the camera**, newly reachable in two places that only offered the
   gallery: the account's own avatar (Account settings) and a group or feed avatar (details screen,
   as admin). Check the permission prompt appears the first time and that denying it leaves the

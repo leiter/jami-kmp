@@ -95,6 +95,7 @@ import org.jetbrains.compose.resources.stringResource
 import net.jami.di.getViewModel
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
+import net.jami.ui.components.content.toAvatarPresence
 import net.jami.ui.components.content.JamiBadge
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.components.notification.ConnectivityBannerStrip
@@ -261,8 +262,7 @@ fun HomeScreen(
                             avatarBytes = state.currentAccountAvatarBytes,
                             size = AvatarSize.Small,
                             showPresence = true,
-                            presenceStatus = if (state.isAccountOnline) PresenceStatus.Online
-                            else PresenceStatus.Offline,
+                            presenceStatus = state.accountPresence.toAvatarPresence(),
                             contentDescription = selectAccountDesc,
                         )
                     }
@@ -755,7 +755,7 @@ private fun AccountPickerRow(
             avatarBytes = account.avatarBytes,
             size = AvatarSize.Small,
             showPresence = true,
-            presenceStatus = if (account.isOnline) PresenceStatus.Online else PresenceStatus.Offline,
+            presenceStatus = account.presenceStatus.toAvatarPresence(),
         )
 
         Spacer(Modifier.width(JamiTheme.spacing.m))
@@ -896,8 +896,7 @@ internal fun ConversationListItem(
             size = AvatarSize.Row,
             // A group has no single presence; its row always showed "offline" (2026-11-24).
             showPresence = !conversation.isGroup,
-            presenceStatus = if (conversation.isOnline) PresenceStatus.Online
-            else PresenceStatus.Offline,
+            presenceStatus = conversation.presenceStatus.toAvatarPresence(),
         )
 
         Spacer(Modifier.width(JamiTheme.spacing.m))

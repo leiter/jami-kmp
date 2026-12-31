@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import net.jami.model.Contact
 
 /**
  * The Feeds filter, and the thing it has to get right: a feed is also a group, so without an
@@ -23,7 +24,7 @@ class FeedFilterTest {
             timestamp = 0L,
             unreadCount = 0,
             avatarBytes = null,
-            isOnline = false,
+            presenceStatus = Contact.PresenceStatus.OFFLINE,
             isRead = true,
             isGroup = isGroup,
             isFeed = isFeed,

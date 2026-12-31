@@ -66,6 +66,7 @@ import net.jami.model.Contact
 import net.jami.ui.components.actions.JamiFilterChip
 import net.jami.ui.components.content.AvatarSize
 import net.jami.ui.components.content.JamiAvatar
+import net.jami.ui.components.content.toAvatarPresence
 import net.jami.ui.components.content.PresenceStatus
 import net.jami.ui.navigation.DeepLinkState
 import net.jami.ui.theme.FormFactor
@@ -330,8 +331,7 @@ private fun SearchResultItem(
             imageUri = contact.avatarUri,
             size = AvatarSize.Medium,
             showPresence = true,
-            presenceStatus = if (contact.presenceStatus != Contact.PresenceStatus.OFFLINE)
-                PresenceStatus.Online else PresenceStatus.Offline,
+            presenceStatus = contact.presenceStatus.toAvatarPresence(),
         )
 
         Spacer(Modifier.width(JamiTheme.spacing.m))
@@ -381,8 +381,7 @@ private fun ConversationSearchItem(
             avatarBytes = conversation.avatarBytes,
             size = AvatarSize.Medium,
             showPresence = true,
-            presenceStatus = if (conversation.isOnline) PresenceStatus.Online
-            else PresenceStatus.Offline,
+            presenceStatus = conversation.presenceStatus.toAvatarPresence(),
         )
 
         Spacer(Modifier.width(JamiTheme.spacing.m))
