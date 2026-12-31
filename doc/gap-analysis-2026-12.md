@@ -342,7 +342,7 @@ If it is not, it needs reporting against jami-daemon with the trace above, not m
 | 1 | ~~Feeds~~ | **done 2026-12-28**, see § C.3 | — |
 | 2 | ~~Extract and verify the cx.ring 509 library~~ | **done 2026-12-28** | — |
 | 3 | **Message threads** | nothing | medium |
-| 4 | **Bodo (`brx`) and Odia (`or`) locales** | nothing | trivial |
+| 4 | ~~Bodo (`brx`) and Odia (`or`) locales~~ | **done 2026-12-31** on `l10n-official-app-parity` | — |
 | 5 | Small unused daemon APIs (§ C) | nothing | trivial each |
 | 6 | **Contact lists** (as `lists`, with Qt's key) | the 509 bump — scoped, see below | medium |
 | 7 | **Plugin system** | a product decision | large |
