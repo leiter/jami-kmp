@@ -205,6 +205,28 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
   what matters is that the message now appears in date order rather than at the top of the
   conversation. Note that the conversation list's last-message preview is **not** updated for such
   a message — a known, documented limit of the fix.
+- **FAIL 2026-12-31 (measured, two phones) — absence does not become visible, and the premise is
+  now disproved rather than merely unconfirmed.** The Pixel 2 was put into airplane mode by
+  `adb shell cmd connectivity airplane-mode enable` and the Pixel 7a's logcat watched for 90 s.
+  In that window the observer received **exactly one** presence update about the absent peer:
+
+      onPresenceUpdate: uriString=d9f8c7f0... status=1 accountId=3f3dad8b328eb995
+
+  `status=1` maps to `AVAILABLE` in `ContactService.onPresenceUpdate`. So 90 seconds into the
+  peer's absence the daemon actively asserted that it was available — not silence that our UI
+  misreads, but a wrong value we are faithfully displaying. `d9f8c7f0` is confirmed as the Pixel
+  2's own user uri from its auth line and from the 7a's view of its device.
+
+  **This is the cause of "the dot that never goes out"**, which was parked the same day as low
+  priority on the assumption that it might be cosmetic. It is not ours: the three-level mapping
+  is correct and unit-tested, and it is being fed `AVAILABLE` for a phone with its radio off.
+
+  **What this does not settle:** whether the daemon ever expires the entry on a longer timescale.
+  DHT presence has its own lifetime and 90 s may simply be shorter than it. A run of 10-15
+  minutes would say whether absence arrives late or never, and that distinction decides whether
+  anything can be done client-side (e.g. ageing a presence entry ourselves) or whether it has to
+  be reported against the daemon. Until then, treat "never" as unproven.
+
 - **Three-state presence, and whether absence actually becomes visible.** The reported symptom
   was a green dot surviving the peer's phone being shut down. The cause found in source was that
   the UI collapsed the daemon's three levels to a boolean, so CONNECTED and AVAILABLE both drew
