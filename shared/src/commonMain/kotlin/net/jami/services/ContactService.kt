@@ -364,6 +364,9 @@ class ContactService(
             else -> Contact.PresenceStatus.CONNECTED
         }
         Log.d(TAG, "onPresenceUpdate: setting presence $presenceStatus for contact ${contact.uri.rawRingId}, isOnline will be ${presenceStatus != Contact.PresenceStatus.OFFLINE}")
+        // Same question as the chat screen's subscription log: is this the object the open
+        // conversation is actually watching? Identity is what matters here, not the uri.
+        Log.d(TAG, "onPresenceUpdate: writing to cache contact ${contact.uri.rawRingId} obj=${contact.hashCode()}")
         contact.setPresence(presenceStatus)
         // lineStatus carries a published note only on the PIDF path (jamiaccount.cpp:4180); the
         // plain online/offline notifications send it empty, so an empty value means "nothing new

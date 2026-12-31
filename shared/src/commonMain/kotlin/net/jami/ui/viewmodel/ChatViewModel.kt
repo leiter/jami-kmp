@@ -722,6 +722,11 @@ class ChatViewModel(
      * @param conversationId The swarm or legacy conversation ID.
      */
     fun loadConversation(requestedConversationId: String) {
+        // Which instance is loading, and is it the one the screen renders? If two instances
+        // load the same conversation and only one ever reaches subscribeToPresenceUpdates,
+        // the other renders the default OFFLINE forever -- which is what leaving the screen
+        // and coming back would repair.
+        Log.d(TAG, "loadConversation $requestedConversationId vm=${this.hashCode()}")
         scope.launch {
             _state.value = _state.value.copy(isLoading = true)
             try {
@@ -880,9 +885,22 @@ class ChatViewModel(
      */
     private fun subscribeToPresenceUpdates(contact: Contact) {
         presenceJob?.cancel()
+        // The top bar's dot has been wrong on entry and right after leaving and returning.
+        // Two candidate causes and this log separates them: either no update reaches this
+        // screen at all (the conversation holds a Contact that is not the account cache's, so
+        // ContactService writes presence to a different object), or updates arrive and the
+        // screen does not follow them. Log the value the subscription starts from and every
+        // value it is handed afterwards.
+        Log.d(TAG, "presence subscribe ${contact.uri.rawRingId} obj=${contact.hashCode()} starts=${contact.presenceStatus.value} vm=${this.hashCode()}")
         presenceJob = scope.launch {
             contact.presenceStatus.collect { status ->
+                Log.d(TAG, "presence update ${contact.uri.rawRingId} -> $status vm=${this@ChatViewModel.hashCode()}")
                 _state.value = _state.value.copy(contactPresence = status)
+                // Read back. If this prints the new value and the screen still shows the old
+                // one, the state is right and the view is reading something else; if a later
+                // line shows it reverted, some other coroutine captured _state.value before
+                // this write and put its own copy back afterwards (a lost update).
+                Log.d(TAG, "presence state now=${_state.value.contactPresence} vm=${this@ChatViewModel.hashCode()}")
             }
         }
         statusNoteJob?.cancel()

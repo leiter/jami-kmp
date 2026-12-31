@@ -249,6 +249,29 @@ def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900)
     raise SystemExit(f"{label!r} never appeared to long-press within {timeout:.0f}s ({last})")
 
 
+def file_rows(serial, find_args, pkg="net.jami.android"):
+    """List files inside the app's own sandbox with `find`, read-only.
+
+    A received file is the only honest proof that a transfer completed. The
+    `interaction` table cannot say so -- swarm history lives in the daemon's git
+    repository, not the local database, so that table is empty for a swarm -- and
+    the chat bubble appears with a size before the bytes are necessarily there.
+    The file under `files/conversations/<account>/<conversation>/` is the fact.
+
+    `-delete` and `-exec` are refused: this reads, and a scenario that wants to
+    change the device should say so somewhere a reader will see it.
+    """
+    for forbidden in ("-delete", "-exec", "-execdir", "-ok", "-fls", "-fprint"):
+        if forbidden in find_args.split():
+            raise SystemExit(f"file assertions are read-only; refusing {forbidden!r}")
+    r = subprocess.run(["adb", "-s", serial, "shell", "run-as", pkg,
+                        "find"] + find_args.split(),
+                       capture_output=True, text=True, errors="replace", timeout=120)
+    # `find` exits non-zero on an unreadable subtree while still listing the rest,
+    # so stdout is what counts, not the status.
+    return r.stdout
+
+
 def fill(label, role, bind, step_no):
     """Substitute `{placeholder}` in a label from the run's bindings.
 
@@ -410,7 +433,7 @@ def run(name, bind, dry=False):
         role = step.get("role", "")
         serial = bind.get(role)
         what = (step.get("note") or step.get("label") or step.get("pattern")
-                or step.get("query", ""))
+                or step.get("query") or step.get("find", ""))
         if dry:
             # Resolve placeholders here too. A dry run exists to catch a missing
             # binding before any device is touched, and printing a literal
@@ -500,6 +523,35 @@ def run(name, bind, dry=False):
                             what,
                             (f"{step['known_fail']} — " + detail) if step.get("known_fail")
                             else detail)
+            elif kind == "file":
+                # Same shape as `db`: poll for presence, wait the window out for
+                # absence. A transfer lands asynchronously, so the file is often a
+                # second or two behind the event that announced it.
+                pat = step.get("expect") or step.get("expect_none")
+                negative = "expect_none" in step
+                window = float(step.get("timeout", 25))
+                if negative:
+                    time.sleep(window)
+                    out = file_rows(serial, step["find"], step.get("package", "net.jami.android"))
+                    hit = bool(re.search(pat, out))
+                else:
+                    end, out, hit = time.time() + window, "", False
+                    while time.time() < end:
+                        out = file_rows(serial, step["find"], step.get("package", "net.jami.android"))
+                        hit = bool(re.search(pat, out))
+                        if hit:
+                            break
+                        time.sleep(2.0)
+                good = (not hit) if negative else hit
+                found = "\n              ".join(out.strip().splitlines()[:4]) or "(nothing)"
+                if good:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what,
+                            None if negative else found)
+                else:
+                    detail = (f"{'still there' if negative else 'never appeared'}: {pat!r}"
+                              f"\n              found: {found}")
+                    res.add(i, role, "KNOWN" if step.get("known_fail") else "FAIL", what,
+                            (f"{step['known_fail']} — " + detail) if step.get("known_fail") else detail)
             elif kind == "db":
                 # Poll: the app writes asynchronously, so a row can be a moment
                 # behind the action that caused it. `expect` is a regex matched

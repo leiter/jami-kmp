@@ -880,6 +880,63 @@ Known limits, so they are not mistaken for broader coverage:
 - Neither covers three-party, which is where the count defect was originally seen. Two devices
   prove the arithmetic changed; they do not prove it keeps counting past two.
 
+### A7 — PARKED: the chat top bar's presence dot is intermittently absent (2026-12-31)
+
+Reported from the device, reproduced, measured, **not fixed** — parked by decision on 2026-12-31
+with the diagnostics left in the tree. Resume from here rather than from the symptom.
+
+**The symptom is real and visual**, not an accessibility-label artefact. Cropping the dot region of
+the top-bar avatar out of two captures of the same conversation, a failing and a passing entry:
+
+    full4 (dot absent):  green px=0    of 1600
+    full5 (dot drawn):   green px=256  of 1600
+
+**Flaky:** 4 failures in 17 cold entries (force-stop, start, open the 1:1, read the avatar).
+Leaving the screen and returning repairs it, which is what makes it look like a load-order problem.
+
+**What is ruled out.** In a *failing* run the whole data path measures correct:
+
+    presence subscribe d9f8c7f0... obj=1790703103 starts=CONNECTED vm=29157706
+    presence update    d9f8c7f0... -> CONNECTED   vm=29157706
+    presence state now=CONNECTED                  vm=29157706     <- read-back
+
+- not a wrong `Contact` instance: `obj=1790703103` is the account cache's object, the same one
+  `ContactService.onPresenceUpdate` writes to
+- not a missing subscription: `subs=1` (though **one entry did show `subs=0`** — see below)
+- not two ViewModels: `loads=1 subs=1` with the same `vm=`. An earlier capture that seemed to
+  leave this open had used `tail -5`, which hides an earlier second `loadConversation`; re-measured
+  with counts, there is only ever one
+- not the mapping: `CONNECTED -> PresenceStatus.Online` is correct (`JamiAvatar.kt:84`)
+- not the binding: the top bar passes `presenceStatus = state.contactPresence.toAvatarPresence()`
+  and the screen collects with `collectAsState()`
+
+**The surviving hypothesis, unconfirmed: a lost update.** The read-back proves the value
+immediately after the write and not afterwards, while `loadConversation` keeps writing. The
+pattern is non-atomic read-modify-write, `_state.value = _state.value.copy(...)`, at **187 call
+sites across 14 ViewModels** (against 173 already using atomic `update {}`). A coroutine holding a
+`_state.value` captured before the presence write, applying its copy after, reverts presence
+silently and intermittently. That matches every measurement here.
+
+**The one measurement that settles it:** log `_state.value.contactPresence` at the *end* of
+`loadConversation` (its `finally`). If it reads OFFLINE after having read CONNECTED, it is the
+clobber, and the fix is converting the affected writes to `update {}`.
+
+**Also seen once and not explained:** an entry with `subs=0` — no subscription at all. That is a
+second, separate failure mode: `conversation?.contactOrNull?.let { subscribeToPresenceUpdates(it) }`
+makes no subscription when the contact has not resolved yet, and nothing retries. A fix for the
+lost update would not address it.
+
+**Secondary finding, same area:** the conversation list already carries a hand-written repair for
+this drift ("buildConversationItems() may have read the value before the update. Re-read now...",
+`ConversationsViewModel.kt:410`). Presence lives once in `Contact._presenceStatus` on the cached
+contact and is then *copied* into each screen's UI state. The two candidate fixes are therefore
+contained (atomic writes) or architectural (derive presence from one shared source so no screen
+keeps a copy to lose). That choice is open.
+
+**Left in the tree on purpose:** the diagnostic logs in `ChatViewModel` (`loadConversation`,
+`presence subscribe`, `presence update`, `presence state now`) and `ContactService`
+(`writing to cache contact ... obj=`). They cost one line each and re-deriving them cost an hour.
+
 ---
 
 ## Not in this queue, on purpose
