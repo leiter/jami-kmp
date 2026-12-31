@@ -19,7 +19,7 @@ package net.jami.ui.platform
 import platform.Foundation.NSLocale
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.currentLocale
-import platform.Foundation.localizedStringForLanguageCode
+import platform.Foundation.localizedStringForLocaleIdentifier
 
 /**
  * Apple platforms: the app's language is the `AppleLanguages` default, which Foundation reads
@@ -43,11 +43,10 @@ actual object AppLanguage {
 
     actual fun displayName(languageTag: String): String {
         if (languageTag.isEmpty()) return languageTag
-        // Asked of the locale itself, so the name comes back in that language.
-        val locale = NSLocale(localeIdentifier = languageTag)
-        val code = languageTag.substringBefore('-')
-        return locale.localizedStringForLanguageCode(code)
-            ?: NSLocale.currentLocale.localizedStringForLanguageCode(code)
-            ?: languageTag
+        // Asked of the locale itself, so the name comes back in that language. The whole tag,
+        // not its language code: the region is what tells "English" from "English (Ireland)".
+        return NSLocale(localeIdentifier = languageTag).localizedStringForLocaleIdentifier(languageTag)
+            .ifBlank { NSLocale.currentLocale.localizedStringForLocaleIdentifier(languageTag) }
+            .ifBlank { languageTag }
     }
 }

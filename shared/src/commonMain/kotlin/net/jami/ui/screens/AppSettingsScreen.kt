@@ -772,7 +772,7 @@ private fun LanguagePickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val options = remember { listOf("") + ShippedLocales.tags }
+    val options = remember { listOf("") + ShippedLocales.selectable }
     val systemDefault = stringResource(Res.string.pref_language_system_default)
 
     AlertDialog(
