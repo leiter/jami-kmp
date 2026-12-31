@@ -100,6 +100,30 @@ so the next reader can disagree cheaply.
 
 ## C. The real gaps, in the order they are worth doing
 
+0. **A member cannot join a hosted group call — found on hardware 2026-12-31, not by reading.**
+   A Jami group call rings nobody. The host opens a conference and the daemon announces it to the
+   swarm; every other member is told a call is *active* and must **join** it. The host half is
+   correct here, and was watched working end to end: `placeCall` on the conversation id returns an
+   empty call id — the expected result for a swarm, which the reference states outright at
+   `CallService.kt:316` — the daemon creates the conference, attaches the host and binds audio,
+   and the swarm receives `activeCalls=1`. Our client binds it through
+   `subscribeToHostedConference` and the watchdog correctly stays quiet.
+
+   The other half does not exist. `onActiveCallsChanged` reaches `ConversationFacade` and stops
+   there: nothing in `ui/` renders it outside `CallScreen`'s in-call picker. The reference puts
+   "Ongoing call" on the conversation list row (`SmartListViewHolder.kt:116`), which is how a
+   member finds the call and joins.
+
+   The telling detail: **`ongoing_call` is in our `values/strings.xml` and translated into 95
+   locales, and no Kotlin anywhere in jami-kmp references it.** The string was resampled; the
+   feature behind it never was. So a group call today is a call the host can hold alone — on two
+   phones it looks like the callee "hanging up on its own", because nothing actionable ever
+   appears and the row goes quiet when the host leaves.
+
+   Needed: surface active calls on the conversation list row and in the chat, with a join action
+   that enters the existing conference. The daemon side is already wired.
+
+
 1. **~~Feeds~~ — CLOSED the same day this was written.** Built in six phases, all on `main` and
    CI-green; see `plan_feeds.md` and `verification-queue.md` entry 14. The analysis below was
    right that it was unblocked and right about the single daemon entry point. It was wrong in one

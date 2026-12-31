@@ -107,9 +107,9 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   chips offer only the kinds present, and tapping `Videos` narrowed the grid.
 - **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Placing calls with
   them was confirmed separately later the same day — see the call-buttons entry below.
-- **NOT TESTED, left for a session together:** the media gallery scroll comparison, the call
-  buttons from a *group's* details screen, and section C's Bluetooth routing. (The camera profile
-  photo, the feed/group photo and the 1:1 call buttons were all since covered by the user.)
+- **NOT TESTED, left for a session together:** the media gallery scroll comparison and section C's
+  Bluetooth routing. (The camera profile photo, the feed/group photo and the call buttons — 1:1
+  and group — were all since covered by the user; the group call turned up gap C.0.)
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
   evidence, not evidence of absence — both are intermittent and neither was provoked.
@@ -131,8 +131,18 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
   starts no camera — the `type [VIDEO] ... source [camera://1]` line in a shared logcat belongs
   to the video call, and mistaking the two looks exactly like an audio call switching the camera on.
 
-  **Still untested: the same two buttons from a *group's* details screen**, which is the path
-  least likely to be right — it goes out on the conversation id rather than a peer uri.
+  **The group path, tested the same day: the host half passes, the member half does not exist.**
+  Audio from a group's details screen placed the call correctly on the conversation id
+  (`mediaCount=1`); the daemon created conference `5493038588182691`, attached the host, bound
+  audio and announced `activeCalls=1` to the swarm; our client bound it and the hosted-conference
+  watchdog correctly stayed quiet. The host hung up deliberately after ~11s and the teardown was
+  clean.
+
+  What is missing is the **other members' way in**: a group call rings nobody, so a member must
+  join an announced call, and we render nothing to join from. `ongoing_call` is translated into 95
+  locales and referenced from no Kotlin in the project. Recorded as gap C.0 in
+  `gap-analysis-2026-12.md` — it is a missing feature, not a verification verdict, so it does not
+  belong on this list.
 - **The Files tab** (contacts, groups and feeds — one screen, so one grid). It was a hardcoded
   "You have no documents yet." Check: files that were never downloaded appear as named cells;
   pictures and videos that were downloaded show a thumbnail; the kind chips narrow the grid; a
