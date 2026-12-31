@@ -135,7 +135,18 @@ class Conversation(
 
     // ==================== Message Tracking ====================
 
-    val lastDisplayedMessages: MutableMap<String, String> = mutableMapOf()
+    /**
+     * peer -> the last message they have read. Replaced wholesale, never mutated in place.
+     *
+     * The daemon writes this from its own thread while the chat screen reads it. As a
+     * `MutableMap` that was a crash waiting for the timing: iterating it to build the read
+     * markers threw `ConcurrentModificationException` out of a coroutine dispatcher with no
+     * handler, which kills the process — seen opening a conversation on a Pixel 7a
+     * (2026-12-31). Handing out an immutable snapshot makes the read side safe by
+     * construction, so no caller has to remember to copy it.
+     */
+    val lastDisplayedMessages: Map<String, String> get() = _lastDisplayedMessages.value
+    private val _lastDisplayedMessages = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /** Peers' restored read positions whose message has not been loaded yet (peer -> message). */
     private val pendingDisplayed: MutableMap<String, String> = mutableMapOf()
@@ -941,7 +952,7 @@ class Conversation(
             newMessage?.type != null &&
             (currentLast == null || isAfter(currentLast, newMessage))
         ) {
-            lastDisplayedMessages[contactId] = messageId
+            _lastDisplayedMessages.value = _lastDisplayedMessages.value + (contactId to messageId)
         }
     }
 
