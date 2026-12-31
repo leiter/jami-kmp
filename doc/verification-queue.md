@@ -53,7 +53,18 @@ are best checked together, and a pass on one is not a pass on the others.
 
 ## B. Things that could never have worked before the fix
 
-These are the two where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
+These are the ones where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
+
+- **The outgoing camera follows a camera switch (Android).** Until 2026-12-31 `switchCamera()`
+  only flipped the local preview; the daemon's call input stayed bound to the camera id chosen when
+  video was turned on, which is always the front one, so the peer received the front camera however
+  often the button was pressed. It now renegotiates the video source. **This cannot be covered by a
+  test**: `HardwareService` is an `expect class`, and every actual a test host can reach has no
+  camera and returns null from `changeCamera`, so only the guards are pinned
+  (`CallViewModelTest.switchCameraWithVideoOffDoesNotRenegotiate`). On two phones in a video call,
+  press switch-camera and check **on the far end** that the image changes; then with video off,
+  press it and check video stays off; then during a screen share, press it and check the share
+  survives. iOS never had the bug and should be re-checked once for a regression.
 
 - **Screen sharing on Android 14+.** From API 34 the platform refuses to redeem a capture consent
   token unless a `mediaProjection` foreground service is already running. Neither the permission
@@ -68,6 +79,26 @@ These are the two where the fix is load-bearing rather than cosmetic, so a verdi
   unverified. Add a contact, type immediately, and kill the app before the peer joins; the message
   must arrive once the conversation goes live. See `doc/stabilization-findings-2026-09-04.md`
   (F1/F4).
+
+## B2. Added 2026-12-31 — small, and all on the conversation details screen
+
+Written and unit-tested where a unit test can reach; none of it has been looked at on a phone.
+
+- **The audio and video call buttons on contact details.** They were wired to a default no-op
+  callback and did nothing at all. Tap each from a contact's details screen and from a group's;
+  the group case goes out on the conversation id rather than a peer uri, which is the path least
+  likely to be right.
+- **The Files tab** (contacts, groups and feeds — one screen, so one grid). It was a hardcoded
+  "You have no documents yet." Check: files that were never downloaded appear as named cells;
+  pictures and videos that were downloaded show a thumbnail; the kind chips narrow the grid; a
+  conversation with no files says so rather than spinning. Feeds especially — a feed's posts carry
+  the media that first made this visible.
+- **The media gallery** now reads the same daemon search instead of the chat's loaded history, so
+  it should list media older than whatever the chat has paged in. Scroll a long conversation's
+  gallery and compare against the chat.
+- **Conversation-list avatar at 40dp with a proportional presence dot.** The point of the change is
+  how big it looks, so this one is only answerable by eye: the online dot should be findable at a
+  glance, and an offline contact now shows no dot at all.
 
 ## C. Audio routing on API ≤30
 
