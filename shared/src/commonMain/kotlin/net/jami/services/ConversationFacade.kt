@@ -1996,7 +1996,7 @@ class ConversationFacade(
                 if (conversation.mode == Conversation.Mode.OneToOne && invited != null) {
                     val invitedUri = Uri.fromString(invited)
                     val invitedContact = conversation.findContact(invitedUri) ?: account.getContactFromCache(invitedUri)
-                    ContactEvent(account.accountId, invitedContact).setEvent(ContactEvent.Event.INVITED)
+                    ContactEvent(account.accountId, invitedContact, timestamp).setEvent(ContactEvent.Event.INVITED)
                 } else {
                     Interaction(account.accountId).also { it.timestamp = timestamp }
                 }
@@ -2005,7 +2005,10 @@ class ConversationFacade(
                 val action = message.body["action"] ?: ""
                 val memberUri = message.body["uri"]?.ifEmpty { null }?.let { Uri.fromString(it) }
                 val member = memberUri?.let { conversation.findContact(it) ?: account.getContactFromCache(it) } ?: contact
-                ContactEvent(account.accountId, member).setEvent(ContactEvent.Event.fromConversationAction(action))
+                // The commit's timestamp, not the contact's: see ContactEvent's three-argument
+                // constructor. Dating these from the contact put a "Today" separator at the top
+                // of every conversation.
+                ContactEvent(account.accountId, member, timestamp).setEvent(ContactEvent.Event.fromConversationAction(action))
             }
             effectiveType == "text/plain" || effectiveType == "application/edited-message" ->
                 TextMessage(

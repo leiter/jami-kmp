@@ -1,0 +1,160 @@
+{
+  "task": "A message written into a conversation whose peer has never joined is held, not lost: it survives a restart, the UI says why it is waiting, and leaving the conversation discards it instead of orphaning it.",
+  "roles": [
+    "host"
+  ],
+  "restart": true,
+  "preconditions": [
+    "one account on --host with at least one existing conversation",
+    "this scenario CREATES a conversation to an invented account id and REMOVES it again at the end; the id is minted per run, so runs cannot collide",
+    "the peer does not exist, so nothing is ever delivered -- that is the point, and no real person is contacted"
+  ],
+  "steps": [
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Suchen oder hinzufügen",
+      "why": "the search field doubles as 'add by id'"
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "{random_id}",
+      "why": "an account that has never existed; the daemon will list its role as invited forever"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 4
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{random_id}",
+      "scroll": true,
+      "index": 1,
+      "why": "open the conversation the search offers for that id. Index 1, not 0: the search field echoes the typed id as its own label, so the id matches twice and index 0 is the field itself, which taps back into the keyboard and goes nowhere"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 5
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Nachricht schreiben",
+      "index": 0
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "outbox-scenario"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Senden",
+      "timeout": 20,
+      "why": "send; the swarm has no peer device, so the daemon must never be handed this"
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "held message \\d+ for \\w+ until it is live",
+      "timeout": 25,
+      "why": "SendQueueService held it rather than handing it to libjami, which would drop it silently (finding F4)"
+    },
+    {
+      "role": "host",
+      "assert": "db",
+      "query": "SELECT body FROM outbox_message",
+      "expect": "outbox-scenario",
+      "timeout": 20,
+      "why": "and it is on disk, not only in memory. The database is the only oracle here: flush() returns silently when a conversation is not live, so a missing log line proves nothing either way"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Warten auf die Annahme der Einladung",
+      "within": 15,
+      "why": "the screen explains the wait. A held message that looks sent is worse than one that looks pending"
+    },
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami",
+      "why": "force-stop and start again: the whole point of a durable outbox"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 12
+    },
+    {
+      "role": "host",
+      "assert": "db",
+      "query": "SELECT body FROM outbox_message",
+      "expect": "outbox-scenario",
+      "timeout": 25,
+      "why": "survived the restart. This is the assertion the feature exists for"
+    },
+    {
+      "role": "host",
+      "assert": "no_log",
+      "pattern": "sending 1 held message",
+      "timeout": 10,
+      "why": "and it was NOT sent on the way back up: the peer still has not joined, so a restart must not flush it"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Alle",
+      "timeout": 20,
+      "why": "back on the list after the relaunch"
+    },
+    {
+      "role": "host",
+      "do": "long_press",
+      "label": "{random_id}",
+      "index": 0,
+      "scroll": true,
+      "why": "the list's own actions live only behind a long press; the conversation's overflow menu does not carry remove"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Unterhaltung entfernen",
+      "index": 0,
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Unterhaltung entfernen",
+      "index": 1,
+      "timeout": 15,
+      "why": "confirm the dialog"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "discarded \\d+ held message\\(s\\) with conversation",
+      "timeout": 20,
+      "why": "leaving discards what it was holding"
+    },
+    {
+      "role": "host",
+      "assert": "db",
+      "query": "SELECT body FROM outbox_message",
+      "expect_none": "outbox-scenario",
+      "timeout": 10,
+      "why": "and the row is gone. Before 455687b6 it outlived its conversation: the conversation row went, this stayed, naming a swarm that no longer existed, and nothing could send or delete it"
+    }
+  ]
+}

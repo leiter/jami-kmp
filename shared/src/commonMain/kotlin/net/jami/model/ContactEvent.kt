@@ -62,6 +62,30 @@ class ContactEvent : Interaction {
         mIsRead = 1
     }
 
+    /**
+     * A contact event that happened at a known time — a swarm commit's own timestamp.
+     *
+     * The two-argument constructor dates the event from the *contact* instead, falling back to
+     * now, which is wrong for anything read out of a swarm: the commit says when somebody was
+     * invited or joined, and a cached contact has no `addedDate` at all. Every such event then
+     * claimed to have happened today, and because the chat draws a day separator before the first
+     * message of each day, a conversation opened at its start showed "Heute" as its very first
+     * row, above its invitation and join events, with the real "28. Dezember 2026" separator
+     * below them (measured on a Pixel 7a, 2026-12-31). The reference client passes the commit
+     * timestamp here and has done all along; this is the argument we were missing, not a
+     * different design.
+     */
+    constructor(accountId: String, contact: Contact, eventTimestamp: Long) : super() {
+        this.contact = contact
+        account = accountId
+        author = contact.uri.uri
+        type = InteractionType.CONTACT
+        event = Event.ADDED
+        status = InteractionStatus.SUCCESS
+        timestamp = eventTimestamp
+        mIsRead = 1
+    }
+
     constructor(accountId: String, contact: Contact, request: TrustRequest) : super() {
         account = accountId
         this.request = request

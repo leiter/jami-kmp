@@ -151,8 +151,26 @@ def await_log(serial, pattern, timeout, count=1):
 
 
 def await_label(serial, label, timeout):
-    """True once `label` is on screen. uiprobe.wait_for returns [] on success."""
-    return uiprobe.wait_for(serial, [label], timeout=timeout) == []
+    """True once `label` is on screen, as a substring of some label.
+
+    Substring, not exact: `uiprobe.wait_for` tests membership, and a sentence on
+    screen is one label that runs past where a scenario would sensibly quote it.
+    The outbox banner is "Warten auf die Annahme der Einladung. Ihre ..." and
+    asking for the first half failed against text that was plainly there. A
+    scenario should be able to name the words it means.
+
+    This also tightens `absent`, in the right direction: asserting no
+    "Teilnehmer" in a 1:1 now also rules out "2 Teilnehmer".
+    """
+    deadline = time.time() + timeout
+    needle = label.lower()
+    while True:
+        have = uiprobe.all_labels(uiprobe.snap(serial, "_gate", shot=False))
+        if any(needle in h.lower() for h in have):
+            return True
+        if time.time() >= deadline:
+            return False
+        time.sleep(1.0)
 
 
 # Never navigate with BACK out of the app's top screen. BACK from the
@@ -191,6 +209,44 @@ def db_rows(serial, query, pkg="net.jami.android", db="databases/jami.db"):
     if q.returncode != 0:
         raise SystemExit(f"sqlite3 rejected the query: {q.stderr.strip()}")
     return q.stdout
+
+
+def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900):
+    """Press and hold a label, resolving its point from a fresh dump.
+
+    The conversation list's own actions -- pin, mute, block, remove -- live only
+    behind a long press; the overflow menu inside a conversation does not carry
+    them. A scenario that creates a conversation therefore cannot clean up after
+    itself without this.
+
+    `input swipe` with identical start and end points is the long press: there is
+    no `input longpress`, and `input tap` is too short to trigger one.
+    """
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        try:
+            d = uiprobe.denied(label)
+            if d:
+                raise SystemExit(f"refused: {label!r} matches the deny-list entry {d!r}")
+            hits = uiprobe.find(uiprobe.targets(
+                uiprobe.snap(serial, "_cursor", shot=False)), label, scope)
+            if index is not None and len(hits) > 1:
+                hits = [hits[index]]
+            if len(hits) != 1:
+                raise SystemExit(f"{len(hits)} matches for {label!r}")
+            if not uiprobe.usable(hits[0], serial):
+                raise SystemExit(f"{label!r} has no on-screen rectangle")
+            x, y = hits[0]["point"]
+            subprocess.run(["adb", "-s", serial, "shell", "input", "swipe",
+                            str(x), str(y), str(x), str(y), str(hold_ms)],
+                           capture_output=True, timeout=30)
+            time.sleep(1.5)
+            return hits[0]["point"]
+        except SystemExit as e:
+            last = e
+            time.sleep(0.6)
+    raise SystemExit(f"{label!r} never appeared to long-press within {timeout:.0f}s ({last})")
 
 
 def fill(label, role, bind, step_no):
@@ -487,6 +543,9 @@ def run(name, bind, dry=False):
                 step = dict(step, label=lbl)
                 if action == "wait":
                     time.sleep(float(step.get("seconds", 3)))
+                elif action == "long_press":
+                    long_press(serial, lbl, step.get("scope"), step.get("index"),
+                               float(step.get("timeout", 12)))
                 elif action == "tap":
                     tap_steady(serial, step.get("label"), step.get("scope"),
                                step.get("index"), float(step.get("timeout", 12)),
