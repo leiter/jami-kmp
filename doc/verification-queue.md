@@ -105,11 +105,11 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   play badge, an image, and an audio row with its size; a 1:1 listed two images, one as a generic
   tile because it is not downloaded here (the documented `hasPreview` rule, seen in the wild). The
   chips offer only the kinds present, and tapping `Videos` narrowed the grid.
-- **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Only that they
-  render and are wired as far as the screen; **placing a call was not attempted.**
-- **NOT TESTED, left for a session together:** the media gallery scroll comparison, placing a real
-  call from the details-screen buttons, and section C's Bluetooth routing. (The camera profile
-  photo and the feed/group photo were both since covered by the user — see below.)
+- **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Placing calls with
+  them was confirmed separately later the same day — see the call-buttons entry below.
+- **NOT TESTED, left for a session together:** the media gallery scroll comparison, the call
+  buttons from a *group's* details screen, and section C's Bluetooth routing. (The camera profile
+  photo, the feed/group photo and the 1:1 call buttons were all since covered by the user.)
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
   evidence, not evidence of absence — both are intermittent and neither was provoked.
@@ -117,10 +117,22 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
 
 Written and unit-tested where a unit test can reach; none of it has been looked at on a phone.
 
-- **The audio and video call buttons on contact details.** They were wired to a default no-op
-  callback and did nothing at all. Tap each from a contact's details screen and from a group's;
-  the group case goes out on the conversation id rather than a peer uri, which is the path least
-  likely to be right.
+- **PASS 2026-12-31 (user-tested, traced in both daemons) — the audio and video call buttons on
+  contact details**, from a **1:1**. They had been wired to a default no-op callback and did
+  nothing at all. Both now place a real call that reaches the far device:
+
+  | | caller (Pixel 7a) | callee (Pixel 2) | outcome |
+  |---|---|---|---|
+  | Audio | `2799471970325106`, `mediaCount=1` | `5931988079367479` rang | declined, `code=603` |
+  | Video | `8700667931137334`, `mediaCount=2` | `6642841589762421` | answered, `status=CURRENT` ~15s |
+
+  The video call established media rather than only ringing, so this covers the whole path and
+  not just the button. Worth recording explicitly: the **audio** button offers `mediaCount=1` and
+  starts no camera — the `type [VIDEO] ... source [camera://1]` line in a shared logcat belongs
+  to the video call, and mistaking the two looks exactly like an audio call switching the camera on.
+
+  **Still untested: the same two buttons from a *group's* details screen**, which is the path
+  least likely to be right — it goes out on the conversation id rather than a peer uri.
 - **The Files tab** (contacts, groups and feeds — one screen, so one grid). It was a hardcoded
   "You have no documents yet." Check: files that were never downloaded appear as named cells;
   pictures and videos that were downloaded show a thumbnail; the kind chips narrow the grid; a
