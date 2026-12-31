@@ -146,6 +146,12 @@ the attribution experiment. Left installed deliberately. Account `24fc6558…`, 
 contact of `unitedhumans`. It registers its own self-managed `PhoneAccount` and can ring, so a
 scenario that drives that device by label should expect a second Jami client to be present.
 
+**That device is pinned to portrait** (`accelerometer_rotation 0`, `user_rotation 0`), by the
+user's decision 2026-12-31, and will not follow the phone when it is turned. This is deliberate
+for scenario runs: `uiprobe` derives every tap from a fresh dump, so a rotation between the dump
+and the tap invalidates the coordinate. Restore with `accelerometer_rotation 1` when the device
+goes back to ordinary use.
+
 ## B. Things that could never have worked before the fix
 
 These are the ones where the fix is load-bearing rather than cosmetic, so a verdict is worth more.
