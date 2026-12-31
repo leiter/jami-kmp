@@ -702,4 +702,26 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">“%1$s”已被其作者移除。</string>
     <string name="collab_document_removed_locally">文件已經自此裝置移除</string>
     <string name="collab_document_removed_locally_message">%1$s 已經不在此裝置上。再次開啟將重新下載回來。</string>
+    <string name="leave_feed">離開動態</string>
+    <string name="leave_feed_title">離開此動態？</string>
+    <string name="leave_feed_message">此將從您的交談清單中移除此動態。</string>
+    <plurals name="collab_editing_others">
+        <item quantity="other">%1$d 位其他人正在編輯</item>
+    </plurals>
+    <string name="collab_format_default_font">預設字型</string>
+    <string name="collab_format_default_size">預設大小</string>
+    <plurals name="collab_export_missing_images">
+        <item quantity="other">於此文件中有 %1$d 圖片尚未抵達，它們將被排除在匯出的檔案。</item>
+    </plurals>
+    <string name="joinable_feeds">可供加入的動態</string>
+    <string name="new_feed">新建動態</string>
+    <string name="create_feed">建立動態</string>
+    <string name="feed_name">動態名稱</string>
+    <string name="feed_creation_hint">專門用於分享公告與訊息更新的空間。</string>
+    <string name="conversation_filter_feeds">動態</string>
+    <string name="feed_write_comment">寫下留言</string>
+    <string name="feed_comment">留言</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="other">%1$d 則留言</item>
+    </plurals>
 </resources>

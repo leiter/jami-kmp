@@ -141,13 +141,15 @@ All user-visible strings live in `shared/src/commonMain/composeResources/`. The 
 | `strings_preferences.xml` | App preferences / settings labels and summaries |
 
 **Rules:**
-- **No `strings_kmp.xml`.** It was a legacy scratch pad and is **gone from every locale folder** (verified 2026-12-08; `values/` and all 95 `values-*/` folders hold exactly the five files above). Do not reintroduce it — when adding a new string, place it in one of the five files based on category.
+- **No `strings_kmp.xml`.** It was a legacy scratch pad and is **gone from every locale folder** (verified 2026-12-08; every `values-*/` folder holds only files from the list above). Do not reintroduce it — when adding a new string, place it in one of the five files based on category.
 - **Reuse Android key names.** Check `jami-client-android/jami-android/app/src/main/res/values/` first. If the same string exists there, use the identical key. This keeps translations in sync and makes it trivial to import new locales from the Android project.
 - **When there is no Android equivalent** (new KMP-only screens/features), follow the same naming conventions: `screen_title_*`, `action_*`, `pref_*`, `account_*`, etc.
 - **Locale folders** (`values-de/`, `values-fr/`, …) mirror the same 5-file structure. A locale file only needs the keys it overrides; everything else falls back to `values/`.
 - `values/` is the canonical default (English). A key must exist there before it can be referenced as `Res.string.key` — adding it only in a locale folder will cause a compile error.
 - **Importing translations:** `python3 scripts/sync_android_strings.py <jami-client-android>` takes Android's translations for every used key whose English still matches (add-only by default; `--update`, `--new-locales`, `--dry-run`). A KMP-only key whose English equals an Android string under another name can be mapped in `scripts/android_string_aliases.txt` — review the meaning first; identical English is not identical meaning. Chinese folders are script-checked (Simplified vs Traditional) and take a right-script sibling's string when upstream's is in the wrong one.
-**Coverage, measured 2026-12-29.** 1479 canonical keys across 95 locale folders, and **no
+**Coverage, measured 2026-12-29.** 1479 canonical keys across 95 locale folders (103 since
+2026-12-31, when the 8 folders only upstream had were added; `brx`, `or` and the three `en-*` hold
+1–13 strings each and otherwise show English), and **no
 locale is complete**. The number that matters: **488 of those keys are KMP-only** — they do not
 exist in upstream's English at all, so `sync_android_strings.py` can never supply them. For the
 median locale, 476 keys are missing and 337 of those are KMP-only, i.e. about 70% of the gap is

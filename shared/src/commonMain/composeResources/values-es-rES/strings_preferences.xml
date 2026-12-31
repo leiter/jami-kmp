@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pref_category_system">Sistema</string>
+    <string name="pref_category_privacy">Privacidad</string>
+    <string name="pref_category_appearance">Apariencia</string>
+    <string name="pref_category_video_settings">Configuraciones avanzadas de video</string>
+    <string name="pref_pushNotifications_title">Notificaciones push</string>
+    <string name="pref_pushNotifications_summary">Usar servidores de Google para recibir llamadas/mensajes en segundo plano</string>
+    <string name="pref_videoBitrate_title">Bitrate de vídeo</string>
+    <string name="pref_videoResolution_title">Resolución de vídeo</string>
+    <string name="pref_systemDialer_title">Configurar el sistema para llamar usando Jami</string>
+    <string name="pref_systemDialer_summary">Usar Jami para hacer llamadas al sistema cuando sea posible.</string>
+    <string name="pref_startOnBoot_title">Ejecutar Jami al inicio</string>
+    <string name="pref_startOnBoot_summary">Ejecutar Jami en segundo plano cuando se inicie el sistema.</string>
+    <string name="pref_notification_title">Visibilidad de notificaciones</string>
+    <string name="pref_notification_summary">Establecer la visibilidad de las notificaciones en la pantalla de bloqueo.</string>
+    <string name="pref_blackList_title">Lista de bloqueos</string>
+    <string name="pref_blackList_summary">Revisa tu lista de bloqueos</string>
+    <string name="pref_block_record_title">Bloquear capturas de pantalla y grabaciones</string>
+    <string name="pref_block_record_summary">Impedir que se hagan capturas de pantalla o se graben videos.</string>
+    <string name="pref_link_preview_title">Vista previas de vínculos web</string>
+    <string name="pref_link_preview_summary">La vista previa requiere la descarga de contenido desde servidores de terceros.</string>
+    <string name="connectivity_custom_title">Personalizado</string>
+    <string name="pref_category_calls">Llamadas</string>
+    <string name="pref_max_file_size_value">%1$d MB</string>
+    <string name="pref_category_messages">Mensajes</string>
+    <string name="pref_category_advanced">Avanzado</string>
+</resources>

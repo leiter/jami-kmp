@@ -659,4 +659,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Cím</string>
     <string name="collab_link_add">Hozzáadás</string>
     <string name="collab_link_remove">Eltávolítás</string>
+    <string name="feed_comment">Megjegyzés</string>
 </resources>

@@ -514,4 +514,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Adresas</string>
     <string name="collab_link_add">Pridėti</string>
     <string name="collab_link_remove">Šalinti</string>
+    <string name="feed_comment">Komentaras</string>
 </resources>

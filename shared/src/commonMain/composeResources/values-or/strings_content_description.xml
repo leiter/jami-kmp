@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="content_desc_mute">ମୌନ</string>
+    <string name="content_desc_unmute">ଅନ୍‌ମ୍ୟୁଟ୍‌</string>
+    <string name="content_desc_end_call">କଲ୍ ଶେଷ</string>
+    <string name="collab_format_bold">ବୋଲ୍ଡ</string>
+</resources>

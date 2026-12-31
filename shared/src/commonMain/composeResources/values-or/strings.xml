@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_call_hangup">କଲ୍ ଶେଷ</string>
+    <string name="action_call_mute">ମୌନ</string>
+    <string name="action_call_unmute">ଅନ୍‌ମ୍ୟୁଟ୍‌</string>
+    <string name="leave_conversation">ବାର୍ତ୍ତାଳାପ ତ୍ୟାଗ କରନ୍ତୁ</string>
+    <string name="conversation_action_block_this">ସମ୍ପର୍କ ଅବରୋଧ କରନ୍ତୁ</string>
+    <string name="conversation_action_unblock_this">ସମ୍ପର୍କ ଅନାବରୋଧ କରନ୍ତୁ</string>
+    <string name="details">ସବିଶେଷ</string>
+    <string name="permission_dialog_battery_dismiss">ବର୍ତ୍ତମାନ ନୁହେଁ</string>
+</resources>

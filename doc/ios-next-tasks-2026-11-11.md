@@ -74,6 +74,7 @@ pushed, not merged) from the git history since 2026-10-31, `doc/ios-task-queue-2
    held 1–12 strings each (`en-rGB`/`en-rIE`/`en-rUS`/`brx` only English words, `es-rVE` 3,
    `or` 12), or near-copies of existing ones (`es-rES` 232 of 240 identical to `es`, `nb-rNO`
    206 of 209 to `nb`), and every folder becomes a language-picker entry.
+   **Reversed 2026-12-31:** Marco asked for all 8 to ship; they are now in the picker.
    **Chinese script check (2026-11-11):** each Chinese folder has an expected script (Simplified:
    `zh`, `zh-rCN`, `cmn`, `nan`, `hak`; Traditional: `zh-rTW`, `zh-rHK`); a wrong-script import
    is replaced by the same key from a right-script sibling folder. Its first `--update` run

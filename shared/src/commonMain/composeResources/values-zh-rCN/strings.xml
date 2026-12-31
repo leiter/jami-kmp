@@ -594,4 +594,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">“%1$s”已被其作者移除。</string>
     <string name="collab_document_removed_locally">文档已从此设备移除</string>
     <string name="collab_document_removed_locally_message">“%1$s”已不在此设备上。再次打开将重新下载。</string>
+    <string name="leave_feed">退出动态</string>
+    <string name="leave_feed_title">确认退出动态？</string>
+    <string name="leave_feed_message">退出后，该动态将从您的会话列表中移除。</string>
+    <plurals name="collab_editing_others">
+        <item quantity="other">%1$d其他人正在编辑</item>
+    </plurals>
+    <plurals name="collab_export_missing_images">
+        <item quantity="other">此文档中有%1$d张图片尚未到达，它们将被排除在导出的文件之外。</item>
+    </plurals>
+    <string name="joinable_feeds">可加入的动态</string>
+    <string name="new_feed">新建动态</string>
+    <string name="create_feed">创建动态</string>
+    <string name="feed_name">动态名称</string>
+    <string name="feed_creation_hint">用于发布公告和动态更新的专属区域。</string>
+    <string name="conversation_filter_feeds">动态</string>
+    <string name="feed_write_comment">撰写评论</string>
+    <string name="feed_comment">评论</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="other">%1$d条评论</item>
+    </plurals>
 </resources>

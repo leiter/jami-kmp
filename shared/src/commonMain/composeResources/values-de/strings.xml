@@ -781,4 +781,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
         <item quantity="one">%1$d Unterhaltung</item>
         <item quantity="other">%1$d Unterhaltungen</item>
     </plurals>
+    <string name="conversation_filter_feeds">Feeds</string>
 </resources>

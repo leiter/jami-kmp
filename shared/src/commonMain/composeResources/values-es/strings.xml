@@ -704,4 +704,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">"%1$s" su autor lo eliminó.</string>
     <string name="collab_document_removed_locally">Documento eliminado de este dispositivo</string>
     <string name="collab_document_removed_locally_message">"%1$s" ya no está en este dispositivo. Al abrirlo otra vez se descarga de nuevo.</string>
+    <string name="leave_feed">Dejar Feed</string>
+    <string name="leave_feed_title">¿Dejar esta Feed?</string>
+    <string name="leave_feed_message">Esto eliminará Feed de tu lista de conversaciones.</string>
+    <string name="joinable_feeds">Transmisión unificada</string>
+    <string name="new_feed">Nueva alimentación</string>
+    <string name="create_feed">Crear alimentación</string>
+    <string name="feed_name">Nombre alimentación</string>
+    <string name="feed_creation_hint">Un espacio dedicado para compartir anuncios y actualizaciones.</string>
+    <string name="conversation_filter_feeds">Alimentación</string>
+    <string name="feed_write_comment">Escribir un comentario</string>
+    <string name="feed_comment">Comentario</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="one">%1$d respuesta</item>
+        <item quantity="many">%1$d respuestas</item>
+        <item quantity="other">%1$d respuestas</item>
+    </plurals>
 </resources>

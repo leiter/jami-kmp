@@ -645,4 +645,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Endereço</string>
     <string name="collab_link_add">Adicionar</string>
     <string name="collab_link_remove">Remover</string>
+    <string name="feed_comment">Comentário</string>
 </resources>

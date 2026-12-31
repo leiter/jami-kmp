@@ -48,6 +48,7 @@
 		<string>bg</string>
 		<string>bg-BG</string>
 		<string>bn</string>
+		<string>brx</string>
 		<string>ca</string>
 		<string>cmn</string>
 		<string>cs-CZ</string>
@@ -56,11 +57,16 @@
 		<string>de-DE</string>
 		<string>el</string>
 		<string>en</string>
+		<string>en-GB</string>
+		<string>en-IE</string>
+		<string>en-US</string>
 		<string>eo</string>
 		<string>es</string>
 		<string>es-AR</string>
 		<string>es-CO</string>
+		<string>es-ES</string>
 		<string>es-MX</string>
+		<string>es-VE</string>
 		<string>et</string>
 		<string>eu</string>
 		<string>fa</string>
@@ -100,10 +106,12 @@
 		<string>ms</string>
 		<string>nan</string>
 		<string>nb</string>
+		<string>nb-NO</string>
 		<string>ne</string>
 		<string>nl</string>
 		<string>nn</string>
 		<string>oc</string>
+		<string>or</string>
 		<string>pa</string>
 		<string>pl</string>
 		<string>pl-PL</string>

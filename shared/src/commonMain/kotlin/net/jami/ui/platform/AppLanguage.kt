@@ -19,7 +19,7 @@ package net.jami.ui.platform
 /**
  * The app's display language, independent of the device's.
  *
- * The app ships 95 translations ([ShippedLocales]) and, until now, offered no way to pick one:
+ * The app ships 103 translations ([ShippedLocales]) and, until now, offered no way to pick one:
  * `UiSettings.language` was stored and read by nothing.
  *
  * Compose resources select a translation from `androidx.compose.ui.text.intl.Locale.current`,

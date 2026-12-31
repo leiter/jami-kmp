@@ -67,4 +67,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="video_loss_retry">Կրկին փորձել</string>
     <string name="video_loss_audio_only">Միայն ձայն</string>
     <string name="conference_waiting_participants">Մասնակիցների սպասում…</string>
+    <string name="call_participant_disable_video">Անջատել վիդեոն</string>
 </resources>

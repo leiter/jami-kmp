@@ -648,4 +648,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Адрес</string>
     <string name="collab_link_add">Добавить</string>
     <string name="collab_link_remove">Удалить</string>
+    <string name="joinable_feeds">Подключаемые ленты</string>
+    <string name="feed_comment">Комментарий</string>
 </resources>

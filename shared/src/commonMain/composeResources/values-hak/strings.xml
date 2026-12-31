@@ -610,4 +610,24 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="menu_item_contact_request">联系人请求</string>
     <string name="conversation_input_speech_hint">说点什么…</string>
     <string name="dialog_hint_description">描述</string>
+    <string name="leave_feed">退出频道</string>
+    <string name="leave_feed_title">退出此频道？</string>
+    <string name="leave_feed_message">退出后，该频道将从您的会话列表中移除。</string>
+    <plurals name="collab_editing_others">
+        <item quantity="other">%1$d其他人正在编辑</item>
+    </plurals>
+    <plurals name="collab_export_missing_images">
+        <item quantity="other">此文档中有%1$d张图片尚未到达，它们将被排除在导出的文件之外。</item>
+    </plurals>
+    <string name="joinable_feeds">可加入的动态频道</string>
+    <string name="new_feed">新建频道</string>
+    <string name="create_feed">创建频道</string>
+    <string name="feed_name">频道名称</string>
+    <string name="feed_creation_hint">用于发布公告和更新信息的专属空间。</string>
+    <string name="conversation_filter_feeds">频道</string>
+    <string name="feed_write_comment">撰写评论</string>
+    <string name="feed_comment">评论</string>
+    <plurals name="conversation_thread_replies">
+        <item quantity="other">%1$d条评论</item>
+    </plurals>
 </resources>
