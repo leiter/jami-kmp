@@ -29,6 +29,7 @@ Two things to know before trusting any file here:
 | [`../STATUS.md`](../STATUS.md) | What is implemented, and **Known Gaps**. The pointer target for "is X done?" |
 | [`open-tasks-2026-11-24.md`](open-tasks-2026-11-24.md) | **The open-task list.** Checked against the code when written; items closed since are struck through in place. |
 | [`verification-queue.md`](verification-queue.md) | Written, compiles, **never watched run on hardware**. Deferred by decision on 2026-12-08. Not a coding backlog — check it before "fixing" something that was simply never tried. |
+| [`resume-2026-12-31.md`](resume-2026-12-31.md) | **Where the 2026-12-31 session stopped**, what is proven, what is parked, and the next steps with the groundwork already measured. Read it before resuming scenario work or the presence dot. |
 | [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) | Live defects, newest first. |
 | [`../Permissions.md`](../Permissions.md) | Android permissions and the platform behaviour behind them. |
 | [`gap-analysis-2026-12.md`](gap-analysis-2026-12.md) | **Current parity analysis** against `jami-client-android` @ `444aae0ec`. Corrects two claims the November one got wrong. Carries the punch list. |
