@@ -82,6 +82,38 @@ These are the ones where the fix is load-bearing rather than cosmetic, so a verd
 
 ## B2. Added 2026-12-31 — small, and all on the conversation details screen
 
+### Verified on hardware 2026-12-31 (Pixel 7a API 37, Pixel 2 API 30, both on `50a85f17` + the two fixes below)
+
+Driven with `scripts/uiprobe`; screenshots read directly. **Two defects were found that no unit
+test could have caught, and they had been hiding each other** — see `8d5da450` and `f6b18673`.
+
+- **PASS — three-state presence.** All three states visible at once on both phones: a connected
+  peer green, `marco203` and `MyMacTest` amber (announced, not connected), feeds/groups and
+  offline contacts no dot, own account green. The amber state is exactly the case that used to
+  render green, so the original report ("still showing green after the phone was shut down") is
+  answered for the *rendering*. The daemon's CONNECTED -> AVAILABLE **timing** is still untested.
+- **PASS — 40dp row avatar and its dot.** Judged by eye from screenshots: the dot is findable at a
+  glance at 420dpi on both phones, and offline rows carry no dot.
+- **PASS — no Documents tab in a feed, with a control.** `Probe Feed` offers Details / Dateien /
+  Mitglieder only. The group `thanksGroup` and a 1:1 both still offer `Dokumente`, so it is hidden
+  for feeds alone and not everywhere.
+- **PASS — a follower's view of a feed, with a control.** On the Pixel 2 (member) `Probe Feed` has
+  no composer at all: no card, no read-only notice, no overflow button. On the Pixel 7a (poster)
+  the composer is present — and carries no "Chat-Erweiterungen" item, so the plugin gate holds.
+- **PASS — the Files tab, after two fixes.** A feed listed a video with its extracted thumbnail and
+  play badge, an image, and an audio row with its size; a 1:1 listed two images, one as a generic
+  tile because it is not downloaded here (the documented `hasPreview` rule, seen in the wild). The
+  chips offer only the kinds present, and tapping `Videos` narrowed the grid.
+- **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Only that they
+  render and are wired as far as the screen; **placing a call was not attempted.**
+- **NOT TESTED, left for a session together:** the presence flip timing (needs a device to leave
+  the network), taking a profile photo with the camera, a feed/group photo end to end across both
+  devices, the media gallery scroll comparison, and section C's Bluetooth routing.
+- **No sign of either chat bug.** Neither `no conversationLoaded within` nor
+  `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
+  evidence, not evidence of absence — both are intermittent and neither was provoked.
+
+
 Written and unit-tested where a unit test can reach; none of it has been looked at on a phone.
 
 - **The audio and video call buttons on contact details.** They were wired to a default no-op
