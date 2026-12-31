@@ -1252,7 +1252,8 @@ private class JamiBridgeDelegateImpl(
         messages: List<*>,
     ) {
         callbacks.onMessagesFound(
-            messageId = requestId.toInt(),
+            // toLong, not toInt: the token is unsigned 32-bit and must survive intact.
+            messageId = requestId.toLong(),
             accountId = accountId,
             conversationId = conversationId,
             messages = messages.toKotlinMapList(),

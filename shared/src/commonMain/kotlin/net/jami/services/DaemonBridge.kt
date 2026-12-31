@@ -854,7 +854,16 @@ interface DaemonCallbacks {
     fun onConversationMemberEvent(accountId: String, conversationId: String, memberId: String, event: Int)
     fun onMessageReceived(accountId: String, conversationId: String, message: SwarmMessage)
     fun onMessageUpdated(accountId: String, conversationId: String, message: SwarmMessage)
-    fun onMessagesFound(messageId: Int, accountId: String, conversationId: String, messages: List<Map<String, String>>)
+    /**
+     * A page of conversation-search results, or the end-of-search marker (an empty
+     * conversationId).
+     *
+     * [messageId] is the daemon's request token, matched against what `searchConversation`
+     * returned. It is an **unsigned 32-bit** value, so it must be carried as a Long: as an Int,
+     * every token with the high bit set came back negative and matched nothing, and the search
+     * that issued it was never answered.
+     */
+    fun onMessagesFound(messageId: Long, accountId: String, conversationId: String, messages: List<Map<String, String>>)
     /**
      * A conversation's history, and what this account may do in it.
      *
@@ -1585,7 +1594,12 @@ class StubDaemonBridge : DaemonBridgeApi {
     override fun setActiveCodecList(accountId: String, codecList: List<Long>) {}
     override fun getCodecDetails(accountId: String, codecId: Long): Map<String, String> = emptyMap()
 
-    private var nextTaskId: Long = 1L
+    /**
+     * The next daemon task token. Settable so a test can use a realistic one: the daemon's are
+     * unsigned 32-bit, and a token above 2^31 is what exposed the Int narrowing that silently
+     * dropped every answer to a conversation search (observed on device: 3398562358).
+     */
+    var nextTaskId: Long = 1L
     override fun searchConversation(accountId: String, conversationId: String, author: String, lastId: String, query: String, type: String, after: Long, before: Long, maxResult: Long, flag: Int): Long = nextTaskId++
     /** toMessage of every loadSwarmUntil call, in order. */
     val loadSwarmUntilRequests = mutableListOf<String>()

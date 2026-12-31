@@ -308,7 +308,7 @@ class DaemonCallbacksImpl(
         enqueueConversationTask(ConversationTask.MessageUpdated(accountId, conversationId, message))
     }
 
-    override fun onMessagesFound(messageId: Int, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
+    override fun onMessagesFound(messageId: Long, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
         scope.launch { conversationFacade.onMessagesFound(messageId, accountId, conversationId, messages) }
     }
 

@@ -1359,7 +1359,7 @@ actual class DaemonBridge(private val context: Context) : DaemonBridgeApi, KoinC
         }
 
         override fun messagesFound(id: Long, accountId: String, conversationId: String, messages: VectMap) {
-            callbacks.onMessagesFound(id.toInt(), accountId, conversationId, messages.toNative())
+            callbacks.onMessagesFound(id, accountId, conversationId, messages.toNative())
         }
 
         override fun swarmLoaded(

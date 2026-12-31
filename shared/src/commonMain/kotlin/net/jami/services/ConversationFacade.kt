@@ -1887,9 +1887,9 @@ class ConversationFacade(
      * Called when messages are found from search.
      * Delegates task resolution to AccountService, then emits the conversation event.
      */
-    internal fun onMessagesFound(messageId: Int, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
-        Log.d(TAG, "onMessagesFound: $conversationId found=${messages.size}")
-        accountService.onMessagesFound(messageId.toLong(), accountId, conversationId, messages)
+    internal fun onMessagesFound(messageId: Long, accountId: String, conversationId: String, messages: List<Map<String, String>>) {
+        Log.d(TAG, "onMessagesFound: id=$messageId $conversationId found=${messages.size}")
+        accountService.onMessagesFound(messageId, accountId, conversationId, messages)
         scope.launch {
             _conversationEvents.emit(ConversationEvent.MessagesFound(accountId, conversationId, messages))
         }

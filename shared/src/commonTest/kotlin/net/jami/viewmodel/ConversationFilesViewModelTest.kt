@@ -204,4 +204,41 @@ class ConversationFilesViewModelTest {
         assertEquals(null, item.localPath)
         assertFalse(item.hasPreview, "but the grid has no bytes to draw")
     }
+
+    /**
+     * The daemon's request token is unsigned 32-bit, and every test above happened to use id 1.
+     * On a real device the token observed was 3398562358 — above Int.MAX_VALUE, so while the
+     * callback narrowed it to Int it came back negative, matched no pending search, and both the
+     * results and the end-of-search marker were dropped. The tab sat on its spinner for ever.
+     */
+    @Test
+    fun aTokenAboveIntRangeStillMatchesItsSearch() = runTest {
+        val (stub, accountService, vm) = setUp(this)
+        val bigToken = 3_398_562_358L
+        assertTrue(bigToken > Int.MAX_VALUE.toLong(), "the point of this test is a token Int cannot hold")
+        stub.nextTaskId = bigToken
+
+        vm.load(conversationId)
+        advanceUntilIdle()
+        accountService.onMessagesFound(
+            bigToken, TEST_ACCOUNT_ID, conversationId, listOf(transfer("1", "a.jpg", 100)),
+        )
+        accountService.onMessagesFound(bigToken, TEST_ACCOUNT_ID, "", emptyList())
+        advanceUntilIdle()
+
+        assertEquals(1, vm.state.value.files.size, "the answer to a large-token search was dropped")
+        assertFalse(vm.state.value.isLoading, "and its end marker too, so the tab span for ever")
+    }
+
+    /** The narrowing that caused it, stated directly: Int cannot carry the daemon's token. */
+    @Test
+    fun theDaemonsTokenDoesNotSurviveAnInt() {
+        val token = 3_398_562_358L
+        assertEquals(
+            -896_404_938,
+            token.toInt(),
+            "this is what the callback used to hand back, and why nothing matched",
+        )
+        assertTrue(token != token.toInt().toLong(), "the round trip through Int loses the token")
+    }
 }
