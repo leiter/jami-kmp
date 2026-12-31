@@ -53,6 +53,12 @@ afternoon of manual testing -- a backgrounded adb dies with its shell, and a
 failed command can write adb's help text over the log. Polling a cleared buffer
 has no background process to leak and no file to corrupt.
 
+An `absent` assertion may carry `recover`: a label to tap if the thing it
+looked for IS there. Telecom's error dialog on API 26 covers the app, so a
+later step on that device taps through to whatever is behind -- which is how a
+run once ended up in Settings. The screenshot is taken first, so dismissing it
+costs no evidence.
+
 Usage:
     scenario.py list
     scenario.py show <name>
@@ -255,6 +261,20 @@ def run(name, bind, dry=False):
                 else:
                     detail = (f"{step['label']!r} was on screen and should not be"
                               f"\n              shot: {shoot(serial, role, i, run_id)}")
+                    # A dialog this assertion catches is usually also IN THE WAY:
+                    # Telecom's covers the app on the Huawei, and anything the
+                    # scenario does on that device afterwards taps through to
+                    # whatever is behind it. `recover` dismisses it, AFTER the
+                    # screenshot, so the evidence is kept and the run can go on.
+                    # The recovery is reported, never silent -- a run that
+                    # quietly tidied away the thing it was testing for would be
+                    # worse than one that stalled.
+                    if step.get("recover"):
+                        try:
+                            uiprobe._act(serial, "tap", step["recover"], None, None)
+                            detail += f"\n              recovered: tapped {step['recover']!r} to clear it"
+                        except SystemExit as e:
+                            detail += f"\n              recovery failed: {e}"
                     res.add(i, role, "KNOWN" if step.get("known_fail") else "FAIL",
                             what,
                             (f"{step['known_fail']} — " + detail) if step.get("known_fail")

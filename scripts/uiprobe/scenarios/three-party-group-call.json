@@ -8,7 +8,8 @@
  "preconditions": [
   "All three devices are members of the same group conversation. The apps are restarted before the steps run, so the scenario opens the conversation itself -- pass each role's label for it with --<role>-group, because an unnamed group renders as its member list and that list excludes self, so it reads differently on every device.",
   "No call is in progress. Prefer a group whose conference has NOT been torn down this session: see gap F.1, where the daemon stops serving a peer's SIP channel after a teardown and a later join is never seen. A run on a used group tests F.1 rather than this task.",
-  "Labels are German here because the devices are. A device in another locale needs its own labels; that is a real limit of driving by label, not an oversight."
+  "Labels are German here because the devices are. A device in another locale needs its own labels; that is a real limit of driving by label, not an oversight.",
+  "On API 26 the Telecom error dialog covers the app and the app's own UI sits below it, so it must be dismissed before anything else on that device will respond. The scenario does that itself (step 14's `recover`), after screenshotting it."
  ],
  "steps": [
   {
@@ -102,7 +103,8 @@
    "label": "OK",
    "within": 8,
    "note": "no system error dialog from com.android.server.telecom. Fails because our PhoneAccount declares Schemes: tel while we place swarm: handles — registerPhoneAccount never calls addSupportedUriScheme, where the reference adds ring/jami/swarm/sip. Every device here is misdeclared; only API 26's Telecom enforces it, so a green run on a Pixel proves nothing — defect 2",
-   "known_fail": "findings-three-party-call-2026-12-31.md#2"
+   "known_fail": "findings-three-party-call-2026-12-31.md#2",
+   "recover": "OK"
   },
   {
    "role": "host",
