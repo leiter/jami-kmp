@@ -107,9 +107,10 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   chips offer only the kinds present, and tapping `Videos` narrowed the grid.
 - **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Only that they
   render and are wired as far as the screen; **placing a call was not attempted.**
-- **NOT TESTED, left for a session together:** taking a profile photo with the camera, a feed/group
-  photo end to end across both devices, the media gallery scroll comparison, and section C's
-  Bluetooth routing.
+- **NOT TESTED, left for a session together:** a feed/group photo end to end across both devices,
+  the media gallery scroll comparison, placing a real call from the details-screen buttons, and
+  section C's Bluetooth routing. (The camera profile photo was since covered by the user — see
+  below.)
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
   evidence, not evidence of absence — both are intermittent and neither was provoked.
@@ -165,11 +166,12 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
   would then stay amber instead of green, which is less wrong but still wrong. Expect the amber
   state to outlive the device regardless: nothing in Jami says "this peer is gone", so it persists
   until the DHT announcement expires.
-- **Taking a profile photo with the camera**, newly reachable in two places that only offered the
-  gallery: the account's own avatar (Account settings) and a group or feed avatar (details screen,
-  as admin). Check the permission prompt appears the first time and that denying it leaves the
-  avatar alone. The 1:1 contact-photo path already had this and should be re-checked for a
-  regression, since all three now share the capture effect.
+- **PASS 2026-12-31 (user-tested) — taking a profile photo with the camera**, newly reachable in
+  two places that only offered the gallery: the account's own avatar (Account settings) and a group
+  or feed avatar (details screen, as admin). Tested **including with the camera permission
+  revoked**, which is the branch that matters and the one that cannot be driven from a script: a
+  refusal leaves the avatar alone instead of wedging the screen or writing an empty photo. The 1:1
+  contact-photo path, which already had capture and now shares the same effect, shows no regression.
 - **Conversation-list avatar at 40dp with a proportional presence dot.** The point of the change is
   how big it looks, so this one is only answerable by eye: the online dot should be findable at a
   glance, and an offline contact now shows no dot at all.
