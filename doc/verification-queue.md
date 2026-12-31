@@ -96,6 +96,17 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **The media gallery** now reads the same daemon search instead of the chat's loaded history, so
   it should list media older than whatever the chat has paged in. Scroll a long conversation's
   gallery and compare against the chat.
+- **A feed's photo, end to end.** Three separate defects fed the one symptom ("shows in the
+  details screen, nowhere else, gone after a restart"): it was sent unscaled, the daemon's stored
+  profile was never read back at launch, and neither the conversation list nor the chat header
+  ever consulted the swarm profile. Set a feed photo as admin, then check: it appears in the
+  conversation list row and the chat header immediately; it is still there after force-stopping
+  and relaunching; and **the other device sees it** — that last part is the one the unit tests
+  cannot reach, and the one that proves the daemon accepted the commit. Also set a *group* photo,
+  which took the same path.
+- **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
+  conversation.", no overflow button), and the details screen has no Documents tab. Then check an
+  admin still sees composer, Documents tab and all.
 - **Conversation-list avatar at 40dp with a proportional presence dot.** The point of the change is
   how big it looks, so this one is only answerable by eye: the online dot should be findable at a
   glance, and an offline contact now shows no dot at all.
