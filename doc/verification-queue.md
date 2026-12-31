@@ -107,10 +107,9 @@ test could have caught, and they had been hiding each other** — see `8d5da450`
   chips offer only the kinds present, and tapping `Videos` narrowed the grid.
 - **PASS — call buttons present** on the 1:1 details screen (Audio and Video). Only that they
   render and are wired as far as the screen; **placing a call was not attempted.**
-- **NOT TESTED, left for a session together:** a feed/group photo end to end across both devices,
-  the media gallery scroll comparison, placing a real call from the details-screen buttons, and
-  section C's Bluetooth routing. (The camera profile photo was since covered by the user — see
-  below.)
+- **NOT TESTED, left for a session together:** the media gallery scroll comparison, placing a real
+  call from the details-screen buttons, and section C's Bluetooth routing. (The camera profile
+  photo and the feed/group photo were both since covered by the user — see below.)
 - **No sign of either chat bug.** Neither `no conversationLoaded within` nor
   `Unable to attach interaction` appeared in any logcat during the session. That is the absence of
   evidence, not evidence of absence — both are intermittent and neither was provoked.
@@ -130,14 +129,13 @@ Written and unit-tested where a unit test can reach; none of it has been looked 
 - **The media gallery** now reads the same daemon search instead of the chat's loaded history, so
   it should list media older than whatever the chat has paged in. Scroll a long conversation's
   gallery and compare against the chat.
-- **A feed's photo, end to end.** Three separate defects fed the one symptom ("shows in the
-  details screen, nowhere else, gone after a restart"): it was sent unscaled, the daemon's stored
-  profile was never read back at launch, and neither the conversation list nor the chat header
-  ever consulted the swarm profile. Set a feed photo as admin, then check: it appears in the
-  conversation list row and the chat header immediately; it is still there after force-stopping
-  and relaunching; and **the other device sees it** — that last part is the one the unit tests
-  cannot reach, and the one that proves the daemon accepted the commit. Also set a *group* photo,
-  which took the same path.
+- **PASS 2026-12-31 (user-tested) — a feed's photo, end to end**, and a group's, which took the
+  same path. Three separate defects fed the one symptom ("shows in the details screen, nowhere
+  else, gone after a restart"): it was sent unscaled, the daemon's stored profile was never read
+  back at launch, and neither the conversation list nor the chat header ever consulted the swarm
+  profile. All three are answered: the photo reaches the conversation list row and the chat
+  header, survives a restart, and arrives on the other device — the last being the part no unit
+  test can reach, and the one that proves the daemon accepted the commit.
 - **A follower's view of a feed.** No composer at all (no card, no "You cannot write in this
   conversation.", no overflow button), and the details screen has no Documents tab. Then check an
   admin still sees composer, Documents tab and all.
