@@ -399,4 +399,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">افزودن</string>
     <string name="collab_link_remove">حذف کن</string>
     <string name="feed_comment">نظر</string>
+    <string name="conversation_action_go_to_call">بازگشت به تماس</string>
 </resources>

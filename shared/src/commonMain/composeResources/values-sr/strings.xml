@@ -588,4 +588,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Адреса</string>
     <string name="collab_link_add">Dodaj</string>
     <string name="collab_link_remove">Ukloni</string>
+    <string name="conversation_action_go_to_call">Vrati se na poziv</string>
 </resources>

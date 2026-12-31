@@ -525,4 +525,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_document_removed_message">«%1$s» հեռացվեց իր հեղինակի կողմից։</string>
     <string name="collab_document_removed_locally">Փաստաղուղթը հեռացվեց այս սարքից</string>
     <string name="collab_document_removed_locally_message">«%1$s» հեռացվեց Ձեր սարքից։ Վերաբացելու դեպքում, այն կրկին կներբեռնվի։</string>
+    <string name="conversation_action_go_to_call">Վերադառնալ զանգին</string>
 </resources>

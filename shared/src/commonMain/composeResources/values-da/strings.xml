@@ -539,4 +539,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Tilføj</string>
     <string name="collab_link_remove">Fjern</string>
     <string name="searchbar_hint">Søg eller tilføj</string>
+    <string name="conversation_action_go_to_call">Vend tilbage til opkald</string>
 </resources>

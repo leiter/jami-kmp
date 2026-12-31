@@ -493,4 +493,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Προσθήκη</string>
     <string name="collab_link_remove">Απομακρύνετε</string>
     <string name="searchbar_hint">Αναζήτηση ή προσθήκη</string>
+    <string name="conversation_action_go_to_call">Επιστροφή στην κλήση</string>
 </resources>

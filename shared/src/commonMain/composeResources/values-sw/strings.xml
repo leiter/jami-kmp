@@ -475,4 +475,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Ongeza</string>
     <string name="collab_link_remove">Ondoa</string>
     <string name="searchbar_hint">Tafuta au ongeza</string>
+    <string name="conversation_action_go_to_call">Rudi kwenye simu</string>
 </resources>

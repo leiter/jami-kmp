@@ -555,4 +555,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_hint">Adres</string>
     <string name="collab_link_add">Voeg toe</string>
     <string name="collab_link_remove">Verwijderen</string>
+    <string name="conversation_action_go_to_call">Terug naar lopende oproep</string>
 </resources>

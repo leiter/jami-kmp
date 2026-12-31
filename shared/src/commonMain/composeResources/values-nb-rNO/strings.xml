@@ -158,4 +158,5 @@
     <string name="collab_link_add">Legg til</string>
     <string name="collab_link_remove">Slett</string>
     <string name="collab_remove">Slett</string>
+    <string name="conversation_action_go_to_call">Gå tilbake til anrop</string>
 </resources>

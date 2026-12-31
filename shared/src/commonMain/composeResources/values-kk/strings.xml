@@ -476,4 +476,5 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
     <string name="collab_link_add">Қосылу</string>
     <string name="collab_link_remove">Алып тастау</string>
     <string name="searchbar_hint">Іздеу немесе қосу</string>
+    <string name="conversation_action_go_to_call">Қоңырауға оралу</string>
 </resources>

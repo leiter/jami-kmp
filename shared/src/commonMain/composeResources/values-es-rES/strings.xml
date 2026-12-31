@@ -227,4 +227,6 @@
         <item quantity="many">%1$d respuestas</item>
         <item quantity="other">%1$d respuestas</item>
     </plurals>
+    <string name="ongoing_call">Llamada en curso</string>
+    <string name="conversation_action_go_to_call">Volver a llamar</string>
 </resources>
