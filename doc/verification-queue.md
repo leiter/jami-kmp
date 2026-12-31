@@ -197,6 +197,39 @@ a resource one. The fix is to tell the user, or to accept a late grant rather th
 - **Device clocks are skewed.** The far end logged its stream restart ~1.5 s *before* the host
   logged the switch that caused it. Correlate within one device's log, never across two.
 
+## A4. Presence, re-measured 2026-12-31 — the earlier verdict was right, for a sharper reason
+
+Re-opened because the dots looked better than the recorded FAIL suggested, and because that FAIL
+had been read off a *log line* (`status=1` → `AVAILABLE`) rather than off the screen. Reading the
+screen is the right instinct: that log line is one **input** to presence, not the rendered state.
+
+Measured properly, by mining the accessibility tree — presence is exposed as a per-row
+`content-desc`, which is a far better oracle than the colour of a dot:
+
+| contact | real state | shown |
+|---|---|---|
+| `peace4us` | **airplane mode 7 min** | **Online** |
+| `e4fe5d25…` | never existed | Offline |
+| `marco203` | dormant | Abwesend |
+| `e2e-olive-salmon`, `24fc…`, `210e…` | running | Online |
+
+So the verdict stands, but it is **narrower and more useful than "presence is broken"**: every
+state renders correctly, and the app is right about every contact whose state it learned at
+subscription time. What never happens is the **transition** — a contact the app has seen Online
+is never moved off Online when its device disappears. Seven minutes, and a full app restart in
+the middle of them, changed nothing.
+
+Two hypotheses were tested and both failed, which is worth recording so they are not re-tried:
+
+- *The dot does change and the log misled us.* It does not: six one-minute samples, all Online.
+- *It is correct at subscription time, so a restart will show it.* It does not: restarted with
+  the peer still in airplane mode, still Online. That one looked strong, because the two
+  historical `Abwesend` sightings had both followed a restart. They must have another cause.
+
+Still unknown, and now the only open question: whether a much longer absence — hours — ever
+expires the state, and whether `Abwesend` is reachable at all for a contact that goes away rather
+than one that was already away when first seen.
+
 ## A2. Blocked on a device defect — API 26
 
 **The Huawei cannot hold a call.** A connected audio call, 1:1 or group, aborts the app about a
