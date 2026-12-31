@@ -117,6 +117,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.jami.ui.utils.extractVideoThumbnail
 import net.jami.ui.utils.toImageBitmap
+import net.jami.ui.utils.CHAT_IMAGE_PREVIEW_PX
+import net.jami.ui.utils.toPreviewImageBitmap
 import net.jami.utils.FileUtils
 import net.jami.utils.openFile
 import net.jami.utils.shareFile
@@ -2063,7 +2065,10 @@ private fun FileTransferMessage(
             val bytes = withContext(Dispatchers.Default) {
                 FileUtils.readBytes(message.destinationPath)
             }
-            imageBitmap = bytes?.toImageBitmap()
+            // A chat bubble is a few hundred pixels wide and a LazyColumn keeps several
+            // composed at once, so this is the site that brought the app down. Preview-sized
+            // only — the stored file is untouched and the viewer still opens it full size.
+            imageBitmap = bytes?.toPreviewImageBitmap(CHAT_IMAGE_PREVIEW_PX)
         } else {
             imageBitmap = null
         }

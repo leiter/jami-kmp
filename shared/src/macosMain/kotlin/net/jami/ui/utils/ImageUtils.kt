@@ -42,6 +42,33 @@ actual fun ByteArray.toImageBitmap(): ImageBitmap? = try {
     null
 }
 
+actual fun ByteArray.toPreviewImageBitmap(maxSize: Int): ImageBitmap? = try {
+    val image = Image.makeFromEncoded(this)
+    val longest = maxOf(image.width, image.height)
+    if (longest <= maxSize || maxSize <= 0) {
+        image.toComposeImageBitmap()
+    } else {
+        // Skia decodes whole or not at all, so unlike Android the full image does exist for a
+        // moment. What matters for a list of pictures is the steady state: only this small copy
+        // is retained, and the full one is collected.
+        val ratio = maxSize.toFloat() / longest
+        val width = (image.width * ratio).roundToInt().coerceAtLeast(1)
+        val height = (image.height * ratio).roundToInt().coerceAtLeast(1)
+        val surface = Surface.makeRasterN32Premul(width, height)
+        surface.canvas.drawImageRect(
+            image,
+            Rect.makeWH(image.width.toFloat(), image.height.toFloat()),
+            Rect.makeWH(width.toFloat(), height.toFloat()),
+            FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR),
+            null,
+            true,
+        )
+        surface.makeImageSnapshot().toComposeImageBitmap()
+    }
+} catch (e: Exception) {
+    null
+}
+
 /**
  * Downscales [data] so its longest edge is at most [maxSize], re-encoding as JPEG — the iOS
  * actual's contract, done with Skia instead of UIKit. This returned its input unchanged, so a

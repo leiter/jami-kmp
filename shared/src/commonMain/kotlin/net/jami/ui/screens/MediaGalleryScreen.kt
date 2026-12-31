@@ -63,6 +63,8 @@ import net.jami.di.getViewModel
 import net.jami.ui.theme.JamiTheme
 import net.jami.ui.utils.extractVideoThumbnail
 import net.jami.ui.utils.toImageBitmap
+import net.jami.ui.utils.GALLERY_TILE_PREVIEW_PX
+import net.jami.ui.utils.toPreviewImageBitmap
 import net.jami.ui.viewmodel.ConversationFileItem
 import net.jami.ui.viewmodel.ConversationFilesViewModel
 import net.jami.ui.viewmodel.FileKind
@@ -174,7 +176,7 @@ private fun MediaGalleryTile(
             LaunchedEffect(item.localPath) {
                 val path = item.localPath ?: return@LaunchedEffect
                 imageBitmap = withContext(Dispatchers.Default) {
-                    FileUtils.readBytes(path)?.toImageBitmap()
+                    FileUtils.readBytes(path)?.toPreviewImageBitmap(GALLERY_TILE_PREVIEW_PX)
                 }
             }
             val bitmap = imageBitmap

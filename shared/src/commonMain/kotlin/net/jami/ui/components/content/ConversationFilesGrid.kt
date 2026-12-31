@@ -90,6 +90,8 @@ import net.jami.ui.viewmodel.FileKind
 import net.jami.utils.FileUtils
 import net.jami.utils.formatFileSize
 import net.jami.ui.utils.toImageBitmap
+import net.jami.ui.utils.FILE_TILE_PREVIEW_PX
+import net.jami.ui.utils.toPreviewImageBitmap
 import org.jetbrains.compose.resources.stringResource
 
 /** After this many items the grid is long enough that getting back to the top is a chore. */
@@ -254,7 +256,8 @@ private fun FileTile(item: ConversationFileItem, onClick: () -> Unit) {
             var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
             LaunchedEffect(path) {
                 bitmap = withContext(Dispatchers.Default) {
-                    if (item.kind == FileKind.Images) FileUtils.readBytes(path)?.toImageBitmap()
+                    if (item.kind == FileKind.Images)
+                        FileUtils.readBytes(path)?.toPreviewImageBitmap(FILE_TILE_PREVIEW_PX)
                     else extractVideoThumbnail(path)
                 }
             }
