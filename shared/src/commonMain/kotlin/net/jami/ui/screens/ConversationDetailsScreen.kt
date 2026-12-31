@@ -454,11 +454,26 @@ fun ConversationDetailsScreen(
             )
         },
     ) { padding ->
+        val showFilesTab = state.isSwarm && !state.isBlocked
+        // The Files tab brings its own scrolling: it is a LazyVerticalGrid, and a lazy list
+        // inside a verticalScroll parent is measured with an infinite maximum height, which
+        // Compose refuses — it threw `Vertically scrollable component was measured with an
+        // infinity maximum height constraints` and took the app down the moment the grid had a
+        // row to measure. It went unseen because the grid never got that far: the search behind
+        // it never completed (the request token was being narrowed to Int), so the tab sat on a
+        // spinner and the two defects hid each other.
+        //
+        // So: scroll the page for the tabs that need it, and for the Files tab let the grid have
+        // the remaining height and scroll itself.
+        val filesTabSelected = selectedTab == 1 && showFilesTab
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState()),
+                .then(
+                    if (filesTabSelected) Modifier
+                    else Modifier.verticalScroll(rememberScrollState())
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(JamiTheme.spacing.l))
@@ -628,7 +643,6 @@ fun ConversationDetailsScreen(
 
             Spacer(Modifier.height(JamiTheme.spacing.l))
 
-            val showFilesTab = state.isSwarm && !state.isBlocked
             // A feed has no collaborative documents. The reference is explicit about it:
             // `groupConversationDetailsTabs` ends with
             // `if (mode == Conversation.Mode.Feed) tabs else tabs + Documents`.
@@ -692,6 +706,7 @@ fun ConversationDetailsScreen(
                 1 -> if (showFilesTab) ConversationFilesGrid(
                     state = filesState,
                     onFilterChange = { filesViewModel.setFilter(it) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
