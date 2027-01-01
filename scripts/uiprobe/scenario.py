@@ -243,7 +243,7 @@ def db_rows(serial, query, pkg="net.jami.android", db="databases/jami.db"):
     return q.stdout
 
 
-def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900):
+def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900, scroll=False):
     """Press and hold a label, resolving its point from a fresh dump.
 
     The conversation list's own actions -- pin, mute, block, remove -- live only
@@ -277,7 +277,14 @@ def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900)
             return hits[0]["point"]
         except SystemExit as e:
             last = e
-            time.sleep(0.6)
+            # Same opt-in as tap_steady, and for the same reason: a conversation
+            # list row can be below the fold. This was missing, so a long press
+            # worked only while the row happened to be on screen -- which it was,
+            # until the list grew by one conversation.
+            if scroll:
+                uiprobe.scroll_down(serial)
+            else:
+                time.sleep(0.6)
     raise SystemExit(f"{label!r} never appeared to long-press within {timeout:.0f}s ({last})")
 
 
@@ -512,6 +519,15 @@ def run(name, bind, dry=False):
             # label is read, not only where one is tapped.
             if "label" in step:
                 step = dict(step, label=fill(step["label"], role, bind, i))
+            # Placeholders in what an assertion EXPECTS, not only in labels. A
+            # scenario that writes a fixed string cannot tell its own row from one
+            # an earlier run abandoned: this assertion passed while a leftover
+            # "outbox-scenario" row sat in the table, and would equally have passed
+            # with this run's row still there. Per-run values are what make
+            # "the row is gone" mean this run's row.
+            for key in ("expect", "expect_none"):
+                if key in step:
+                    step = dict(step, **{key: fill(step[key], role, bind, i)})
 
             if kind == "log":
                 ok, seen, sample = await_log(
@@ -679,7 +695,8 @@ def run(name, bind, dry=False):
                     airplane(serial, step.get("state", "off"))
                 elif action == "long_press":
                     long_press(serial, lbl, step.get("scope"), step.get("index"),
-                               float(step.get("timeout", 12)))
+                               float(step.get("timeout", 12)),
+                               scroll=bool(step.get("scroll", False)))
                 elif action == "tap":
                     tap_steady(serial, step.get("label"), step.get("scope"),
                                step.get("index"), float(step.get("timeout", 12)),
