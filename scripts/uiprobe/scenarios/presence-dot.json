@@ -1,0 +1,26 @@
+{
+  "task": "Opening a conversation shows the peer's presence straight away, on every cold entry and not just most of them.",
+  "roles": ["host"],
+  "restart": true,
+  "preconditions": [
+    "--host is signed in and has a 1:1 conversation with a peer that is currently ONLINE",
+    "--host-peer-name is the name --host lists that peer under",
+    "the peer device must stay reachable for the whole run: this asserts a positive presence, so a peer that genuinely goes away would fail it honestly",
+    "it takes a few minutes. That is the point -- see the note on iterations below"
+  ],
+  "notes": [
+    "This guards A7, fixed on 2027-01-01. Two causes: the presence subscription was never made when the conversation's members had not resolved at load time and nothing retried, and separately a non-atomic state write could lose the presence field.",
+    "It repeats because the defect was FLAKY: about one cold entry in four. A scenario that opened the conversation once would have reported green three runs out of four with the bug fully present, which is worse than having no scenario, because it would have been believed.",
+    "Each iteration is a COLD entry -- force-stop, start, open -- because the failure was a race during the conversation load. Re-entering without a restart does not exercise it."
+  ],
+  "steps": [
+    {"role": "host", "do": "repeat", "times": 8, "steps": [
+      {"role": "host", "do": "launch", "label": "jami",
+       "why": "force-stop and start: a cold load is where the subscription was lost"},
+      {"role": "host", "do": "wait", "seconds": 13, "why": "let the account register and the smartlist load"},
+      {"role": "host", "do": "tap", "label": "{peer_name}", "index": 0, "scroll": true, "timeout": 25},
+      {"role": "host", "assert": "see", "label": "Online", "within": 25,
+       "why": "the top bar shows the peer as present. A bare Online/Offline label on the chat screen is the peer's own -- the account's presence chip appears on the conversation LIST, not here -- so this is unambiguous without scoping to a row. When the defect was live this never appeared at all: no subscription was made, so the screen held the default Offline for as long as it stayed open."}
+    ]}
+  ]
+}

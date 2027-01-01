@@ -409,7 +409,7 @@ class CallViewModel(
                     // The hosted path has had a watchdog for this for a while; a join needs the
                     // same, and the same grace period. A 1:1 call keeps waiting, because there
                     // a long wait means the person has not picked up yet, which is not a fault.
-                    if (isGroupCall) watchHostedConferenceStart()
+                    if (isGroupCall) watchJoinedCallConnects(daemonId)
                 } else {
                     // A hosted group call has no call id of its own; it is tracked through the
                     // conference the daemon runs on the conversation.
@@ -551,7 +551,24 @@ class CallViewModel(
         val accountId = currentAccountId ?: return
         val callId = currentCallId
         when {
-            conf != null && !conf.isSimpleCall -> callService.hangUpConference(accountId, conf.id)
+            // Which daemon call ends this is a *different question* from how the screen draws it,
+            // and the two shared a flag until 2027-01-01.
+            //
+            // [Conference.isSimpleCall] answers the drawing question, and its
+            // `participantInfo.size <= 1` clause was added on 2026-12-31 so a joiner's screen
+            // would show the daemon's roster instead of falling through to plain-call rendering.
+            // Deciding the hangup with it broke leaving a group call: a joiner holds exactly one
+            // call and our wrapper is keyed by *that call's id*, so `conf.id` is a **call** id,
+            // and `hangUpConference` was handed it. The daemon holds no conference under that id
+            // and did nothing, while `markEndedHere` had already marked the call ended locally --
+            // so the screen closed, the call stayed `CURRENT`, and the host went on counting two
+            // people. Reported as "it doesn't hang up, call is still on" and watched on two phones
+            // (2027-01-01, queue entry A12).
+            //
+            // [Conference.isConference] is the question actually being asked here: does the daemon
+            // hold a conference under this id? The host's does -- its `conversationId` is set --
+            // so the hosting path is unchanged.
+            conf != null && conf.isConference -> callService.hangUpConference(accountId, conf.id)
             callId != null -> callService.hangUp(accountId, callId)
             else -> {
                 Log.d(TAG, "endCall: no call or conference yet — hanging up the conference " +
@@ -1178,6 +1195,45 @@ class CallViewModel(
             if (currentConference != null) return@launch
             if (_state.value.callMode != CallMode.Outgoing) return@launch
             Log.w(TAG, "hosted conference never started after ${FALLBACK_TIMEOUT_MS}ms — failing the call")
+            _state.value = _state.value.copy(
+                callMode = CallMode.Ended(HangupReason.ERROR),
+                callStatus = CallStatus.FAILURE.name,
+                hangupReason = HangupReason.ERROR,
+            )
+        }
+    }
+
+    /**
+     * Fail a *join* that the daemon accepts and never connects.
+     *
+     * This is the failure [initOutgoing] describes: the daemon hands out a call id, reports
+     * `No channeled socket with this peer. Send request`, the host never sees an INVITE and
+     * nothing further is ever emitted. Watched again on two phones on 2027-01-01 by joining a
+     * group call, leaving it and rejoining about two minutes later --- the screen sat on
+     * "Anruf wird aufgebaut…" for 90 seconds with the host's roster still reading one person
+     * (queue entry A12).
+     *
+     * [watchHostedConferenceStart] could not catch it, and this is why it is a separate watchdog:
+     * it gives up only while `currentConference` is null, and a conference wrapper **does** appear
+     * for the dead call --- `CallService` synthesises one keyed by the call itself, so
+     * `handleConferenceUpdate` ran once, `currentConference` became non-null, and the watchdog
+     * returned satisfied that we were in. A conference object existing proves nothing about a
+     * connection.
+     *
+     * The question it asks instead is whether **our own call** reached [CallStatus.CURRENT]. That
+     * also keeps the hosting path safe: a host has no call of its own (`placeCall` on a swarm
+     * returns an empty string) and legitimately waits indefinitely for somebody to join, which is
+     * not a fault and must not be failed --- verified by leaving a hosted call unanswered for 25
+     * seconds.
+     */
+    private fun watchJoinedCallConnects(callId: String) {
+        hostedConfWatchdogJob?.cancel()
+        hostedConfWatchdogJob = scope.launch {
+            delay(FALLBACK_TIMEOUT_MS)
+            if (callService.getCall(callId)?.callStatus == CallStatus.CURRENT) return@launch
+            // Already ended, or already connected by some other route.
+            if (_state.value.callMode != CallMode.Outgoing) return@launch
+            Log.w(TAG, "join $callId never connected after ${FALLBACK_TIMEOUT_MS}ms — failing it")
             _state.value = _state.value.copy(
                 callMode = CallMode.Ended(HangupReason.ERROR),
                 callStatus = CallStatus.FAILURE.name,

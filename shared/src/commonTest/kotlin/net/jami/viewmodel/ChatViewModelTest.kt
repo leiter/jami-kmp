@@ -243,6 +243,146 @@ class ChatViewModelTest {
         assertTrue(vm.state.value.isGone)
     }
 
+    /**
+     * Losing the right to call while the chat is open must take the buttons away.
+     *
+     * `subscribeToPermissions` says in its own doc comment that a role change alters what this
+     * account may do "without the conversation being reopened", and it does refresh
+     * `state.permissions` on every `permissionsFlow` emission. But the call buttons in ChatScreen
+     * are gated on `state.canCall`, which is computed once in `loadConversation` and never again —
+     * so being banned from calling mid-conversation left the buttons on screen, and tapping one
+     * reached a daemon that would refuse it. The same shape as the presence dot fixed earlier
+     * today: the field the UI reads is not the field that gets refreshed.
+     */
+    @Test
+    fun losingTheCallGrantWhileTheChatIsOpenTakesTheButtonsAway() = runTest {
+        val stub = StubDaemonBridge()
+        val accountService = makeAccountService(stub, this)
+        val account = prepareAccountInService(stub, accountService)
+        val contactService = makeContactService(stub, accountService, this)
+        val callService = makeCallService(stub, accountService, scope = this)
+        val facade = makeConversationFacade(stub, accountService, callService, contactService, this)
+
+        stub.conversations[account.accountId] = listOf("ca11ca11")
+        val conv = account.newSwarm("ca11ca11", net.jami.model.Conversation.Mode.OneToOne)
+        conv.addContact(
+            account.getContactFromCache(net.jami.model.Uri.fromId("alice")),
+            net.jami.model.MemberRole.MEMBER,
+        )
+        // No grants set here: ConversationFacade re-reads them from the daemon on
+        // conversationStarted, and StubDaemonBridge answers null -- unreported, which the model
+        // reads as permissive. So the conversation starts permissive whatever is set before this,
+        // and every change below is made after the load, where it actually takes effect.
+        account.conversationStarted(conv)
+
+        val vmScope = viewModelScope()
+        val vm = ChatViewModel(
+            facade, accountService, StubDeviceRuntimeService(),
+            net.jami.repository.DraftRepository(net.jami.services.InMemoryClientSettingsStore(), vmScope), testAudioRecorderService(),
+            makeSendQueue(stub, accountService, facade, this), vmScope
+        )
+        vm.loadConversation("ca11ca11")
+        advanceUntilIdle()
+        assertTrue(vm.state.value.canCall, "the grant is held, so the buttons belong on screen")
+
+        // Banned from calling, with the chat still open. Text is kept, so this is a narrowed
+        // grant and not a conversation that has gone away entirely.
+        conv.setPermissions(listOf(net.jami.model.ConversationPermission.Text.key))
+        advanceUntilIdle()
+
+        assertFalse(
+            vm.state.value.permissions.call,
+            "the permission model followed the change",
+        )
+        assertFalse(
+            vm.state.value.canCall,
+            "and so did the flag the call buttons are actually gated on",
+        )
+    }
+
+    /** Regaining it puts them back, without needing the conversation reopened. */
+    @Test
+    fun regainingTheCallGrantRestoresTheButtons() = runTest {
+        val stub = StubDaemonBridge()
+        val accountService = makeAccountService(stub, this)
+        val account = prepareAccountInService(stub, accountService)
+        val contactService = makeContactService(stub, accountService, this)
+        val callService = makeCallService(stub, accountService, scope = this)
+        val facade = makeConversationFacade(stub, accountService, callService, contactService, this)
+
+        stub.conversations[account.accountId] = listOf("ca11ca12")
+        val conv = account.newSwarm("ca11ca12", net.jami.model.Conversation.Mode.OneToOne)
+        conv.addContact(
+            account.getContactFromCache(net.jami.model.Uri.fromId("alice")),
+            net.jami.model.MemberRole.MEMBER,
+        )
+        account.conversationStarted(conv)
+
+        val vmScope = viewModelScope()
+        val vm = ChatViewModel(
+            facade, accountService, StubDeviceRuntimeService(),
+            net.jami.repository.DraftRepository(net.jami.services.InMemoryClientSettingsStore(), vmScope), testAudioRecorderService(),
+            makeSendQueue(stub, accountService, facade, this), vmScope
+        )
+        vm.loadConversation("ca11ca12")
+        advanceUntilIdle()
+
+        conv.setPermissions(listOf(net.jami.model.ConversationPermission.Text.key))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.canCall, "no grant, no buttons")
+
+        conv.setPermissions(
+            listOf(
+                net.jami.model.ConversationPermission.Text.key,
+                net.jami.model.ConversationPermission.Call.key,
+            )
+        )
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.canCall, "the grant came back and so did the buttons")
+    }
+
+    /**
+     * Hosting a conference is enough to place a call, so a refresh must not narrow the test to
+     * the Call grant alone — the model ORs the two (`canPlaceCall`), and a refresh that checked
+     * only `Call` would hide the buttons from someone entitled to host.
+     */
+    @Test
+    fun theHostConferenceGrantAloneStillAllowsCallingAfterARefresh() = runTest {
+        val stub = StubDaemonBridge()
+        val accountService = makeAccountService(stub, this)
+        val account = prepareAccountInService(stub, accountService)
+        val contactService = makeContactService(stub, accountService, this)
+        val callService = makeCallService(stub, accountService, scope = this)
+        val facade = makeConversationFacade(stub, accountService, callService, contactService, this)
+
+        stub.conversations[account.accountId] = listOf("ca11ca13")
+        val conv = account.newSwarm("ca11ca13", net.jami.model.Conversation.Mode.OneToOne)
+        conv.addContact(
+            account.getContactFromCache(net.jami.model.Uri.fromId("alice")),
+            net.jami.model.MemberRole.MEMBER,
+        )
+        account.conversationStarted(conv)
+
+        val vmScope = viewModelScope()
+        val vm = ChatViewModel(
+            facade, accountService, StubDeviceRuntimeService(),
+            net.jami.repository.DraftRepository(net.jami.services.InMemoryClientSettingsStore(), vmScope), testAudioRecorderService(),
+            makeSendQueue(stub, accountService, facade, this), vmScope
+        )
+        vm.loadConversation("ca11ca13")
+        advanceUntilIdle()
+
+        conv.setPermissions(listOf(net.jami.model.ConversationPermission.Text.key))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.canCall, "narrowed to text only first, so the grant below is what restores it")
+
+        conv.setPermissions(listOf(net.jami.model.ConversationPermission.HostConference.key))
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value.canCall, "hosting a conference is its own route to a call")
+    }
+
     /** Another conversation being removed is none of this screen's business. */
     @Test
     fun removingAnotherConversationLeavesTheChatOpen() = runTest {

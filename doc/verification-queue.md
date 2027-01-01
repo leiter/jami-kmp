@@ -840,6 +840,303 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A12 — FIXED (two client bugs) + one daemon bug: leaving a group call, and rejoining it (2027-01-01)
+
+Found by the owner's own test plan: **join, leave, then rejoin after a while.** It turned up three
+separate things, two of them ours.
+
+#### 1. FIXED — leaving a group call did not leave it
+
+The owner watched it directly: *"It doesn't hang up on pixel 2 call is still on."* The logs agreed.
+The joiner's screen closed and reported `state=OVER`, while the daemon kept its call `CURRENT` and
+the host went on counting two people (`onConferenceInfoUpdated raw=2 kept=2`, "2 Teilnehmer"),
+minutes later.
+
+`endCall` chose the daemon API from `Conference.isSimpleCall`:
+
+```kotlin
+conf != null && !conf.isSimpleCall -> callService.hangUpConference(accountId, conf.id)
+callId != null                    -> callService.hangUp(accountId, callId)
+```
+
+A joiner holds exactly one call and the `Conference` wrapper is **keyed by that call's id**, so
+`conf.id` is a *call* id. `hangUpConference` was handed it, the daemon held no conference under that
+id and did nothing — while `CallService.hangUpConference` had already run `markEndedHere`, marking
+the call ended locally. Hence a closed screen over a live call.
+
+**This was a regression, with a date.** `isSimpleCall`'s `participantInfo.size <= 1` clause was
+added on **2026-12-31** so a joiner's screen would render the daemon's roster — a *rendering* fix.
+Before it, a joiner was a "simple call" and took the `hangUp(callId)` branch, which is correct. The
+rendering change silently moved the hangup, which is how one flag came to answer two different
+questions. `endCall` now asks `Conference.isConference` — does the daemon hold a conference under
+this id? A host's does, because its `conversationId` is set, so the hosting path is untouched.
+
+**Verified on two phones.** Before: peer `CURRENT` forever, host `raw=2 kept=2`, "2 Teilnehmer".
+After: peer `CURRENT → HUNGUP → OVER`, host `raw=2` → **`raw=1 kept=1`**, "1 Teilnehmer".
+`GroupCallLeaveTest` pins the three shapes involved.
+
+#### 2. FIXED — a join the daemon never connects sat on "Calling…" forever
+
+With leaving fixed, the rejoin was tried and **stuck**: 90 seconds on "Anruf wird aufgebaut…". The
+15-second watchdog that exists precisely for this **never fired**.
+
+`watchHostedConferenceStart` gives up only while `currentConference` is null — and a conference
+wrapper *does* appear for the dead call, because `CallService` synthesises one keyed by the call
+itself. `handleConferenceUpdate` ran once, `currentConference` became non-null, and the watchdog
+returned satisfied that we were in. **A conference object existing proves nothing about a
+connection.**
+
+It could not simply be deleted, either: `handleConferenceUpdate` sets `callMode = Outgoing` whenever
+`conf.isOnGoing` is false, which is a host's state while hosting alone, so dropping the guard would
+have failed good hosted calls after 15 seconds. The discriminator is **our own call** — a host has
+none (`placeCall` on a swarm returns `''`), a joiner has one that must reach `CURRENT`. New
+`watchJoinedCallConnects(callId)` asks exactly that.
+
+**Verified on two phones**: the rejoin now ends the screen and returns to the conversation, where
+the banner still offers to join, instead of hanging. Two tests in `CallViewModelTest`; with the fix
+reverted **1 of 31 fails**, and the companion test proves a host waiting alone is still not failed.
+
+#### 3. NOT FIXABLE HERE — the rejoin itself never connects
+
+The rejoin still does not connect, and that part is the daemon's:
+
+```
+DaemonBridge: placeCall ← JNI: callId='6466302350676911'
+W jamiaccount.cpp: [call 6466302350676911] No channeled socket with this peer. Send request
+```
+
+…then nothing, for 90 seconds: no state change, no conference, no error, no timeout, and on the host
+no INVITE at all (`raw=1 kept=1` throughout). Reproduced twice. The first join of a session connects
+in about a second, so it is specific to rejoining after the channel has been torn down. This is the
+failure `CallViewModel` has carried a comment about since 2026-12-31; it now has hard logs.
+
+**No workaround exists in the official client**, which was checked rather than assumed: its
+`placeCall` is the same `placeCallWithMedia` call with the same empty-id handling, there is no retry
+or reconnect anywhere in its `CallService`/`ConversationFacade`, and `CallPresenter` has **no
+timeout** — so upstream presents this as an indefinite "Calling…" too. Our watchdog is better than
+upstream's behaviour here, not a patch over our own mistake.
+
+Report drafted at [`doc/daemon-bug-rejoin-no-channeled-socket.md`](daemon-bug-rejoin-no-channeled-socket.md).
+**Not filed** — that is outward-facing and needs the owner's go-ahead.
+
+#### What this cost, and what found it
+
+Five reproduction attempts over the day found nothing, because each one had the peer **join**, which
+is the one thing that makes a group call behave. The owner's test plan — join, *leave*, rejoin —
+found two real bugs on its first run. Worth remembering: the defects lived in the transitions, not
+in the happy path.
+
+---
+
+### A11 — EXPLAINED: the group-call "hang up and re-establish" failures were nobody joining (2027-01-01)
+
+**Reported by the owner:** "in a group call still has issues with hang up and reestablish call",
+with a call history in `thanksGroup` **alternating** between successful calls and
+`Ausgehender Anruf fehlgeschlagen` (00:16 / failed / 00:29 / failed / 00:34 / failed / incoming
+00:55 / missed / 00:51 / failed / failed / 00:54).
+
+**There is no establishment defect.** Hosting, hang-up and immediate re-establish were each driven
+on two phones and worked every time. What the history records as a failure is a group call that
+**nobody joined**.
+
+#### The mechanism, proven rather than argued
+
+`Call.setCallState` clears `isMissed` **only** when a call reaches `CURRENT` (`Call.kt:136-139`),
+and the history renders `isMissed && isOutgoing` as `notif_missed_outgoing_call`
+(`ChatScreen.kt:2002`). A hosted group call that no one ever joins never reaches `CURRENT`, so it
+is written as a failed outgoing call although the conference itself was created normally.
+
+Verified by **deliberately not joining**: host starts the call, peer left on HOME for 25 seconds,
+host hangs up. The host sat on "1 Teilnehmer" with a working hangup button, the 15-second watchdog
+correctly did **not** fire (`currentConference` was set, so `watchHostedConferenceStart` returns
+early), and the history then showed `Ausgehender Anruf fehlgeschlagen`. That is the entry the owner
+had been seeing.
+
+#### Why it happened so often, and what actually fixed it
+
+A group call does not ring. Until A10 was fixed earlier the same day, **no notification was ever
+raised for a group call**, so the only way to join inside any reasonable window was to be looking at
+the app already. Hence the alternation: the calls with a duration are the ones somebody happened to
+see.
+
+The end-to-end flow was then run with the fix in place --- peer **backgrounded**, host calls, peer
+taps the notification, then the running-call banner. Both sides reached `state=CURRENT`, the host
+showed **2 Teilnehmer**, and on hang-up `thanksGroup` recorded
+**"Ausgehender Anruf von 01 mins 12 secs"**. A duration, not a failure.
+
+#### Deliberately not changed
+
+"Outgoing call failed" is a poor description of a call nobody joined, and the temptation is to give
+a group its own wording. **The official client does exactly what we do** ---
+`ConversationAdapter.kt:2154-2159` renders `callHistory.isMissed` on an outgoing call as
+`notif_missed_outgoing_call`, with no group/1:1 distinction, and even flips the icon. So the
+labelling is upstream's behaviour, not our defect, and changing it would be a divergence to decide
+rather than a bug to fix.
+
+#### Cost of getting here
+
+Three reproduction attempts failed before this, **because each time the peer was driven to join** ---
+so every call reached `CURRENT` and behaved perfectly. The defect only appears when nobody joins,
+which is exactly the case an attentive operator never produces. The history, not the reproduction,
+was the evidence that led anywhere.
+
+---
+
+### A10 — FIXED: a call notification announced the group as a hex string, on the joiner only (2027-01-01)
+
+**Reported from the device**, and the report's precision is what made it findable. The owner's
+words: a notification appears when one wants to join a group call; it is **not** device- or
+API-dependent but **direction**-dependent, the **joiner** shows it; and, oddly, it appears *after*
+the tap to join. It showed a hex string.
+
+**Verified fixed on two phones.** The joiner's notification title now reads `thanksGroup`.
+
+#### What it was
+
+`AndroidNotificationService.kt` named the notification from `Conference.getBestName()`, which walks
+`firstCall` -> the peer's `rawRingId.take(12)` -> the conference id. For a group call every one of
+those is hex, because the call's peer uri *is* the swarm uri and so resolves to no contact.
+
+The notification now prefers the conversation's own name. That needed **two** lookups, and the
+second is the whole reason the defect was direction-dependent:
+
+- A conference the daemon **hosts** carries `conversationId`, so `Account.getSwarm()` finds it.
+  This is the host, and the host was never affected.
+- A conference that was **joined** carries no conversation at all. The daemon hands a joiner an
+  ordinary call id (`placeCall <- JNI: callId='3922729944257869'`, against the host's `callId=''`)
+  and emits no `onConferenceCreated ... conv='...'`. Its peer uri is the swarm uri, which
+  `Account.getByUri()` resolves to the same conversation.
+
+A hex-looking answer is refused at the end rather than shown: "Ongoing call" says less but lies
+less. `looksLikeARawId()` is deliberately crude and has a stated false positive --- see
+`RawIdNameTest`.
+
+#### Two things this cost, both worth not repeating
+
+**I reported it fixed after unit tests, without installing the build.** The owner tested, correctly
+said it was not fixed, and the reason was that the APK carrying the fix was built at 14:24 while the
+phones were running builds from 11:02 and 12:52. The first fix was also only half of it --- it
+covered the host's path, which was never the broken one. A notification fix is not verified until a
+notification has been read off a device.
+
+**`dumpsys notification` without a filter prints every app's notifications.** It exposed the
+owner's unrelated personal notifications. Scope it to the package:
+`awk '/pkg=net.jami.android/{f=1} f&&/android.title=String/{print; f=0}'`.
+
+#### FIXED too: a backgrounded peer was never told a group call had started
+
+The owner noticed the only notification arrived *after* tapping join. On looking closer that one is
+**correct** --- it is the ongoing-call notification for their own joined call, which is what it
+should be, and the owner agreed. The real defect was the notification that was missing entirely. `showGroupCallNotification(conversation, remove)` existed, built exactly the right thing
+(title = the conversation, text = "group call in progress", `CATEGORY_CALL`, `setAutoCancel`) ---
+and **nothing in production called it.** A search across `commonMain`, `androidMain` and
+`android-app/src` found zero callers; the only references were in `NotificationServiceTest`.
+
+**A group call does not ring anybody.** The daemon announces it on the conversation and nothing
+else happens, so this notification was the only thing that could reach a backgrounded peer, and it
+never fired. That peer was simply never told.
+
+It is now called from `ConversationFacade.onActiveCallsChanged`, which is where the peer learns a
+call exists at all --- the same event that raises their running-call banner, already proven to fire
+on the joiner's phone. Suppressed, on purpose:
+
+- **while the chat is on screen** (`Conversation.isVisible`, the gate the message notification
+  already uses), asked for explicitly: somebody reading the conversation can see the banner.
+  `onConversationVisible` also takes down one already standing, because nothing re-fires when the
+  user opens the conversation by another route. It could not ride along in `readMessages`, which
+  returns early when nothing is unread --- the common case here.
+- **when we are in the call ourselves**, so joining removes the prompt and two notifications never
+  stand at once.
+- **for a 1:1**, where the daemon rings the peer properly.
+- **when the conversation is muted.**
+
+The notification was also not actionable --- no content intent, so tapping it did nothing. It now
+opens the conversation, through the same intent shape the message notification uses.
+
+**Verified on two phones.** Peer on HOME, host starts the call: `Showing group call notification`
+with the title `thanksGroup` (previously no notification at all). Tapping it opened the
+conversation, and `Removed group call notification` followed. The log timeline shows it standing
+for 50 seconds with no flicker --- shown at 15:03:13.881, removed at 15:04:03.989 when the tap
+opened the chat. That 50-second gap is worth keeping: the owner saw it "very shortly" and the
+timeline is what distinguished a retracting notification from one dismissed by the tap.
+
+`GroupCallNotificationTest` covers the six rules. **Three of its six fail with the production call
+commented out**; the other three are suppression guards, which cannot fail while nothing is shown
+at all but catch the removal of a gate later.
+
+---
+
+### A9 — FIXED: creating an account whose default name was taken looped forever (2027-01-01)
+
+Found while making a stranger account for the invitation scenarios. **Reproducible, measured, not
+diagnosed, not fixed.**
+
+Tapping "Konto erstellen" on the account-creation form, with two accounts already present, takes the
+app from idle to a runaway allocation loop and never creates the account:
+
+    at idle, conversation list      0 GC events / 12s    0% CPU    203 MB
+    sitting on the creation form    0 GC events / 12s    0% CPU    209 MB
+    after tapping "Konto erstellen" 27 GC events / 18s  212% CPU    333 MB and climbing
+
+After 18 seconds: no account directory on disk, no `addAccount`/`AccountAdded`/registration line in
+the log, and **no log line from our own code at all**. The only repeated log entries are Google Play
+Services auth noise, unrelated. The button itself disappears from the view hierarchy while the rest
+of the form stays, and the app remains responsive enough for uiautomator to dump it.
+
+The same action **worked** an hour earlier, going from one account to two (`e3a39c49a321abdd` was
+created that way, on the same device and build). So either the third account is what breaks it, or
+the difference is that the active account at the time was the freshly created, unregistered one
+rather than the normal registered account.
+
+No app-side log plus a hot CPU points at a recomposition loop rather than a service retry, but that
+is a guess: nothing was measured to support it. Settling it needs method tracing, which is a
+different job from the scenario work this came out of, so it was stopped here deliberately rather
+than chased.
+
+Device left clean: force-stopped, restarted, peer account switched back, 0% CPU.
+
+Reproduce: Pixel 2 `FA7AJ1A06417`, two accounts present, Konto auswählen -> Erstellen Sie ein
+Jami-Konto -> Konto erstellen, with no username and no password.
+
+**Traced and fixed the same day.** The guess above -- a recomposition loop -- was **wrong**, and
+measuring said so: the hot thread was not the main thread but `DefaultDispatcher-worker-6`, at about
+128% of a core. Attaching over JDWP (`adb forward tcp:7777 jdwp:<pid>`, then `jdb`) put it exactly:
+
+    PatternNative.compileImpl  <- Regex.<init>  <- AccountService.getNewAccountName (AccountService.kt:238)
+                               <- AccountService.createJamiAccount (AccountService.kt:380)
+                               <- AccountCreationViewModel$createAccount$1 (AccountCreationViewModel.kt:216)
+
+`getNewAccountName` searched for a free name with
+
+    name = prefix.replace(Regex("%[sd]"), num.toString()).trim()
+    } while (accountsMap.values.any { it.alias == name })
+
+and `createJamiAccount` passes the **literal** `"Jami"`, which carries no format specifier. So
+`replace` handed back the prefix unchanged on every turn: the candidate never moved, the name stayed
+taken, the condition stayed true, and each iteration compiled a fresh `Regex`. Hence a hot CPU, heavy
+allocation and not one line of our own logging.
+
+Why it looked like "the third account": the trigger is the default name being **taken**, not the
+count. Going from one account to two worked because the existing account was `peace4us`, so "Jami"
+was free and the function returned before the loop. The account created that way is itself called
+"Jami", which is what took the name.
+
+A second defect in the same function: the pattern `%[sd]` never matched a **positional** specifier,
+and the reference client's own string is `"Jami account %1$s"` -- so even passing the reference's
+prefix would have looped. Both are pinned by tests now.
+
+Fixed by not letting the substitution be the only thing preventing a loop: the number is appended
+when substituting did not place it, the search is bounded, the pattern accepts positional forms, and
+the `Regex` is compiled once in the companion. Four tests in `AccountServiceIntegrationTest`.
+
+**Note for the next person:** the loop does not suspend, so a regression **hangs** those tests rather
+than failing them -- a red run here is a timeout, which is exactly why this reached a device. The red
+state was confirmed by watching the forked test worker sit at 104% CPU on a test that should take
+milliseconds.
+
+Verified on the device after the fix: accounts 2 -> 3, **0 GC events** (was 27), **0% CPU** (was
+212%), and the new account is named `Jami 2`.
+
 ### A8 — Phase 5 closed: one defect pinned in a test, one defect disproved (2027-01-01)
 
 `doc/plan_scenarios-2026-12-31.md` phase 5 asked for both open defects to be encoded as `known_fail`

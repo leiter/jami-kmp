@@ -1,0 +1,128 @@
+{
+  "task": "A text message goes both ways: the host's message reaches the peer's screen, and the peer's reply reaches the host's.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "restart": true,
+  "preconditions": [
+    "--host and --peer are each other's contact with an existing, live 1:1 conversation, and both are online",
+    "--host-peer-name and --peer-peer-name are the names each device lists the other under",
+    "it leaves two short messages in a real conversation, tagged with a per-run token so a reader can tell them from real traffic. They are not cleaned up: the only tool for that is 'Verlauf leeren', which would wipe genuine history"
+  ],
+  "notes": [
+    "The message body carries a per-run token. A fixed body cannot tell this run's message from one an earlier run left in the same conversation -- the mistake that made the outbox scenario pass on stale evidence on 2027-01-01.",
+    "Both directions are asserted on the receiving device's SCREEN as well as in its log. The log says the daemon delivered it; only the screen says the app showed it, and those have come apart before.",
+    "The host's receive assertion is preceded by a clear_log. A swarm announces a commit to its author, so without a fresh log window the sender matches its own outgoing message and the return direction is never actually tested."
+  ],
+  "steps": [
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{peer_name}",
+      "index": 0,
+      "scroll": true,
+      "timeout": 25
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Nachricht schreiben",
+      "index": 0,
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "rt-{token}"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Senden",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "rt-{token}",
+      "within": 20,
+      "why": "the sender's own bubble appears. If this fails the send never happened and everything after it would be misread as a delivery problem"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "{peer_name}",
+      "index": 0,
+      "scroll": true,
+      "timeout": 25
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onMessageReceived: \\w+ msgId=\\w+",
+      "timeout": 45,
+      "why": "the daemon delivered it to the receiver"
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "rt-{token}",
+      "within": 30,
+      "why": "and the receiver's screen shows it. Separate from the log on purpose: delivery and display have come apart before"
+    },
+    {
+      "role": "host",
+      "do": "clear_log",
+      "why": "open a fresh log window on the host BEFORE the reply is sent. Without this the host's `onMessageReceived` assertion matches the host's OWN message -- a swarm announces a commit to its author too -- and passes while proving nothing. That is exactly what the first green run of this scenario did on 2027-01-01: both roles logged the same msgId, and the host's line predated the reply."
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Nachricht schreiben",
+      "index": 0,
+      "timeout": 15
+    },
+    {
+      "role": "peer",
+      "do": "type",
+      "label": "ack-{token}"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Senden",
+      "timeout": 15
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "ack-{token}",
+      "within": 20
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "onMessageReceived: \\w+ msgId=\\w+",
+      "timeout": 45,
+      "why": "the reply came back the other way. Scoped by the clear_log above, so this can only match a message received AFTER the reply was sent -- the half a one-directional test would miss"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "ack-{token}",
+      "within": 30,
+      "why": "and the host's screen shows the reply while the chat is open, without needing a reopen"
+    }
+  ]
+}

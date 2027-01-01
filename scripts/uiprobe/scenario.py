@@ -243,7 +243,7 @@ def db_rows(serial, query, pkg="net.jami.android", db="databases/jami.db"):
     return q.stdout
 
 
-def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900):
+def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900, scroll=False):
     """Press and hold a label, resolving its point from a fresh dump.
 
     The conversation list's own actions -- pin, mute, block, remove -- live only
@@ -277,7 +277,14 @@ def long_press(serial, label, scope=None, index=None, timeout=12.0, hold_ms=900)
             return hits[0]["point"]
         except SystemExit as e:
             last = e
-            time.sleep(0.6)
+            # Same opt-in as tap_steady, and for the same reason: a conversation
+            # list row can be below the fold. This was missing, so a long press
+            # worked only while the row happened to be on screen -- which it was,
+            # until the list grew by one conversation.
+            if scroll:
+                uiprobe.scroll_down(serial)
+            else:
+                time.sleep(0.6)
     raise SystemExit(f"{label!r} never appeared to long-press within {timeout:.0f}s ({last})")
 
 
@@ -354,6 +361,12 @@ def fill(label, role, bind, step_no):
         # will. One per run, so runs cannot collide.
         if ph == "random_id" and "random_id" not in bind:
             bind["random_id"] = secrets.token_hex(20)
+        # A short per-run token, for where a 40-hex id would be unreadable -- a
+        # message body a human may later read on the device, for instance. Same
+        # purpose as random_id: an assertion must be able to recognise this run's
+        # own evidence and not an earlier run's.
+        if ph == "token" and "token" not in bind:
+            bind["token"] = secrets.token_hex(3)
         for key in (f"{role}_{ph}", ph):
             if key in bind:
                 label = label.replace("{" + ph + "}", bind[key])
@@ -466,8 +479,43 @@ def shoot(serial, role, n, run_id):
     return " + ".join(out)
 
 
+def expand_repeats(steps, depth=0):
+    """Flatten `{"do": "repeat", "times": n, "steps": [...]}` into n copies.
+
+    A defect whose failure mode is *flakiness* cannot be guarded by a scenario
+    that does the thing once. The presence dot failed about one cold entry in
+    four, so a single pass would have reported green on three runs out of four
+    while the bug was fully present. Repeating is the assertion.
+
+    Flattened rather than executed recursively, so step numbering, screenshots
+    and the final report stay exactly as they are for every other scenario, and
+    a failure names the iteration it happened in.
+    """
+    if depth > 4:
+        raise SystemExit("repeat nested more than 4 deep; that is almost certainly a mistake")
+    out = []
+    for step in steps:
+        if step.get("do") != "repeat":
+            out.append(step)
+            continue
+        times = int(step.get("times", 1))
+        if times < 1:
+            raise SystemExit(f"repeat needs times >= 1, got {times}")
+        inner = expand_repeats(step.get("steps", []), depth + 1)
+        if not inner:
+            raise SystemExit("repeat has no steps")
+        for n in range(1, times + 1):
+            for st in inner:
+                copy = dict(st)
+                tag = f"[{n}/{times}]"
+                copy["note"] = f"{tag} {st.get('note') or st.get('label') or st.get('pattern') or st.get('query') or st.get('find') or ''}".strip()
+                out.append(copy)
+    return out
+
+
 def run(name, bind, dry=False):
     sc = load(name)
+    sc = dict(sc, steps=expand_repeats(sc["steps"]))
     res = Result()
     run_id = f"scenario-{name}-{time.strftime('%H%M%S')}"
 
@@ -512,6 +560,15 @@ def run(name, bind, dry=False):
             # label is read, not only where one is tapped.
             if "label" in step:
                 step = dict(step, label=fill(step["label"], role, bind, i))
+            # Placeholders in what an assertion EXPECTS, not only in labels. A
+            # scenario that writes a fixed string cannot tell its own row from one
+            # an earlier run abandoned: this assertion passed while a leftover
+            # "outbox-scenario" row sat in the table, and would equally have passed
+            # with this run's row still there. Per-run values are what make
+            # "the row is gone" mean this run's row.
+            for key in ("expect", "expect_none"):
+                if key in step:
+                    step = dict(step, **{key: fill(step[key], role, bind, i)})
 
             if kind == "log":
                 ok, seen, sample = await_log(
@@ -677,9 +734,21 @@ def run(name, bind, dry=False):
                     time.sleep(float(step.get("seconds", 3)))
                 elif action == "airplane":
                     airplane(serial, step.get("state", "off"))
+                elif action == "clear_log":
+                    # Open a fresh log window mid-run, so a later `log` assertion
+                    # can only match something that happens AFTER this point.
+                    #
+                    # Needed because a swarm announces a commit to its author too:
+                    # the sender gets its own message back as onMessageReceived. A
+                    # round-trip scenario that asserted that pattern on the sender
+                    # after the reply was sent matched the sender's OWN earlier
+                    # message and passed while proving nothing -- caught on
+                    # 2027-01-01 by noticing the two roles logged the same msgId.
+                    logcat_clear(serial)
                 elif action == "long_press":
                     long_press(serial, lbl, step.get("scope"), step.get("index"),
-                               float(step.get("timeout", 12)))
+                               float(step.get("timeout", 12)),
+                               scroll=bool(step.get("scroll", False)))
                 elif action == "tap":
                     tap_steady(serial, step.get("label"), step.get("scope"),
                                step.get("index"), float(step.get("timeout", 12)),

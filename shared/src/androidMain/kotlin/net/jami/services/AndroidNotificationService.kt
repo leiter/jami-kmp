@@ -55,6 +55,17 @@ private fun Call.getBestName(): String {
 
 private fun Conference.getBestName(): String = firstCall?.getBestName() ?: id
 
+/**
+ * Whether a name is really a raw identifier: a Jami fingerprint, a truncated one, or a
+ * conference id. These reach the UI through the `rawRingId` fallbacks above, and showing one to
+ * a person is worse than showing nothing.
+ */
+internal fun String.looksLikeARawId(): Boolean {
+    val t = trim()
+    if (t.length < 8) return false
+    return t.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
+}
+
 private fun Call.getDaemonIdString(): String =
     daemonId ?: ""
 
@@ -121,6 +132,36 @@ class AndroidNotificationService(
         } catch (e: Exception) {
             Log.w(TAG, "Notification $notifId refused by the platform: ${e.message}")
         }
+    }
+
+    /**
+     * The name to put on a call notification.
+     *
+     * [Conference.getBestName] walks `firstCall` -> the peer's `rawRingId.take(12)` -> the
+     * conference id, and for a group call every one of those is a **hex string**: a hosted
+     * conference's peer uri is the swarm id, which resolves to no contact. A notification
+     * reading `a505c42cb947` tells the user nothing about who is calling. Reported after
+     * answering a group call, 2027-01-01.
+     *
+     * A conference that belongs to a conversation has a better name available -- the
+     * conversation's own, which covers a named group, an unnamed one (its members' names) and
+     * a 1:1 alike. That is preferred, and a hex-looking answer is refused at the end rather
+     * than shown: "Ongoing call" says less but lies less.
+     */
+    private suspend fun Conference.notificationName(): String {
+        val account = runCatching { accountService.getAccount(accountId) }.getOrNull()
+        val fromConversation = account?.let { acc ->
+            // A conference the daemon *hosts* names its conversation...
+            conversationId?.let { runCatching { acc.getSwarm(it) }.getOrNull() }
+            // ...and one that was *joined* does not. The daemon hands a joiner an ordinary call
+            // id and no conversation at all, which is why the joiner was the direction showing a
+            // raw id (two phones, 2027-01-01). Its peer uri is the swarm uri, and that resolves
+            // to the same conversation.
+                ?: firstCall?.peerUri?.let { uri -> runCatching { acc.getByUri(uri) }.getOrNull() }
+        }?.getBestName()
+        val candidate = fromConversation?.takeIf { it.isNotBlank() } ?: getBestName()
+        return if (candidate.looksLikeARawId()) getString(Res.string.notif_current_call)
+        else candidate
     }
 
     /** The last fully-built call notification, reused by the call foreground service. */
@@ -503,7 +544,7 @@ class AndroidNotificationService(
         val callId = conference.firstCall?.daemonId ?: conference.id
         val accountId = conference.accountId
         val isIncoming = conference.firstCall?.isIncoming ?: false
-        val peerName = conference.getBestName()
+        val peerName = conference.notificationName()
 
         // Title carries the peer name; content text is the call type label.
         // Mirrors NotificationServiceImpl: notif_*_call_title (%s) + notif_*_call.
@@ -689,17 +730,44 @@ class AndroidNotificationService(
             return
         }
 
-        val conversationName = conversation.getBestName()
         val contentText = runBlocking { getString(Res.string.notif_inprogress_group_call) }
+
+        // A group with no resolved members is named by its raw id (Conversation.title), and the
+        // hidden-names setting must hold here as it does for every other call notification. In
+        // either case the call-type label stands in: it says a group call is happening without
+        // naming a group as a fingerprint. See RawIdNameTest.
+        val name = conversation.getBestName()
+        val title = when {
+            !notificationGuard.shouldShowNames() -> contentText
+            name.isBlank() || name.looksLikeARawId() -> contentText
+            else -> name
+        }
+
+        // The point of this notification is to let somebody *join*, so it has to be actionable:
+        // tapping opens the conversation, where the running-call banner is. Same intent shape the
+        // message notification uses -- the data URI is what keeps two conversations' intents
+        // apart, extras alone would not.
+        val openIntent = Intent(Intent.ACTION_VIEW).apply {
+            setClassName(context.packageName, "net.jami.android.MainActivity")
+            data = android.net.Uri.parse("jami:${conversation.uri.rawRingId}")
+            putExtra(AndroidConversationShortcuts.EXTRA_CONVERSATION_ID, conversation.uri.rawRingId)
+            putExtra(AndroidConversationShortcuts.EXTRA_ACCOUNT_ID, conversation.accountId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context, notifId, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(context, callsChannel())
             .setSmallIcon(smallIcon)
             .applyUserVisibility()
-            .setContentTitle(conversationName)
+            .setContentTitle(title)
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setAutoCancel(true)
+            .setContentIntent(openPendingIntent)
             .build()
 
         notifySafely(notifId, notification)

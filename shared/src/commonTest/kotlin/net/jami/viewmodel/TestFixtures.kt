@@ -170,8 +170,19 @@ class RecordingNotificationService(
     /** One entry per shown message notification, in order, by conversation id. */
     val shownMessages: MutableList<String> = mutableListOf()
 
+    /** One entry per shown group-call notification, in order, by conversation id. */
+    val shownGroupCalls: MutableList<String> = mutableListOf()
+
+    /** One entry per removed group-call notification, in order, by conversation id. */
+    val removedGroupCalls: MutableList<String> = mutableListOf()
+
     override fun showTextNotification(conversation: net.jami.model.Conversation) {
         shownMessages += conversation.uri.rawRingId
+    }
+
+    override fun showGroupCallNotification(conversation: net.jami.model.Conversation, remove: Boolean) {
+        if (remove) removedGroupCalls += conversation.uri.rawRingId
+        else shownGroupCalls += conversation.uri.rawRingId
     }
 
     override fun showIncomingTrustRequestNotification(account: net.jami.model.Account) {

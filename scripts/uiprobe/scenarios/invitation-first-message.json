@@ -1,0 +1,176 @@
+{
+  "task": "A stranger is invited, sees the invitation, accepts it, and the first message into the brand-new conversation arrives.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "restart": true,
+  "preconditions": [
+    "--host is signed in and online",
+    "--peer has the STRANGER account active: an account that is not yet a contact of --host. The steps below switch to it by --peer-stranger-name and switch back at the end",
+    "--stranger-uri is the stranger's 40-hex fingerprint, which is how --host addresses it (it has no registered name on purpose)",
+    "CONSUMING: accepting makes the two sides contacts, so this fixture is spent after one run. A further run needs another stranger account. See e2e-runner/harness-memory/README.md",
+    "it leaves a real conversation and one message behind, and a new contact on both sides"
+  ],
+  "notes": [
+    "Run as a file for the first time on 2027-01-01 against stranger beefbc74: all eleven assertions passed -- invitation sent by opening the conversation, 'Anfragen (1)' surfaced, accepted with onConversationReady, and the host's first message into the new conversation arrived and rendered. The only failure was the teardown, which looked for the account switcher while the peer sat on the chat screen, and so left the wrong account active. Fixed by relaunching first. The assertions themselves have never failed.",
+    "This is the path where 'message sending broken' lived for months: the sender could not resolve its own conversation, fixed with onContactAdded plus the awaitMemberJoined gate. message-roundtrip covers only an established conversation, so the first message into a new one was unguarded.",
+    "The search result row is index 1, NOT 0. The search field echoes the text typed into it and resolves first. `targets` prints them in the opposite order to the one `uiprobe.tap` uses -- checked both ways on 2027-01-01, in opposite directions on two different screens, so verify per screen rather than trusting either.",
+    "A mid-run failure leaves the WRONG ACCOUNT ACTIVE on the peer, because the switch back is the last step. The other five scenarios read the peer's normal account, so check which account is active before believing a later failure."
+  ],
+  "steps": [
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Konto auswählen",
+      "index": 0,
+      "timeout": 25
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "{peer_stranger_name}",
+      "index": 0,
+      "timeout": 20,
+      "why": "make the stranger account active, so the invitation has somewhere to arrive"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 10,
+      "why": "let the account register before it is invited"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Suchen oder hinzufügen",
+      "index": 0,
+      "timeout": 20
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "{stranger_uri}"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6,
+      "why": "the public directory lookup crosses the network"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{stranger_uri}",
+      "index": 1,
+      "timeout": 20,
+      "why": "index 1 is the result row; index 0 is the search field echoing what was typed"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Warten auf die Annahme der Einladung",
+      "within": 30,
+      "why": "opening the conversation with a stranger sends the invitation -- no message needed"
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onConversationRequestReceived: \\w+",
+      "timeout": 90,
+      "why": "the daemon has the request"
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "1 ausstehende Einladung",
+      "within": 45,
+      "why": "and it reached the screen. These came apart before: invitations arrived at the daemon and were never shown (d385cf6, a peer-keyed dedupe flag plus no merge at startup)"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "1 ausstehende Einladung",
+      "index": 0,
+      "timeout": 20
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Annehmen",
+      "index": 0,
+      "timeout": 20
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onConversationReady: \\w+",
+      "timeout": 60,
+      "why": "the swarm cloned and is usable"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Nachricht schreiben",
+      "index": 0,
+      "timeout": 20
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "first-{token}"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Senden",
+      "timeout": 20
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "first-{token}",
+      "within": 25
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onMessageReceived: \\w+ msgId=\\w+",
+      "timeout": 60
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "first-{token}",
+      "within": 40,
+      "why": "the first message into a brand-new conversation reached the other side's screen. This is the assertion the whole scenario exists for"
+    },
+    {
+      "role": "peer",
+      "do": "launch",
+      "label": "jami",
+      "why": "the peer is on the CHAT screen here, where the top left is 'Zurück' and there is no 'Konto auswählen' -- so the switch back failed and left the wrong account active on the first real run of this file (2027-01-01). Relaunching lands on the conversation list, where the switcher exists. Never BACK out of the top screen: that quits Jami and exposes whatever is behind it."
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 12,
+      "why": "let the list load before reaching for the switcher"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Konto auswählen",
+      "index": 0,
+      "timeout": 25
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "{peer_normal_name}",
+      "index": 0,
+      "timeout": 20,
+      "why": "put the peer's usual account back, or every other scenario fails against the wrong identity"
+    }
+  ]
+}

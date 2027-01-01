@@ -1,5 +1,49 @@
 # Known Issues
 
+## A notification can open a biometric-locked account without authenticating — open (2027-01-01)
+
+**Status:** Open. Found by reading the code after the owner asked whether authentication was
+accounted for when a notification switches accounts. **Not device-verified** — confirming it means
+enabling biometric lock on a real account, which is the owner's own device security setting.
+
+Tapping a notification for an account that is not current **switches the current account to it**
+(`JamiNavigation.kt:413-418`). That is correct and deliberate: the chat screen reads the current
+account, so a reply would otherwise go out as the wrong identity. The official client does the
+same, with the same guard and a comment saying so (`HomeActivity.handleIntent`, the `ACTION_VIEW`
+branch, and again for contact requests).
+
+The problem is that the biometric lock is **per-account** — `BiometricService.isEnabled(accountId)`
+against `accountService.currentAccount` — but it is only ever evaluated at two moments:
+
+- a **one-shot** check on the first transition into `HasAccounts` after process start
+  (`AppViewModel.kt:172`, guarded by `initialLockCheckDone`);
+- **`lockIfNeeded()`** on the ON_STOP lifecycle event (`JamiNavigation.kt:118`).
+
+**Nothing re-evaluates it when the current account changes.** So with account A unprotected and
+account B biometric-locked:
+
+- *Warm path:* A is current, app goes to background, `lockIfNeeded()` sees A and does not lock. A
+  notification for B is tapped, the account switches to B, and B's conversation is shown with no
+  authentication.
+- *Cold path:* the startup check runs when accounts load, before the notification's switch (which
+  happens in a `LaunchedEffect`), so it reads A and does not lock. Same outcome.
+
+The lock protects the app, while the setting it reads belongs to an account. A switch is therefore
+a state change that must re-run the check, and today only backgrounding does.
+
+**Worth deciding rather than patching blind**, because the obvious fix has a bad failure mode: if
+switching to a locked account raises the lock screen, the conversation the notification was for is
+behind it, and after unlocking the navigation must still land there. The deferred-lock machinery
+for in-flight Activity results (`PendingActivityResultTracker`) exists for a related reason and is
+the precedent for how careful this is. Also undecided: whether switching *away* from a locked
+account should re-lock it, and whether a password fallback is wanted where no biometric hardware
+is enrolled.
+
+Also unconsidered so far: the notification **content** itself. `NotificationGuard.shouldShowNames()`
+hides names, but a message notification for a locked account still reveals that a message arrived
+and, unless names are hidden, from whom — before any authentication.
+
+
 ## ~~Two claims in `../gap-analysis-2026-11.md` are wrong~~ — resolved 2026-12-28
 
 **Status:** Closed. Both corrected in `doc/gap-analysis-2026-12.md`, which supersedes that file.
