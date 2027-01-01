@@ -21,9 +21,22 @@
     "NOT Doze. Deferred wakeups are a different question from whether a backgrounded app notifies at all.",
     "FIRST RUN FOUND A DEFECT (A13), which is what a discovery scenario is for. Do not 'fix' the known_fail by weakening it: the suite would then silently bless a phone that does not ring.",
     "The first version asserted `see Anruf annehmen` and failed on a run where the notification had been BUILT -- a UI dump does not include the notification shade. That was the scenario looking in the wrong place, not the app failing, and it is why the assertion is now made in the log. Establish whose failure it is before calling anything a defect.",
-    "The answer action is labelled 'Annehmen' / 'Ablehnen'. Confirmed from a screenshot of the live heads-up, not guessed from the string catalogue."
+    "The answer action is labelled 'Annehmen' / 'Ablehnen'. Confirmed from a screenshot of the live heads-up, not guessed from the string catalogue.",
+    "Runs under NAMED TEST ACCOUNTS only, asserted in the first step(s). Invoke with --host-account <name> --peer-account <name>. The run stops rather than touch the owner's real accounts."
   ],
   "steps": [
+    {
+      "role": "host",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --host-account."
+    },
+    {
+      "role": "peer",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --peer-account."
+    },
     {
       "role": "peer",
       "do": "wait",

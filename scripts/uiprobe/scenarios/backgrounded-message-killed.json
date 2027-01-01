@@ -10,9 +10,22 @@
     "The notification is read with the `notification` assertion, which reads the shade. `see` CANNOT reach notification content: a UI dump does not include the shade unless it is expanded. Phase 1 (A13) wasted a run learning that.",
     "The `notification` assertion reads Jami's notifications ONLY. The package is hard-coded in the runner, because an unscoped `dumpsys notification` prints every app's -- it exposed the owner's personal notifications once.",
     "THE SWIPED-FROM-RECENTS VARIANT of backgrounded-message.json. Kept separate because it is a different failure mode -- the process may be gone -- and must not hide inside that file's pass.",
-    "If the runner reports the process survived `am kill`, this run proves the same thing the HOME file does and no more. That is not a defect in either Android or the app: a foreground service is meant to resist being killed. Read the note before claiming this covers a cold process."
+    "If the runner reports the process survived `am kill`, this run proves the same thing the HOME file does and no more. That is not a defect in either Android or the app: a foreground service is meant to resist being killed. Read the note before claiming this covers a cold process.",
+    "Runs under NAMED TEST ACCOUNTS only, asserted in the first step(s). Invoke with --host-account <name> --peer-account <name>. The run stops rather than touch the owner's real accounts."
   ],
   "steps": [
+    {
+      "role": "host",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --host-account."
+    },
+    {
+      "role": "peer",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --peer-account."
+    },
     {
       "role": "peer",
       "do": "launch",

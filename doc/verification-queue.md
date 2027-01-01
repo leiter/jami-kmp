@@ -840,6 +840,54 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A18 — PASSES: account switching, and the precondition that keeps runs off the real accounts (2027-01-01)
+
+Phase 4, passed first run and on repeat. `scripts/uiprobe/scenarios/account-switch.json`, plus a new
+`account` assertion that is worth more than the scenario it came from.
+
+#### The scenario
+
+Three accounts live on the Pixel 7a and there was **zero** coverage of switching between them. The
+teardown failure on the invitation scenario's first run was exactly this: the switcher does not
+exist on the chat screen, so a run ended with the wrong account active.
+
+It switches to `jamikmptest7a1`, asserts the identity and that account's own conversation, relaunches
+and asserts the choice survived, switches to `jamikmptest7a2`, and asserts `scenario-stranger` is
+**absent** — the previous account's row must be gone, not merely pushed down the list — including
+after a restart, where a cached list would show up. It ends by switching back to `jamikmptest7a1`,
+the account the other scenarios expect, and proving it rather than hoping.
+
+Only test accounts are used. `unitedhumans` sits on the same phone and is never switched to and
+never asserted on.
+
+#### The `account` assertion, and why it matters beyond Phase 4
+
+Before it, **nothing checked which account a run was using.** A scenario started against the wrong
+active account exercised the owner's real `unitedhumans` / `peace4us` pair and looked like a pass.
+It is now the first step of `backgrounded-message`, `backgrounded-message-killed`,
+`backgrounded-incoming-call` and `leave-feed`, via `--<role>-account`.
+
+It reads the switcher, which lists the **current account first** — measured by switching and
+re-reading in both directions, across a restart, not assumed; the reference client's
+`currentAccount` setter reorders the list the same way.
+
+Refuses in both directions, both watched: with no `--host-account` the run stops before a device is
+touched (`step 1 needs 'account' on host`); with the wrong name it fails at step 1.
+
+#### A trap in the first version of it, found by checking rather than trusting the message
+
+The first version only **recorded** the failure and the run **carried on** — it created a feed under
+whatever account happened to be active, which is the exact thing the precondition exists to prevent.
+The message even read "so this stops here", which was simply untrue. The runner records assertion
+failures and continues by design; only `SystemExit` broke the loop. A failed `account` precondition
+now sets `stop_run` and breaks.
+
+Worth generalising: **a precondition that does not abort is not a precondition.** If another one is
+added, check that it stops the run, and check it by running it against a deliberately wrong value —
+the message is not evidence.
+
+---
+
 ### A17 — PASSES: a feed can be left, and the test accounts now carry the scenarios (2027-01-01)
 
 Phase 3's feed half, three runs of three. `scripts/uiprobe/scenarios/leave-feed.json` — the

@@ -547,6 +547,47 @@ class Result:
 SHOTS = Path("/tmp/claude-1000/s/776382754260/scratchpad/shots")
 
 
+def current_account(serial):
+    """Which account is active, read from the account switcher.
+
+    The switcher lists the CURRENT account first. That is not a guess: the
+    reference client's `currentAccount` setter reorders the list, and it was
+    measured here on 2027-01-01 by switching and re-reading, across a restart,
+    in both directions.
+
+    Opens the sheet, reads it, and closes it again, so a scenario can assert
+    the active account between steps without being left on a modal.
+
+    Returns the name, or None when the sheet could not be read. Account names
+    are the text entries between the "Konto auswählen" header and the
+    "create account" row, with fingerprints, presence words and avatar
+    initials filtered out -- those are decoration, not identity.
+    """
+    try:
+        uiprobe.tap(serial, "Konto auswählen", None, index=0)
+    except SystemExit:
+        return None
+    time.sleep(2.5)
+    xml = Path(uiprobe.snap(serial, "_account", shot=False)).read_text(
+        encoding="utf-8", errors="replace")
+    names = []
+    for m in re.finditer(r'text="([^"]*)"', xml):
+        t = m.group(1).strip()
+        if not t or re.fullmatch(r"[0-9a-f]{40}", t):
+            continue
+        if t in ("Online", "Offline", "Abwesend") or len(t) <= 2:
+            continue
+        if t.startswith("Konto auswählen") or t.startswith("Erstellen Sie"):
+            continue
+        names.append(t)
+    try:
+        uiprobe.tap(serial, "Tabelle schließen", None, index=0)
+    except SystemExit:
+        pass
+    time.sleep(1.5)
+    return names[0] if names else None
+
+
 def shade(serial, how="open"):
     """Open or close the notification shade.
 
@@ -651,6 +692,7 @@ def run(name, bind, dry=False):
         for role in sc.get("roles", []):
             logcat_clear(bind[role])
 
+    stop_run = False  # set by a failed precondition; see the `account` assertion
     for i, step in enumerate(sc["steps"], 1):
         role = step.get("role", "")
         serial = bind.get(role)
@@ -704,6 +746,28 @@ def run(name, bind, dry=False):
                 else:
                     res.add(i, role, "FAIL", what,
                             f"saw {seen}, wanted {step.get('count',1)}; {detail}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "account":
+                # The precondition that keeps a run off the owner's real
+                # accounts. Nothing else checks it: before this, a run started
+                # with the wrong account active would silently exercise
+                # `unitedhumans` / `peace4us` and look like a pass.
+                want = fill(step["label"], role, bind, i)
+                got = current_account(serial)
+                if got == want:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok",
+                            what, f"active account is {got!r}")
+                else:
+                    # ABORT, not just a red line. This was a real trap: the
+                    # first version only recorded the failure, and the run
+                    # carried on and created a conversation under whatever
+                    # account WAS active -- the exact thing the precondition
+                    # exists to prevent. Measured 2027-01-01.
+                    stop_run = True
+                    res.add(i, role, "FAIL", what,
+                            f"active account is {got!r}, wanted {want!r} — "
+                            f"stopping the run rather than touching the wrong "
+                            f"account"
                             f"\n              shot: {shoot(serial, role, i, run_id)}")
             elif kind == "notification":
                 # Reads the shade rather than the app window -- see
@@ -905,6 +969,8 @@ def run(name, bind, dry=False):
             break
         except Exception as e:  # a device going away should not look like a defect
             res.add(i, role, "FAIL", what, f"{type(e).__name__}: {e}")
+            break
+        if stop_run:
             break
 
     return res.report(sc["task"])
