@@ -361,6 +361,12 @@ def fill(label, role, bind, step_no):
         # will. One per run, so runs cannot collide.
         if ph == "random_id" and "random_id" not in bind:
             bind["random_id"] = secrets.token_hex(20)
+        # A short per-run token, for where a 40-hex id would be unreadable -- a
+        # message body a human may later read on the device, for instance. Same
+        # purpose as random_id: an assertion must be able to recognise this run's
+        # own evidence and not an earlier run's.
+        if ph == "token" and "token" not in bind:
+            bind["token"] = secrets.token_hex(3)
         for key in (f"{role}_{ph}", ph):
             if key in bind:
                 label = label.replace("{" + ph + "}", bind[key])
@@ -728,6 +734,17 @@ def run(name, bind, dry=False):
                     time.sleep(float(step.get("seconds", 3)))
                 elif action == "airplane":
                     airplane(serial, step.get("state", "off"))
+                elif action == "clear_log":
+                    # Open a fresh log window mid-run, so a later `log` assertion
+                    # can only match something that happens AFTER this point.
+                    #
+                    # Needed because a swarm announces a commit to its author too:
+                    # the sender gets its own message back as onMessageReceived. A
+                    # round-trip scenario that asserted that pattern on the sender
+                    # after the reply was sent matched the sender's OWN earlier
+                    # message and passed while proving nothing -- caught on
+                    # 2027-01-01 by noticing the two roles logged the same msgId.
+                    logcat_clear(serial)
                 elif action == "long_press":
                     long_press(serial, lbl, step.get("scope"), step.get("index"),
                                float(step.get("timeout", 12)),
