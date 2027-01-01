@@ -1,6 +1,6 @@
 # Plan — four more hardware scenarios
 
-**Status: phase 1 done; phases 2-4 blocked, 2027-01-01.** Branch `test/uiprobe-scenarios`. Supersedes nothing; extends
+**Status: phases 1-3 done, phase 4 answered at unit level, 2027-01-01.** Branch `test/uiprobe-scenarios`. Supersedes nothing; extends
 `doc/plan_scenarios-2026-12-31.md`, whose five phases are closed.
 
 `participant-count` is deprioritised by the owner's decision on 2027-01-01. It stays in the
@@ -37,7 +37,7 @@ Cheaper than a group call and needs neither the Huawei nor three-party setup.
 **It will ring, out loud, on both phones, on every run.** Nothing here changes ringer volume: that
 is the owner's device setting, not a test fixture.
 
-## Phase 2 -- invitation, accepted, and the first message into the new conversation
+## Phase 2 -- invitation, accepted, and the first message -- DONE (hardware), scenario file UNRUN
 
 The highest-stakes path in this project's history. "Message sending broken" lived here for months --
 the sender could not resolve its own conversation -- and was fixed with `onContactAdded` plus the
@@ -58,7 +58,7 @@ already contacts. The two routes:
 So the scenario is written against route 2 and parameterised (`--peer-account`), but adding the
 account is the owner's call. Until then it is present and skipped, not silently passing.
 
-## Phase 3 -- an incoming invitation reaches the screen
+## Phase 3 -- an incoming invitation reaches the screen -- DONE (hardware)
 
 The invitation-silence defect (`d385cf6`): invitations arrived at the daemon and were never shown,
 from a peer-keyed dedupe flag plus no merge at startup. Verified by hand once on the Pixel 7a on
@@ -107,3 +107,36 @@ unreachable until another client can set a grant.
 - `absent` already exists; phase 4 needs it scoped, which `near` provides.
 - Phase 1 needs no new action. Phases 2 and 3 need account switching, which is ordinary taps.
 - Anything else is added only when a phase actually proves it necessary, not up front.
+
+
+## How phases 2 and 3 were unblocked (2027-01-01)
+
+The owner chose the second-account route over resetting the existing pair. A second account was
+created on the Pixel 2 through the app: `e3a39c49a321abdd`, fingerprint
+`a5abce69ee2131827b73a096591a4f24cffeeb83`, display name `scenario-stranger`, **no registered public
+name** (a test account should not claim one permanently) and no password. Its archive is stored the
+way the harness stores accounts -- `e2e-runner/harness-memory/fixtures/blobs/<fingerprint>.gz`, with
+an `index.json` entry and an `accounts/acct__unnamed__nopw__a5abce69.json` descriptor -- and that
+tree is gitignored, which matters because the blobs hold private keys. `harness-memory/README.md`
+documents the layout and this account's purpose.
+
+The owner also noted that **old archived accounts are available as a safety net**, which keeps the
+contact-removal route open later: with an archive in hand, a mis-edit is recoverable.
+
+Both phases then passed, driven by hand end to end: the invitation was sent by opening the
+conversation (no message needed), the stranger showed `Anfragen (1)` and `1 ausstehende Einladung`,
+accepting produced `onConversationReady`, and the host's first message into the new conversation
+arrived and rendered. `scripts/uiprobe/scenarios/invitation-first-message.json` encodes exactly those
+steps but has **never been executed as a file**, because running it consumes another stranger. Its
+own notes say so; do not trust a green from it until it has run once.
+
+Two things learned the hard way, both recorded in the scenario:
+
+- The search result row is **index 1**, not 0 -- the field echoes what was typed. `targets` and
+  `uiprobe.tap` order them oppositely, and on two different screens the correct index was opposite,
+  so it must be checked per screen.
+- A consuming fixture plus an account switch means a mid-run failure leaves the wrong account active
+  on the peer, which the other five scenarios read.
+
+Phase 4's hardware half remains impossible, for the reason above: nothing in this client can set a
+permission.

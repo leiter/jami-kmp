@@ -840,6 +840,38 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A9 — NEW DEFECT: creating a second additional account spins the CPU and creates nothing (2027-01-01)
+
+Found while making a stranger account for the invitation scenarios. **Reproducible, measured, not
+diagnosed, not fixed.**
+
+Tapping "Konto erstellen" on the account-creation form, with two accounts already present, takes the
+app from idle to a runaway allocation loop and never creates the account:
+
+    at idle, conversation list      0 GC events / 12s    0% CPU    203 MB
+    sitting on the creation form    0 GC events / 12s    0% CPU    209 MB
+    after tapping "Konto erstellen" 27 GC events / 18s  212% CPU    333 MB and climbing
+
+After 18 seconds: no account directory on disk, no `addAccount`/`AccountAdded`/registration line in
+the log, and **no log line from our own code at all**. The only repeated log entries are Google Play
+Services auth noise, unrelated. The button itself disappears from the view hierarchy while the rest
+of the form stays, and the app remains responsive enough for uiautomator to dump it.
+
+The same action **worked** an hour earlier, going from one account to two (`e3a39c49a321abdd` was
+created that way, on the same device and build). So either the third account is what breaks it, or
+the difference is that the active account at the time was the freshly created, unregistered one
+rather than the normal registered account.
+
+No app-side log plus a hot CPU points at a recomposition loop rather than a service retry, but that
+is a guess: nothing was measured to support it. Settling it needs method tracing, which is a
+different job from the scenario work this came out of, so it was stopped here deliberately rather
+than chased.
+
+Device left clean: force-stopped, restarted, peer account switched back, 0% CPU.
+
+Reproduce: Pixel 2 `FA7AJ1A06417`, two accounts present, Konto auswählen -> Erstellen Sie ein
+Jami-Konto -> Konto erstellen, with no username and no password.
+
 ### A8 — Phase 5 closed: one defect pinned in a test, one defect disproved (2027-01-01)
 
 `doc/plan_scenarios-2026-12-31.md` phase 5 asked for both open defects to be encoded as `known_fail`
