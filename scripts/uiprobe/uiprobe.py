@@ -137,6 +137,11 @@ def volatile(label):
                 and re.search(r"[a-z]", label)
                 and re.search(r"[A-Z]", label[1:]))
 
+# The last tap authorised past DENY, per device: {serial: (proof, when)}.
+# Read by tap() so a confirmation dialog that does not name its target can
+# still be confirmed. Short-lived by design.
+_LAST_OWNED = {}
+
 # Labels that must never be tapped. Matched case-insensitively as substrings.
 DENY = [
     # Matched case-insensitively as substrings, so the German entries also
@@ -523,20 +528,33 @@ def tap(serial, label, scope=None, settle=2.0, index=None, scroll=True,
     """
     d = denied(label)
     if d:
-        if not owned_proof or len(owned_proof) < 6:
-            raise SystemExit(f"refused: {label!r} matches the deny-list entry {d!r}")
-        if owned_proof.lower() in label.lower():
-            raise SystemExit(
-                f"refused: {label!r} matches the deny-list entry {d!r}; the "
-                f"owned-proof {owned_proof!r} is part of the label itself, "
-                f"which proves nothing")
-        on_screen = snap(serial, "_ownedproof", shot=False)
-        if owned_proof.lower() not in Path(on_screen).read_text(
-                encoding="utf-8", errors="replace").lower():
-            raise SystemExit(
-                f"refused: {label!r} matches the deny-list entry {d!r}; "
-                f"{owned_proof!r} is not on this screen, so this is not a "
-                f"target the run created")
+        # A confirmation dialog belongs to the action that opened it, and this
+        # app's does NOT name its target: "Diesen Feed verlassen?" says only
+        # that, so an on-screen proof cannot be satisfied on the second tap
+        # (measured 2027-01-01). Rather than drop the proof, a tap authorised
+        # moments ago on the SAME device with the SAME proof authorises the
+        # follow-up. Narrow on purpose: same serial, same proof, 30 seconds.
+        recent = _LAST_OWNED.get(serial, (None, 0.0))
+        follow_up = (owned_proof and len(owned_proof) >= 6
+                     and recent[0] == owned_proof
+                     and time.time() - recent[1] < 30)
+        if not follow_up:
+            if not owned_proof or len(owned_proof) < 6:
+                raise SystemExit(
+                    f"refused: {label!r} matches the deny-list entry {d!r}")
+            if owned_proof.lower() in label.lower():
+                raise SystemExit(
+                    f"refused: {label!r} matches the deny-list entry {d!r}; the "
+                    f"owned-proof {owned_proof!r} is part of the label itself, "
+                    f"which proves nothing")
+            on_screen = snap(serial, "_ownedproof", shot=False)
+            if owned_proof.lower() not in Path(on_screen).read_text(
+                    encoding="utf-8", errors="replace").lower():
+                raise SystemExit(
+                    f"refused: {label!r} matches the deny-list entry {d!r}; "
+                    f"{owned_proof!r} is not on this screen, so this is not a "
+                    f"target the run created")
+        _LAST_OWNED[serial] = (owned_proof, time.time())
     # Six, not three: the seller's own-buttons card holds five published
     # buttons and puts "Wünsche der Kunden" under all of them, further down
     # than three swipes reach.

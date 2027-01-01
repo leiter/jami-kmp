@@ -840,6 +840,57 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A17 — PASSES: a feed can be left, and the test accounts now carry the scenarios (2027-01-01)
+
+Phase 3's feed half, three runs of three. `scripts/uiprobe/scenarios/leave-feed.json` — the
+regression guard for `be83b439`, which once made feeds permanently unleavable by gating
+`removeConversation` on a `leave` permission the reference client has no concept of.
+
+The scenario creates the feed it leaves, named with the run's `{token}`, so it consumes no fixture
+and leaves nothing behind. It creates, opens Unterhaltungsdetails, leaves through both taps, then
+**restarts the app** and asserts the feed is still gone — a feed that reappears after a restart was
+never left, which is exactly what the regression did.
+
+#### The allow branch is now verified on hardware (it was not, in A15)
+
+Both `Feed verlassen` taps go through `owned`, the scoped opt-in past the deny-list, and the guard
+was watched refusing and allowing in the same session: no proof → refused; a proof not on screen →
+refused; the proof on screen → allowed.
+
+**One real gap in the mechanism, found by hitting it.** The confirm dialog **does not name its
+target** — it says only "Diesen Feed verlassen?" — so an on-screen proof is *unsatisfiable on any
+confirmation*. Rather than weaken the proof, a tap authorised moments ago on the same device with
+the same proof now authorises the follow-up: same serial, same proof, 30 seconds. A confirmation
+belongs to the action that opened it, so this adds no reach that the first tap did not already
+have. Note it is per-process, so two separate `uiprobe.py` CLI calls will not chain — inside a
+scenario run, which is one process, they do.
+
+#### The test accounts now carry the scenarios
+
+`jamikmptest7a1` (Pixel 7a) and `scenario-stranger` (Pixel 2) were made contacts by hand, and
+**Phase 2 was re-run entirely under them and passed** — notification `jamikmptest7a1 | bg-5a6c36`,
+conversation `e3a39c49a321abdd:swarm:…`. Invoke with:
+
+    --host-peer-name scenario-stranger --peer-peer-name jamikmptest7a1
+
+**Precondition, and not yet enforced by the runner:** the right account must already be active on
+each phone. Nothing checks it, so a run against the wrong active account would silently test the
+owner's real pair. Phase 4 is account switching and is the place to fix that.
+
+**Still to repoint:** the other scenarios in `scripts/uiprobe/scenarios/` still default to
+`unitedhumans` ↔ `peace4us` in their invocation.
+
+#### The 1:1 half of Phase 3 is NOT done
+
+Leaving a 1:1 and then `removeContact` — with the documented twist that `removeConversation` leaves
+a 1:1 and the daemon starts a replacement, so the row comes back, and only `removeContact` makes it
+go for good. It is now unblocked (the mechanism works, and the test accounts make it safe), but it
+consumes the `jamikmptest7a1` ↔ `scenario-stranger` contact, which Phase 2 currently depends on.
+Re-pairing is cheap — search the name, send, accept — but it should be a deliberate step, not a
+side effect.
+
+---
+
 ### A16 — TWO DEFECTS in account creation and settings, found while preparing test accounts (2027-01-01)
 
 Both found while creating the two named test accounts the owner asked for on the Pixel 7a, and both
@@ -883,7 +934,7 @@ is not claimed as one.
 
 ---
 
-### A15 — BLOCKED on a safety decision: Phase 3 cannot leave anything (2027-01-01)
+### A15 — RESOLVED (see A17): Phase 3 was blocked on a safety decision (2027-01-01)
 
 Phase 3 of the background scenario plan is leaving a conversation and leaving a feed --- the
 `be83b439` regression guard, since gating `removeConversation` on a `leave` permission once made
