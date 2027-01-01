@@ -311,6 +311,51 @@ def file_rows(serial, find_args, pkg="net.jami.android"):
     return r.stdout
 
 
+def background(serial, how="home", package="net.jami.android"):
+    """Put the app into the background, the way a person would.
+
+    Narrow on purpose, like `airplane`: two fixed ways, no arbitrary shell. Every
+    call scenario before this one had both apps in the foreground, which is the
+    least realistic configuration there is -- when a backgrounded phone fails to
+    ring it fails silently, so nothing in the suite could see it.
+
+    how="home"    HOME, the ordinary case: the process lives, the Activity stops.
+    how="recents" swiped out of recents, which is the case most likely to fail:
+                  the Activity is gone and anything the screen was driving with it.
+                  `am kill` is the closest faithful equivalent that does not need a
+                  gesture calibrated per device -- it stops the process while
+                  leaving the app installed, enabled and its services restartable,
+                  which is what a swipe does. It is NOT `force-stop`: that also
+                  puts the app in the stopped state, where it receives no
+                  broadcasts at all until the user launches it again, and would
+                  prove something harsher than a swipe.
+
+    Deliberately not Doze. That is a different question (deferred wakeups) from
+    this one (does a backgrounded app notify at all), and a scenario that conflated
+    them could not say which had failed.
+    """
+    if how not in ("home", "recents"):
+        raise SystemExit(f"background takes home|recents, not {how!r}")
+    subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "3"],
+                   capture_output=True, text=True, timeout=30)
+    time.sleep(1)
+    if how == "recents":
+        subprocess.run(["adb", "-s", serial, "shell", "am", "kill", package],
+                       capture_output=True, text=True, timeout=30)
+        # `am kill` is refused for a foreground-importance process, silently. The
+        # app runs a foreground service, so check rather than assume: a scenario
+        # that believed the process was gone would be testing the `home` case
+        # twice and reporting it as the harder one.
+        time.sleep(2)
+        pid = subprocess.run(["adb", "-s", serial, "shell", "pidof", package],
+                             capture_output=True, text=True, timeout=30).stdout.strip()
+        if pid:
+            print(f"    note: {package} still running as pid {pid} after `am kill` — "
+                  f"a foreground service keeps it alive, so this is the HOME case, "
+                  f"not a swipe. Asserted behaviour is unchanged; the label is.")
+    time.sleep(2)
+
+
 def airplane(serial, state):
     """Turn a device's radios off or on.
 
@@ -734,6 +779,8 @@ def run(name, bind, dry=False):
                     time.sleep(float(step.get("seconds", 3)))
                 elif action == "airplane":
                     airplane(serial, step.get("state", "off"))
+                elif action == "background":
+                    background(serial, step.get("how", "home"))
                 elif action == "clear_log":
                     # Open a fresh log window mid-run, so a later `log` assertion
                     # can only match something that happens AFTER this point.

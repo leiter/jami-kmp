@@ -840,6 +840,84 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A13 — OPEN: an incoming call can reach a backgrounded phone and notify nobody (2027-01-01)
+
+**Found by Phase 1 of the background scenario plan, on its first run** --- which is what a discovery
+scenario is for. `scripts/uiprobe/scenarios/backgrounded-incoming-call.json`. The defect is marked
+`known_fail` there rather than removed: weakened, the suite would silently bless a phone that does
+not ring.
+
+**Why nothing caught this before:** every call scenario until now had both apps in the
+**foreground**, the least realistic configuration there is. `setFullScreenIntent` and
+`CATEGORY_CALL` had never been exercised by any test or scenario, and when a backgrounded phone
+fails to ring it fails *silently* --- no crash, no error, just a call nobody hears.
+
+#### What is established
+
+On a failing run the peer's daemon takes the call and the app never notifies:
+
+```
+16:35:49  CallService:       onCallStateChanged: callId=1143280824741788 state=INCOMING
+16:35:49  CallService:       onCallStateChanged: creating 1143280824741788 as INCOMING
+16:35:49  CallService:       onIncomingCall: callId=… from=66d57f55…@ring.dht
+16:35:49  ConversationFacade: onCallStateChange: … status=CONNECTING isIncoming=true incomingCall=false
+16:35:49  ConversationFacade: onCallStateChange: … status=INACTIVE   isIncoming=true incomingCall=false
+            ← nothing for thirty seconds
+16:36:19  CallService:       onCallStateChanged: … state=BUSY code=0
+16:36:19  CallService:       onCallStateChanged: … state=OVER code=486
+```
+
+`ConversationFacade.onCallStateChange` decides with
+`val incomingCall = newState == CallStatus.RINGING && call.isIncoming`. On a failing run it
+**never observes RINGING** --- CONNECTING, CONNECTING, INACTIVE, INACTIVE, then BUSY and OVER --- so
+`incomingCall` is false every time, no notification is built, and the call dies as BUSY/486 with the
+user never knowing it came.
+
+**It is intermittent.** Three consecutive attempts: notified, nothing at all, notified.
+
+#### What was ruled out, by checking rather than assuming
+
+- **Not introduced by this session's notification work.** The owner asked directly. That commit
+  (`1e0a51cf`) only added `updateGroupCallNotification` inside `onActiveCallsChanged`; it never
+  touched `onCallStateChange`. `git log -S` dates the `RINGING` condition to the **first commit** of
+  the shared library.
+- **Not a divergence from the reference.** Upstream's condition is identical
+  (`libjamiclient/ConversationFacade.kt:607`), and so is the state mapping --- both map
+  `"INCOMING", "RINGING" -> RINGING`, so `state=INCOMING` in our log is the raw daemon string being
+  printed, not the mapped enum.
+- **Not the settings guard.** `Call notifications disabled in settings` never appears; the scenario
+  pins its absence on purpose, because that branch suppresses everything and would otherwise be
+  chased as a platform or DHT problem.
+
+#### What is NOT established
+
+**The mechanism.** The daemon callbacks are handled on several threads (6827, 6831, 6823, 6775 in
+the capture), which fits the intermittency, and `CallService.onCallStateChanged` looks correct on
+reading --- it sets the state and publishes whether the call is new or existing. That is as far as
+the evidence goes. Three root causes were guessed wrong earlier in the same day, so no further guess
+is recorded here.
+
+#### Two more symptoms, owner-observed, not yet diagnosed
+
+Things no log shows, which only a person watching the phone can report:
+
+- **It rings once, not continuously.** The app plays no ringtone at all --- the calls channel is
+  deliberately `setSound(null, null)` and the **daemon** rings, via the account's `ringtonePath`
+  that `AndroidRingtoneInstaller` points at a bundled file. So this is about what the daemon plays,
+  or for how long.
+- **The heads-up disappears quickly.** Which is ordinary Android behaviour for a heads-up, and is
+  *why the scenario's first assertion was wrong*: it asserted `see Anruf annehmen` and failed on a
+  run where the notification **had** been built. A UI dump does not include the notification shade
+  unless it is expanded. The assertion now tests the facade's decision in the log, which is the
+  claim actually being made. **Establish whose failure it is before calling anything a defect.**
+
+Together these mean that even on a run that *does* notify, a backgrounded call rings once and shows
+a banner for a few seconds. Whether that is correct for a call --- as against a sticky `CallStyle`
+notification at high importance with a looping ringtone --- is the open question, and answering it
+starts with comparing the channel importance and notification style against the reference client.
+
+---
+
 ### A12 — FIXED (two client bugs) + one daemon bug: leaving a group call, and rejoining it (2027-01-01)
 
 Found by the owner's own test plan: **join, leave, then rejoin after a while.** It turned up three
