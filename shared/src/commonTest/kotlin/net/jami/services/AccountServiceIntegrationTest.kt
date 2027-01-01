@@ -250,4 +250,96 @@ class AccountServiceIntegrationTest {
         assertTrue(service.hasSipAccount())
         assertFalse(service.hasJamiAccount())
     }
+
+    /**
+     * A second account must get a distinct name instead of hanging the app forever.
+     *
+     * A9, found on a Pixel 2 on 2027-01-01: tapping "Konto erstellen" with an account already
+     * called "Jami" took the app from idle to 212% CPU with continuous GC and never created
+     * anything. `createJamiAccount` passes the literal `"Jami"`, which carries no format
+     * specifier, so `prefix.replace(...)` returned it unchanged on every iteration of the
+     * do/while -- `name` never changed, the condition stayed true, and it recompiled a Regex
+     * each spin. Traced over JDWP to `getNewAccountName` (AccountService.kt:238) sitting in
+     * `PatternNative.compileImpl`.
+     *
+     * Note for whoever breaks this again: the loop does not suspend, so a regression **hangs**
+     * this test rather than failing it. That is precisely why the defect reached a device.
+     */
+    @Test
+    fun aSecondAccountGetsADistinctNameRatherThanLoopingForever() = runTest {
+        val stub = StubDaemonBridge()
+        stub.accountIds = listOf("acc1")
+        stub.accountDetails["acc1"] = mapOf(
+            ConfigKey.ACCOUNT_TYPE.key to AccountConfig.ACCOUNT_TYPE_JAMI,
+            ConfigKey.ACCOUNT_ALIAS.key to "Jami",
+        )
+        val service = AccountService(stub, testHardwareService(), StubDeviceRuntimeService(), testServiceScope())
+        service.loadAccounts()
+
+        val name = service.getNewAccountName("Jami")
+
+        assertTrue(name.isNotEmpty(), "a name is still required")
+        assertTrue(name != "Jami", "the taken name cannot be handed out again, it was \"$name\"")
+    }
+
+    /** The name is handed back untouched when nothing has claimed it. */
+    @Test
+    fun anUnclaimedNameIsReturnedAsItIs() = runTest {
+        val stub = StubDaemonBridge()
+        stub.accountIds = listOf("acc1")
+        stub.accountDetails["acc1"] = mapOf(
+            ConfigKey.ACCOUNT_TYPE.key to AccountConfig.ACCOUNT_TYPE_JAMI,
+            ConfigKey.ACCOUNT_ALIAS.key to "peace4us",
+        )
+        val service = AccountService(stub, testHardwareService(), StubDeviceRuntimeService(), testServiceScope())
+        service.loadAccounts()
+
+        assertEquals("Jami", service.getNewAccountName("Jami"))
+    }
+
+    /**
+     * The reference client's own string is `"Jami account %1$s"` -- a **positional** specifier,
+     * which the `%[sd]` pattern never matched. So even passing the reference's prefix looped
+     * forever, and this pins the pattern as well as the loop.
+     */
+    @Test
+    fun aPositionalFormatSpecifierIsSubstitutedRatherThanIgnored() = runTest {
+        val stub = StubDaemonBridge()
+        stub.accountIds = listOf("acc1")
+        stub.accountDetails["acc1"] = mapOf(
+            ConfigKey.ACCOUNT_TYPE.key to AccountConfig.ACCOUNT_TYPE_JAMI,
+            ConfigKey.ACCOUNT_ALIAS.key to "Jami account",
+        )
+        val service = AccountService(stub, testHardwareService(), StubDeviceRuntimeService(), testServiceScope())
+        service.loadAccounts()
+
+        val name = service.getNewAccountName("Jami account %1\$s")
+
+        assertTrue(name != "Jami account", "the bare form is taken, so a number belongs in it")
+        assertTrue(name.any { it.isDigit() }, "the specifier should have become a number, got \"$name\"")
+    }
+
+    /** Several names taken in a row: it keeps going until it finds one that is free. */
+    @Test
+    fun itSkipsPastEveryNameAlreadyTaken() = runTest {
+        val stub = StubDaemonBridge()
+        stub.accountIds = listOf("acc1", "acc2", "acc3")
+        stub.accountDetails["acc1"] = mapOf(
+            ConfigKey.ACCOUNT_TYPE.key to AccountConfig.ACCOUNT_TYPE_JAMI,
+            ConfigKey.ACCOUNT_ALIAS.key to "Jami",
+        )
+        stub.accountDetails["acc2"] = mapOf(
+            ConfigKey.ACCOUNT_TYPE.key to AccountConfig.ACCOUNT_TYPE_JAMI,
+            ConfigKey.ACCOUNT_ALIAS.key to "Jami 2",
+        )
+        stub.accountDetails["acc3"] = mapOf(
+            ConfigKey.ACCOUNT_TYPE.key to AccountConfig.ACCOUNT_TYPE_JAMI,
+            ConfigKey.ACCOUNT_ALIAS.key to "Jami 3",
+        )
+        val service = AccountService(stub, testHardwareService(), StubDeviceRuntimeService(), testServiceScope())
+        service.loadAccounts()
+
+        val name = service.getNewAccountName("Jami")
+        assertTrue(name !in setOf("Jami", "Jami 2", "Jami 3"), "all three are taken, got \"$name\"")
+    }
 }

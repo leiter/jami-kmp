@@ -227,17 +227,22 @@ class AccountService(
      * The prefix can contain %s or %d which will be replaced with a number.
      */
     fun getNewAccountName(prefix: String): String {
-        // Replace format specifiers with empty or number
-        var name = prefix.replace(Regex("%[sd]"), "").trim()
-        if (accountsMap.values.none { it.alias == name }) {
-            return name
+        val base = FORMAT_SPECIFIER.replace(prefix, "").trim()
+        if (accountsMap.values.none { it.alias == base }) return base
+
+        // The substitution is not allowed to be the only thing standing between this and an
+        // endless loop. A prefix carrying no specifier -- `createJamiAccount` passes the literal
+        // "Jami" -- comes back from `replace` unchanged, so the candidate never moved, the name
+        // stayed taken, and this span forever at 212% CPU, recompiling a Regex each turn
+        // (A9, traced on a Pixel 2 on 2027-01-01). So the number is appended when substituting
+        // did not place it, and the search is bounded either way.
+        for (num in 2..MAX_ACCOUNT_NAME_ATTEMPTS) {
+            val substituted = FORMAT_SPECIFIER.replace(prefix, num.toString()).trim()
+            val candidate = if (substituted == base) "$base $num" else substituted
+            if (accountsMap.values.none { it.alias == candidate }) return candidate
         }
-        var num = 1
-        do {
-            num++
-            name = prefix.replace(Regex("%[sd]"), num.toString()).trim()
-        } while (accountsMap.values.any { it.alias == name })
-        return name
+        // Unreachable short of a thousand accounts sharing a name; still not a loop.
+        return "$base ${MAX_ACCOUNT_NAME_ATTEMPTS + 1}"
     }
 
     // ==================== Account Loading ====================
@@ -1781,6 +1786,18 @@ class AccountService(
 
     companion object {
         private const val TAG = "AccountService"
+
+        /**
+         * A printf specifier, positional form included.
+         *
+         * The old pattern was `%[sd]`, which never matched the reference client's own string
+         * (`"Jami account %1${'$'}s"`), so even its prefix would have substituted nothing.
+         * Compiled once: recompiling it per iteration is what turned a loop into a CPU fire.
+         */
+        private val FORMAT_SPECIFIER = Regex("""%(\d+\${'$'})?[sd]""")
+
+        /** Bound on the search in [getNewAccountName]: a name search must terminate. */
+        private const val MAX_ACCOUNT_NAME_ATTEMPTS = 1000
 
         /** How many daemon log lines the diagnostics buffer keeps. */
         private const val DAEMON_LOG_LINES = 100

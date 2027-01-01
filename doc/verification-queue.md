@@ -840,7 +840,7 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
-### A9 — NEW DEFECT: creating a second additional account spins the CPU and creates nothing (2027-01-01)
+### A9 — FIXED: creating an account whose default name was taken looped forever (2027-01-01)
 
 Found while making a stranger account for the invitation scenarios. **Reproducible, measured, not
 diagnosed, not fixed.**
@@ -871,6 +871,45 @@ Device left clean: force-stopped, restarted, peer account switched back, 0% CPU.
 
 Reproduce: Pixel 2 `FA7AJ1A06417`, two accounts present, Konto auswählen -> Erstellen Sie ein
 Jami-Konto -> Konto erstellen, with no username and no password.
+
+**Traced and fixed the same day.** The guess above -- a recomposition loop -- was **wrong**, and
+measuring said so: the hot thread was not the main thread but `DefaultDispatcher-worker-6`, at about
+128% of a core. Attaching over JDWP (`adb forward tcp:7777 jdwp:<pid>`, then `jdb`) put it exactly:
+
+    PatternNative.compileImpl  <- Regex.<init>  <- AccountService.getNewAccountName (AccountService.kt:238)
+                               <- AccountService.createJamiAccount (AccountService.kt:380)
+                               <- AccountCreationViewModel$createAccount$1 (AccountCreationViewModel.kt:216)
+
+`getNewAccountName` searched for a free name with
+
+    name = prefix.replace(Regex("%[sd]"), num.toString()).trim()
+    } while (accountsMap.values.any { it.alias == name })
+
+and `createJamiAccount` passes the **literal** `"Jami"`, which carries no format specifier. So
+`replace` handed back the prefix unchanged on every turn: the candidate never moved, the name stayed
+taken, the condition stayed true, and each iteration compiled a fresh `Regex`. Hence a hot CPU, heavy
+allocation and not one line of our own logging.
+
+Why it looked like "the third account": the trigger is the default name being **taken**, not the
+count. Going from one account to two worked because the existing account was `peace4us`, so "Jami"
+was free and the function returned before the loop. The account created that way is itself called
+"Jami", which is what took the name.
+
+A second defect in the same function: the pattern `%[sd]` never matched a **positional** specifier,
+and the reference client's own string is `"Jami account %1$s"` -- so even passing the reference's
+prefix would have looped. Both are pinned by tests now.
+
+Fixed by not letting the substitution be the only thing preventing a loop: the number is appended
+when substituting did not place it, the search is bounded, the pattern accepts positional forms, and
+the `Regex` is compiled once in the companion. Four tests in `AccountServiceIntegrationTest`.
+
+**Note for the next person:** the loop does not suspend, so a regression **hangs** those tests rather
+than failing them -- a red run here is a timeout, which is exactly why this reached a device. The red
+state was confirmed by watching the forked test worker sit at 104% CPU on a test that should take
+milliseconds.
+
+Verified on the device after the fix: accounts 2 -> 3, **0 GC events** (was 27), **0% CPU** (was
+212%), and the new account is named `Jami 2`.
 
 ### A8 — Phase 5 closed: one defect pinned in a test, one defect disproved (2027-01-01)
 
