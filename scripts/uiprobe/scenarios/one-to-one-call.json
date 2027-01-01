@@ -1,0 +1,43 @@
+{
+  "task": "A 1:1 call connects both ways and ends cleanly: the host calls, the peer answers, both show a connected call, and when the peer hangs up both see it end.",
+  "roles": ["host", "peer"],
+  "restart": true,
+  "preconditions": [
+    "--host and --peer are each other's contact with a live 1:1 conversation, and both are online",
+    "--host-peer-name and --peer-peer-name are the names each device lists the other under",
+    "BOTH PHONES WILL RING, OUT LOUD, on every run. Nothing here touches ringer volume -- that is a device setting, not a test fixture",
+    "it places a real call over the DHT. Short, but real"
+  ],
+  "notes": [
+    "Calls are the headline feature and the most daemon-coupled code in the project, and they have broken twice: once by a mismatched libjami-core-jni.so, once by a joiner regression introduced while fixing something else. participant-count was the only scenario watching them and was deprioritised on 2027-01-01, which left calls at zero coverage until this.",
+    "Every state is asserted in the daemon's log AND on the screen, on both devices. The log says the daemon moved the call; only the screen says the app followed. Those came apart in this project when a joiner sat on 'Anruf wird aufgebaut' with a CURRENT call -- a log-only assertion would have called that green.",
+    "The PEER hangs up, not the host. Ending a call ends it for the other side too, so whoever hangs up second has no button left to press -- a teardown ordering mistake made twice on 2026-12-31."
+  ],
+  "steps": [
+    {"role": "peer", "do": "wait", "seconds": 12, "why": "after the restart, let the peer's account register before it is called -- an unregistered peer never rings"},
+    {"role": "host", "do": "tap", "label": "{peer_name}", "index": 0, "scroll": true, "timeout": 25},
+    {"role": "host", "do": "wait", "seconds": 6},
+    {"role": "host", "do": "tap", "label": "Audioanruf", "timeout": 20,
+     "why": "place the call. If the Call permission were denied for this conversation this button would be absent -- see the permissions scenario, which pins that on purpose"},
+
+    {"role": "peer", "do": "tap", "label": "Anruf annehmen", "timeout": 60,
+     "why": "the incoming call reaches the peer and can be answered. 60s because this crosses the DHT"},
+    {"role": "peer", "assert": "log", "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT", "timeout": 45,
+     "why": "the daemon has the call connected on the answering side"},
+    {"role": "host", "assert": "log", "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT", "timeout": 45,
+     "why": "and on the calling side. Asserted separately because the two sides learn it by different paths"},
+    {"role": "host", "assert": "see", "label": "Sprechend", "within": 30,
+     "why": "the caller's screen followed the daemon. This is the half that broke before: a CURRENT call under a screen still reading 'Anruf wird aufgebaut'"},
+    {"role": "peer", "assert": "see", "label": "Sprechend", "within": 30,
+     "why": "and the answerer's screen did too"},
+    {"role": "host", "assert": "absent", "label": "Teilnehmer",
+     "why": "a 1:1 shows no participant count. Pins that the group-call arithmetic did not leak into the 1:1 path, which is how the joiner regression of 2026-12-31 presented"},
+
+    {"role": "peer", "do": "tap", "label": "Anruf beenden", "timeout": 20},
+    {"role": "peer", "assert": "log", "pattern": "onCallStateChanged: callId=\\d+ state=OVER", "timeout": 45},
+    {"role": "host", "assert": "log", "pattern": "onCallStateChanged: callId=\\d+ state=OVER", "timeout": 45,
+     "why": "the hangup propagated back to the caller"},
+    {"role": "host", "assert": "absent", "label": "Sprechend",
+     "why": "and the caller's screen left the call rather than stranding the user in a dead one"}
+  ]
+}
