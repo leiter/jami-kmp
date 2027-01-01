@@ -150,6 +150,38 @@ def await_log(serial, pattern, timeout, count=1):
         time.sleep(2.0)
 
 
+def label_near(serial, label, anchor, tolerance=40):
+    """Is `label` drawn in the same row as `anchor`?
+
+    Presence on the conversation list is a sibling label, not part of the row's
+    description: the row reads "peace4us, Datei gesendet, 1 Min." and a separate
+    node reads "Online", and both report the same centre point. So "is the peer
+    online" cannot be asked by label alone -- and asking it by label alone is
+    actively misleading, because the account's own avatar contributes a permanent
+    "Konto auswählen, Online". An `absent: Online` assertion over the whole screen
+    could therefore never pass, not even once the defect it guards is fixed.
+
+    Comparing centre points is what distinguishes the peer's dot from anyone
+    else's. The tolerance is generous because the row and its children are
+    centred together, not pixel-aligned.
+    """
+    ts = uiprobe.targets(uiprobe.snap(serial, "_near", shot=False))
+    try:
+        anchors = uiprobe.find(ts, anchor)
+    except SystemExit:
+        return False, f"anchor {anchor!r} not on screen"
+    if not anchors:
+        return False, f"anchor {anchor!r} not on screen"
+    ax, ay = anchors[0]["point"]
+    needle = label.lower()
+    for t in ts:
+        if needle in t["label"].lower():
+            x, y = t["point"]
+            if abs(x - ax) <= tolerance and abs(y - ay) <= tolerance:
+                return True, f"{t['label']!r} at {t['point']} beside {anchor!r} at {anchors[0]['point']}"
+    return False, f"no {label!r} in the row of {anchor!r} (at {anchors[0]['point']})"
+
+
 def await_label(serial, label, timeout):
     """True once `label` is on screen, as a substring of some label.
 
@@ -270,6 +302,36 @@ def file_rows(serial, find_args, pkg="net.jami.android"):
     # `find` exits non-zero on an unreadable subtree while still listing the rest,
     # so stdout is what counts, not the status.
     return r.stdout
+
+
+def airplane(serial, state):
+    """Turn a device's radios off or on.
+
+    Narrow on purpose. A scenario needs to make a peer unreachable to test what
+    the other side says about it, and the alternative -- a general `shell`
+    action -- would let any scenario file run anything on somebody's phone. This
+    does one thing, to one setting, and a scenario that uses it is expected to
+    turn it back on in its last step.
+
+    `cmd connectivity airplane-mode` exists from API 30; older devices take the
+    settings write plus a broadcast, which needs root and is not attempted here.
+    """
+    if state not in ("on", "off"):
+        raise SystemExit(f"airplane takes on|off, not {state!r}")
+    r = subprocess.run(["adb", "-s", serial, "shell", "cmd", "connectivity",
+                        "airplane-mode", "enable" if state == "on" else "disable"],
+                       capture_output=True, text=True, timeout=60)
+    time.sleep(6)
+    got = subprocess.run(["adb", "-s", serial, "shell", "settings", "get",
+                          "global", "airplane_mode_on"],
+                         capture_output=True, text=True, timeout=30).stdout.strip()
+    want = "1" if state == "on" else "0"
+    if got != want:
+        raise SystemExit(
+            f"airplane mode on {serial} is {got!r}, wanted {want!r} "
+            f"({r.stderr.strip() or 'no error reported'}). Restore it by hand before "
+            f"trusting anything else: adb -s {serial} shell cmd connectivity airplane-mode disable")
+    return got
 
 
 def fill(label, role, bind, step_no):
@@ -468,7 +530,14 @@ def run(name, bind, dry=False):
                             f"saw {seen}, wanted {step.get('count',1)}; {detail}"
                             f"\n              shot: {shoot(serial, role, i, run_id)}")
             elif kind == "see":
-                ok = await_label(serial, step["label"], step.get("within", 15))
+                if step.get("near"):
+                    deadline = time.time() + float(step.get("within", 15))
+                    ok, detail = label_near(serial, step["label"], fill(step["near"], role, bind, i))
+                    while not ok and time.time() < deadline:
+                        time.sleep(1.5)
+                        ok, detail = label_near(serial, step["label"], fill(step["near"], role, bind, i))
+                else:
+                    ok = await_label(serial, step["label"], step.get("within", 15))
                 if ok:
                     res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what)
                 elif step.get("known_fail"):
@@ -499,11 +568,22 @@ def run(name, bind, dry=False):
                             (f"{step['known_fail']} — " + detail) if step.get("known_fail")
                             else detail)
             elif kind == "absent":
-                ok = not await_label(serial, step["label"], step.get("within", 6))
-                if ok:
-                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what)
+                if step.get("near"):
+                    # Give it the full window to appear before declaring it absent,
+                    # exactly as `expect_none` does for the database.
+                    time.sleep(float(step.get("within", 6)))
+                    present, why_near = label_near(
+                        serial, step["label"], fill(step["near"], role, bind, i))
+                    ok = not present
                 else:
-                    detail = (f"{step['label']!r} was on screen and should not be"
+                    ok = not await_label(serial, step["label"], step.get("within", 6))
+                    why_near = None
+                if ok:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what,
+                            why_near)
+                else:
+                    detail = ((f"{why_near}\n              " if why_near else "")
+                              + f"{step['label']!r} was on screen and should not be"
                               f"\n              shot: {shoot(serial, role, i, run_id)}")
                     # A dialog this assertion catches is usually also IN THE WAY:
                     # Telecom's covers the app on the Huawei, and anything the
@@ -595,6 +675,8 @@ def run(name, bind, dry=False):
                 step = dict(step, label=lbl)
                 if action == "wait":
                     time.sleep(float(step.get("seconds", 3)))
+                elif action == "airplane":
+                    airplane(serial, step.get("state", "off"))
                 elif action == "long_press":
                     long_press(serial, lbl, step.get("scope"), step.get("index"),
                                float(step.get("timeout", 12)))

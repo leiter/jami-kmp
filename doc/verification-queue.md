@@ -840,6 +840,28 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A4 is WRONG — presence does leave Online (corrected 2027-01-01)
+
+A4 recorded that "presence never transitions off Online": a peer in airplane mode stayed Online for
+seven minutes, through a running app and a restart. `scenarios/presence-transition.json` was written
+to encode that as a `known_fail` and **refuted it instead**, twice: with the peer in airplane mode the
+host's row for it leaves Online within about three and a half minutes, across a relaunch.
+
+What A4 was missing is that the daemon has three levels, not two. Airplane mode costs the peer its
+direct connection, CONNECTED -> AVAILABLE, which renders as **Abwesend** (Away) rather than Offline,
+because its DHT presence lingers until it expires. A4 was watching for Offline, did not get it, and
+concluded nothing had changed -- while the row had in fact already stopped claiming the peer was
+Online. The first version of the scenario repeated the same mistake and failed against a row that was
+correct, which is how it was caught.
+
+Whether presence eventually reaches Offline is **still unmeasured**: it needs a wait long enough for
+DHT presence to expire, which the scenario deliberately does not sit through. That is the open
+question A4 should have asked.
+
+The scenario asserts both halves on purpose: that the row stops saying Online, and that it positively
+says Abwesend. The absent check alone would also pass on a row showing nothing at all -- which is not
+hypothetical, since that is exactly the A7 symptom on the chat screen.
+
 ### A5 — Two defects the scenario runs found, both fixed (2026-12-31)
 
 Neither came from reading code. Both came from driving the app on a phone and then reading the

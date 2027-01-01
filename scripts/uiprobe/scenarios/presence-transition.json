@@ -1,0 +1,95 @@
+{
+  "task": "A peer that goes away stops being shown as present: within a few minutes its row leaves Online and reads Abwesend, and a restart does not resurrect the stale value.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "restart": true,
+  "preconditions": [
+    "--host and --peer are each other's contact and both signed in",
+    "--host-peer-name is the name --host lists --peer under",
+    "this TURNS AIRPLANE MODE ON on --peer and off again in the last step. If the run is interrupted in between, restore it: adb -s <peer> shell cmd connectivity airplane-mode disable",
+    "--peer needs API 30 or newer for `cmd connectivity airplane-mode`"
+  ],
+  "steps": [
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Alle",
+      "timeout": 20,
+      "why": "the unfiltered conversation list, where presence is shown per row"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "{peer_name}",
+      "within": 25,
+      "why": "the peer is listed at all, before anything is claimed about its presence"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Online",
+      "near": "{peer_name}",
+      "within": 25,
+      "why": "the peer reads Online while it is actually reachable. Without this the run could 'prove' a transition that never had a starting point"
+    },
+    {
+      "role": "peer",
+      "do": "airplane",
+      "state": "on",
+      "why": "make the peer unreachable. Its radios go, so the daemon on --host should stop hearing from it"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 200,
+      "why": "over three minutes. A4 measured seven with no change at all, so this is long enough to show the defect without making every run a coffee break"
+    },
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami",
+      "why": "relaunch as well, because A4 established that even a restart does not repair it -- that is part of what makes this a defect and not a slow update"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 15
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Alle",
+      "timeout": 20
+    },
+    {
+      "role": "host",
+      "assert": "absent",
+      "label": "Online",
+      "within": 20,
+      "why": "the peer's own row stops claiming Online once it is unreachable. Scoped to that row because the account's own avatar contributes a permanent 'Konto auswählen, Online', so a screen-wide absent:Online could never pass. This was written to encode A4 ('presence never leaves Online') as a known failure and instead REFUTED it: measured twice on 2027-01-01, the row left Online within about three and a half minutes.",
+      "near": "{peer_name}"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Abwesend",
+      "near": "{peer_name}",
+      "within": 20,
+      "why": "and it reads Abwesend, positively -- the absent check above would also be satisfied by a row showing nothing at all. Abwesend, not Offline: the daemon has three levels, and airplane mode costs the peer its direct connection (CONNECTED -> AVAILABLE, which renders as Away) while its DHT presence lingers until it expires. Asserting Offline here failed against a row that was in fact correct, which is why this names the measured state."
+    },
+    {
+      "role": "peer",
+      "do": "airplane",
+      "state": "off",
+      "why": "restore the device. This runs whatever the assertions said"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 20,
+      "why": "let the radios come back before the run ends"
+    }
+  ]
+}
