@@ -266,6 +266,48 @@ open class CallViewModelTest {
     }
 
     @Test
+    fun aScreenShareConsentThatArrivesTooLateHasNothingLeftToResume() = runTest {
+        // doc/verification-queue.md A3. Measured on a Pixel 7a: granting the platform's screen
+        // capture consent 48 seconds after asking produced nothing at all -- no screen share, no
+        // error, no retry. This is why. The wait is bounded at
+        // SCREEN_SHARE_PERMISSION_TIMEOUT_MS (30 s), and when it expires the pending account and
+        // call are cleared, so a grant arriving afterwards has nothing to resume even though the
+        // platform has by then handed over a live projection.
+        //
+        // The timeout itself is right -- without it the pending state would stick forever with no
+        // way to retry. What is missing is telling the user, or asking again. This test pins the
+        // behaviour so that a fix has something to change, and does not assert that the current
+        // behaviour is desirable.
+        //
+        // Note this reaches the timeout naturally: the desktop HardwareService's screenShareReady
+        // is a MutableSharedFlow that nothing emits on, which is exactly "consent never arrives".
+        val stub = StubDaemonBridge()
+        val scope = viewModelScope()
+        val (vm, callService, accountService) = makeVm(stub, scope)
+        prepareAccountInService(stub, accountService)
+        callService.onIncomingCall(TEST_ACCOUNT_ID, "call_001", "jami:peer", emptyList())
+        callService.onCallStateChanged(TEST_ACCOUNT_ID, "call_001", "CURRENT", 0)
+        settle()
+        vm.initIncoming("call_001")
+        runCurrent()
+
+        vm.startScreenShare()
+        advanceTimeBy(29_000)
+        runCurrent()
+        assertFalse(vm.state.value.isScreenSharing, "nothing should be shared before consent")
+
+        // Past the bound. The give-up path runs and drops the pending call.
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertFalse(
+            vm.state.value.isScreenSharing,
+            "a consent that never arrived inside the window must not start a share later",
+        )
+
+        vm.onCleared()
+    }
+
+    @Test
     fun callEndedFromDaemonSetsEndedMode() = runTest {
         val stub = StubDaemonBridge()
         val scope = viewModelScope()

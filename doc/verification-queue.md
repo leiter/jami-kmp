@@ -840,6 +840,29 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A8 — Phase 5 closed: one defect pinned in a test, one defect disproved (2027-01-01)
+
+`doc/plan_scenarios-2026-12-31.md` phase 5 asked for both open defects to be encoded as `known_fail`
+device scenarios. One is, one is not, and neither ended where the plan expected.
+
+- **Presence transition** — written, and it refuted the defect. See the A4 correction above.
+- **Screen-share consent timeout** — pinned as a **unit test**, not a scenario:
+  `CallViewModelTest.aScreenShareConsentThatArrivesTooLateHasNothingLeftToResume`. It reaches the
+  30-second bound naturally, because the desktop `HardwareService`'s `screenShareReady` is a
+  `MutableSharedFlow` nothing emits on — which is precisely "consent never arrives".
+
+  It was deliberately **not** made a device scenario. Driving it means repeatedly opening the
+  platform's capture-consent dialog, which on API 34+ defaults to "share one app" and lists the
+  owner's installed applications; an earlier run of this work put that list into a screenshot, which
+  was deleted. A test harness should not photograph somebody's app inventory every time it runs, and
+  nothing about this defect needs a real projection to demonstrate.
+
+  What the test covers, precisely: once the bound expires the pending account and call are cleared,
+  so a grant arriving afterwards has nothing to resume. It does not cover driving a late grant — that
+  would need an injectable `HardwareService`, and `testHardwareService()` currently returns the real
+  desktop one. The timeout itself is correct; what is missing is telling the user or asking again.
+  The test pins the behaviour so a fix has something to change, and does not claim it is desirable.
+
 ### A4 is WRONG — presence does leave Online (corrected 2027-01-01)
 
 A4 recorded that "presence never transitions off Online": a peer in airplane mode stayed Online for
