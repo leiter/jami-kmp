@@ -730,17 +730,44 @@ class AndroidNotificationService(
             return
         }
 
-        val conversationName = conversation.getBestName()
         val contentText = runBlocking { getString(Res.string.notif_inprogress_group_call) }
+
+        // A group with no resolved members is named by its raw id (Conversation.title), and the
+        // hidden-names setting must hold here as it does for every other call notification. In
+        // either case the call-type label stands in: it says a group call is happening without
+        // naming a group as a fingerprint. See RawIdNameTest.
+        val name = conversation.getBestName()
+        val title = when {
+            !notificationGuard.shouldShowNames() -> contentText
+            name.isBlank() || name.looksLikeARawId() -> contentText
+            else -> name
+        }
+
+        // The point of this notification is to let somebody *join*, so it has to be actionable:
+        // tapping opens the conversation, where the running-call banner is. Same intent shape the
+        // message notification uses -- the data URI is what keeps two conversations' intents
+        // apart, extras alone would not.
+        val openIntent = Intent(Intent.ACTION_VIEW).apply {
+            setClassName(context.packageName, "net.jami.android.MainActivity")
+            data = android.net.Uri.parse("jami:${conversation.uri.rawRingId}")
+            putExtra(AndroidConversationShortcuts.EXTRA_CONVERSATION_ID, conversation.uri.rawRingId)
+            putExtra(AndroidConversationShortcuts.EXTRA_ACCOUNT_ID, conversation.accountId)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            context, notifId, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val notification = NotificationCompat.Builder(context, callsChannel())
             .setSmallIcon(smallIcon)
             .applyUserVisibility()
-            .setContentTitle(conversationName)
+            .setContentTitle(title)
             .setContentText(contentText)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setAutoCancel(true)
+            .setContentIntent(openPendingIntent)
             .build()
 
         notifySafely(notifId, notification)

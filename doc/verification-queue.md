@@ -881,20 +881,46 @@ notification has been read off a device.
 owner's unrelated personal notifications. Scope it to the package:
 `awk '/pkg=net.jami.android/{f=1} f&&/android.title=String/{print; f=0}'`.
 
-#### Still open, from the same report: the notification arrives too late
+#### FIXED too: a backgrounded peer was never told a group call had started
 
-The owner noticed it appears only *after* tapping join. That is a second, separate defect, not yet
-fixed. `showGroupCallNotification(conversation, remove)` exists, builds exactly the right thing
+The owner noticed the only notification arrived *after* tapping join. On looking closer that one is
+**correct** --- it is the ongoing-call notification for their own joined call, which is what it
+should be, and the owner agreed. The real defect was the notification that was missing entirely. `showGroupCallNotification(conversation, remove)` existed, built exactly the right thing
 (title = the conversation, text = "group call in progress", `CATEGORY_CALL`, `setAutoCancel`) ---
-and **nothing in production calls it.** A search across `commonMain`, `androidMain` and
-`android-app/src` finds zero callers; the only references are in `NotificationServiceTest`. So a
-peer whose app is backgrounded is never told a group call started, and the only notification they
-ever see is the ongoing-call one that appears once they have already joined by some other route.
+and **nothing in production called it.** A search across `commonMain`, `androidMain` and
+`android-app/src` found zero callers; the only references were in `NotificationServiceTest`.
 
-This belongs with Phases 1 and 2 of `doc/plan_scenarios-background-2027-01-01.md`, which target
-backgrounded call and message notifications and have never been run. Fixing it means deciding
-*when* to call it --- `ConversationFacade.onActiveCallsChanged` is where the peer learns a call
-exists, and it is already proven to fire on the joiner.
+**A group call does not ring anybody.** The daemon announces it on the conversation and nothing
+else happens, so this notification was the only thing that could reach a backgrounded peer, and it
+never fired. That peer was simply never told.
+
+It is now called from `ConversationFacade.onActiveCallsChanged`, which is where the peer learns a
+call exists at all --- the same event that raises their running-call banner, already proven to fire
+on the joiner's phone. Suppressed, on purpose:
+
+- **while the chat is on screen** (`Conversation.isVisible`, the gate the message notification
+  already uses), asked for explicitly: somebody reading the conversation can see the banner.
+  `onConversationVisible` also takes down one already standing, because nothing re-fires when the
+  user opens the conversation by another route. It could not ride along in `readMessages`, which
+  returns early when nothing is unread --- the common case here.
+- **when we are in the call ourselves**, so joining removes the prompt and two notifications never
+  stand at once.
+- **for a 1:1**, where the daemon rings the peer properly.
+- **when the conversation is muted.**
+
+The notification was also not actionable --- no content intent, so tapping it did nothing. It now
+opens the conversation, through the same intent shape the message notification uses.
+
+**Verified on two phones.** Peer on HOME, host starts the call: `Showing group call notification`
+with the title `thanksGroup` (previously no notification at all). Tapping it opened the
+conversation, and `Removed group call notification` followed. The log timeline shows it standing
+for 50 seconds with no flicker --- shown at 15:03:13.881, removed at 15:04:03.989 when the tap
+opened the chat. That 50-second gap is worth keeping: the owner saw it "very shortly" and the
+timeline is what distinguished a retracting notification from one dismissed by the tap.
+
+`GroupCallNotificationTest` covers the six rules. **Three of its six fail with the production call
+commented out**; the other three are suppression guards, which cannot fail while nothing is shown
+at all but catch the removal of a gate later.
 
 ---
 

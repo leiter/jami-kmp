@@ -2317,9 +2317,67 @@ class ConversationFacade(
         val calls = activeCalls.map { Conversation.ActiveCall(it) }
         conversation.setActiveCalls(calls)
 
+        updateGroupCallNotification(conversation, conversationId, calls)
+
         scope.launch {
             _conversationEvents.emit(ConversationEvent.ActiveCallsChanged(accountId, conversationId, calls))
         }
+    }
+
+    /**
+     * Tell a potential joiner that a group call is running -- or stop telling them.
+     *
+     * **A group call does not ring.** The daemon announces it on the conversation and nothing
+     * else happens, so this notification is the only thing that can reach a peer whose app is in
+     * the background. `showGroupCallNotification` has existed as long as the notification service
+     * and had **no caller anywhere in production** -- the only references were in its own test --
+     * so that peer was never told at all. Reported from the device on 2027-01-01 while the hex-id
+     * title was being fixed (A10): the owner noticed the only notification they ever saw arrived
+     * *after* they had already tapped to join, which is the ongoing-call notification for their
+     * own call and correct in itself.
+     *
+     * This is the right place for it because it is where the peer learns a call exists at all --
+     * `onActiveCallsChanged` is what raises the running-call banner on their conversation row, and
+     * it is proven to fire on the joiner's phone.
+     *
+     * Deliberately **not** shown:
+     * - **while the chat is on screen.** [Conversation.isVisible], the same gate the message
+     *   notification uses: somebody reading the conversation can already see the banner, and
+     *   asked for explicitly on 2027-01-01. [onConversationVisible] clears one that is already up.
+     * - **when we are in the call ourselves.** The ongoing-call notification covers that, and
+     *   otherwise both would stand at once. This also means joining *removes* the prompt.
+     * - **for a 1:1**, where the daemon rings the peer properly and a prompt would be wrong.
+     * - **when the conversation is muted**, mirroring the message path.
+     */
+    private fun updateGroupCallNotification(
+        conversation: Conversation,
+        conversationId: String,
+        calls: List<Conversation.ActiveCall>,
+    ) {
+        if (!conversation.isGroup) return
+
+        // A group call's peer uri *is* the swarm uri, so this is how our own call in this
+        // conversation is recognised (the same fact that produced the hex title in A10).
+        val weAreInIt = callService.getActiveCalls().any { it.peerUri.rawRingId == conversationId }
+
+        val show = calls.isNotEmpty() &&
+            !weAreInIt &&
+            !conversation.isVisible &&
+            !settingsRepository.isConversationMuted(conversationId)
+
+        notificationService.showGroupCallNotification(conversation, remove = !show)
+    }
+
+    /**
+     * The chat came on screen: take down a group-call prompt if one is standing.
+     *
+     * Suppressing at show time is not enough on its own, because nothing re-fires when the user
+     * opens the conversation by some other route than the notification. This cannot ride along in
+     * [readMessages], which returns early when there is nothing unread -- the common case for a
+     * group whose call you are being invited to join.
+     */
+    fun onConversationVisible(conversation: Conversation) {
+        if (conversation.isGroup) notificationService.showGroupCallNotification(conversation, remove = true)
     }
 
     /**

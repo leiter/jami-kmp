@@ -812,6 +812,9 @@ class ChatViewModel(
                     if (shownConversation !== conversation) shownConversation?.isVisible = false
                     shownConversation = conversation
                     conversation.isVisible = isOnScreen
+                    // Looking at the chat means the join prompt has done its job, or never
+                    // should have been shown; the banner on screen says the same thing.
+                    if (isOnScreen) conversationFacade.onConversationVisible(conversation)
                     // Before the history load too: it waits for the daemon without a timeout,
                     // and a load that never finished left the unread counter standing.
                     // Not when the user left meanwhile; onEnter() reads it on return.
