@@ -20,7 +20,8 @@
     "HOME only. The swiped-from-recents case is a separate scenario, because the two differ in what is still alive to do the work, and one file reporting both could not say which had failed.",
     "NOT Doze. Deferred wakeups are a different question from whether a backgrounded app notifies at all.",
     "FIRST RUN FOUND A DEFECT (A13), which is what a discovery scenario is for. Do not 'fix' the known_fail by weakening it: the suite would then silently bless a phone that does not ring.",
-    "The first version asserted `see Anruf annehmen` and failed on a run where the notification had been BUILT -- a UI dump does not include the notification shade. That was the scenario looking in the wrong place, not the app failing, and it is why the assertion is now made in the log. Establish whose failure it is before calling anything a defect."
+    "The first version asserted `see Anruf annehmen` and failed on a run where the notification had been BUILT -- a UI dump does not include the notification shade. That was the scenario looking in the wrong place, not the app failing, and it is why the assertion is now made in the log. Establish whose failure it is before calling anything a defect.",
+    "The answer action is labelled 'Annehmen' / 'Ablehnen'. Confirmed from a screenshot of the live heads-up, not guessed from the string catalogue."
   ],
   "steps": [
     {
@@ -70,7 +71,7 @@
     {
       "role": "peer",
       "assert": "log",
-      "pattern": "onCallStateChange: callId=\\\\d+ status=RINGING isIncoming=true incomingCall=true",
+      "pattern": "onCallStateChange: callId=\\d+ status=RINGING isIncoming=true incomingCall=true",
       "timeout": 45,
       "known_fail": "INTERMITTENT, and the defect this scenario exists for. The facade decides an incoming call is one to notify about with `newState == RINGING && call.isIncoming` -- the same condition the reference client uses. On a failing run it NEVER observes RINGING: it sees CONNECTING, CONNECTING, INACTIVE, INACTIVE, then BUSY and OVER thirty seconds later, while CallService logged `state=INCOMING` and `creating <id> as INCOMING`. So incomingCall is false every time, no notification is built, the phone never rings, and the call dies as BUSY/486 with the user never knowing it came. Watched on 2027-01-01: one run notified, the next produced nothing at all, a third notified again. The daemon callbacks are handled on several threads, which fits the intermittency, but the mechanism is NOT established and is deliberately not guessed at here.",
       "why": "the facade recognised the call as one to notify about. Asserted in the log rather than on screen because a notification lives in the shade, which a UI dump does not include unless it is expanded -- the first version of this step asserted `see Anruf annehmen` and failed on a run where the notification HAD been built, which proves nothing about the app"
@@ -78,9 +79,9 @@
     {
       "role": "peer",
       "do": "tap",
-      "label": "Anruf annehmen",
+      "label": "Annehmen",
       "timeout": 45,
-      "why": "answer from where the backgrounded user actually is. Depends on the assertion above; on an intermittent failure there is nothing to tap"
+      "why": "answer from the notification itself. The button reads 'Annehmen' (with 'Ablehnen' beside it), NOT 'Anruf annehmen' -- the first version of this scenario asserted the latter and could never have matched. Read off a screenshot of the real heads-up on 2027-01-01."
     },
     {
       "role": "peer",

@@ -842,6 +842,8 @@ ships).
 
 ### A13 — OPEN: an incoming call can reach a backgrounded phone and notify nobody (2027-01-01)
 
+**Bisected to before this session: not a regression.** See the experiment below.
+
 **Found by Phase 1 of the background scenario plan, on its first run** --- which is what a discovery
 scenario is for. `scripts/uiprobe/scenarios/backgrounded-incoming-call.json`. The defect is marked
 `known_fail` there rather than removed: weakened, the suite would silently bless a phone that does
@@ -888,6 +890,59 @@ user never knowing it came.
 - **Not the settings guard.** `Call notifications disabled in settings` never appears; the scenario
   pins its absence on purpose, because that branch suppresses everything and would otherwise be
   chased as a platform or DHT problem.
+
+#### The regression experiment (2027-01-01) --- it is NOT ours
+
+The owner asked to settle it by bisection rather than by reading code: check out a commit from the
+day before, build it, and run the same scenario. Done with a **worktree** at `03d622c4`
+(2026-12-31, the last commit before this session's work), so the working tree was never disturbed.
+
+Result, three runs each, same phones, same scenario:
+
+| | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| `03d622c4` (2026-12-31, before today) | notified | **nothing** | notified |
+| `bc48dee1` (today) | notified | **nothing** | notified |
+
+**Identical.** The defect is not a regression from this session's notification work, which confirms
+by measurement what `git log -S` said by inspection.
+
+**A lead worth following: both builds failed on run 2, not at random.** Three-of-three is far too
+small to call it deterministic, but it points at state left behind by the *previous* call in the
+same app session rather than at a thread race, and that is a sharper hypothesis than the one below.
+Test it by varying the order: a cold start before every call, and two calls in a row without one.
+
+Two traps met while running it, both worth knowing:
+
+- **The worktree APK would not install** --- `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. The shared
+  `android-app/debug.keystore` is gitignored, so the worktree fell back to `~/.android/debug.keystore`
+  and signed with a different key. `android-app/build.gradle.kts:108` warns about exactly this.
+  Copy the keystore into the worktree; **never** uninstall to force it, which would destroy the
+  accounts on the phone.
+- **It then started but had no daemon** --- `dlopen failed: library "libc++_shared.so" not found`.
+  Both `jniLibs/arm64-v8a/*.so` are gitignored, not just `libjami-core-jni.so`. Copy the whole
+  directory. The SWIG bindings matched (712/712) in both trees, so that pairing was never at issue.
+
+#### Two assertion bugs of mine, found the same day
+
+Both made the scenario lie, and both are recorded because the next person will make them too:
+
+- **The log pattern could never match.** Written through a Python heredoc, `\\d+` survived into the
+  JSON as two literal backslashes, so the regex looked for a backslash followed by `d`. Every
+  "failing as predicted" verdict on that step was meaningless, including the first yesterday run.
+  Check a pattern with `re.search` against a real log line before trusting a red.
+- **The answer button is labelled `Annehmen`, not `Anruf annehmen`.** Read off a screenshot of the
+  live heads-up. The original `see` assertion could not have passed on any build.
+
+#### The ringtone, explained and NOT a defect
+
+The owner reported the call ringing only once, and said it is long-standing for this case. It is
+correct behaviour here: the Pixel 2 is in **vibrate mode** (`ringerMode=1`), and
+`HardwareService.muteRingtoneIfSilenced` logs `mute=true` and silences the daemon's ringtone, which
+is what it is for. Ruled out on the way: all 11 ringtones including `default.opus` are installed in
+`files/ringtones`, and our `default.opus` is byte-identical to the reference's (171925 bytes,
+37.2 s) --- the reference's ringtones are 27-43 s long, so continuous ringing comes from the file's
+length, not from looping. The owner's ringer setting was **not** changed to test this.
 
 #### What is NOT established
 
