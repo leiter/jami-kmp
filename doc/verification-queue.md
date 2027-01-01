@@ -840,6 +840,63 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A19 — MEASURED: what a feed grants a member, and a live add-member bug in groups (2027-01-01)
+
+Not a scenario. An experiment run on two phones to answer a design question with evidence instead
+of reasoning: **can an ordinary member invite someone?** Asked because the owner wants a former feed
+participant re-invitable by a member. Test accounts only (`jamikmptest7a1` host, `scenario-stranger`
+peer); `unitedhumans` and `peace4us` were never used.
+
+Method: create the conversation on the host, add the peer by Jami-ID, accept on the peer, and read
+`onSwarmLoaded: <id> messages=N permissions=[...]` **on each side**. The daemon reports the
+permissions that apply to *that* account, so the two logs are the admin's and the member's views of
+the same conversation.
+
+#### The four measurements
+
+| | permissions the daemon reports |
+|---|---|
+| feed, **admin** | text, textReply, file, fileReply, reaction, edit, delete, deleteFile, **addMember**, banUnbanMember, updateProfile |
+| feed, **member** | textReply, fileReply, reaction, edit, delete, deleteFile |
+| group, **member** | text, textReply, file, fileReply, reaction, hostConference, edit, delete, deleteFile, createDocument, deleteDocument, **leave**, **addMember** |
+
+Feed ids `9a51fa4a…` (permfeed), group id `a8065efd…`.
+
+#### What it settles
+
+1. **A feed member cannot invite anyone.** No `addMember`. The owner's goal — a member re-inviting
+   someone who left — is **not reachable from the client**; it needs the daemon to grant the
+   permission. Our UI gate is irrelevant to it.
+2. **A feed member cannot post, only reply.** `text` is absent, `textReply` present. That is the
+   announcement model, enforced by the daemon rather than by us, and worth knowing before anyone
+   "fixes" a feed member's missing composer.
+3. **A group member *does* get `addMember`** — and our client hides the action anyway. Watched on
+   the peer: holding the permission, the member's group details offered only "Gruppe verlassen",
+   no "Mitglied hinzufügen". Cause is `ConversationDetailsScreen.kt:1060`, `if (isAdmin &&
+   canAddMember)`. Upstream gates on the permission alone
+   (`ConversationDetailsActivity.kt:279`), and combines with role only where it belongs
+   (`isUserGroupAdmin() && canUpdateProfile()`). So this is ours, it is live, and it is a one-line
+   divergence. **Not yet fixed — the owner has not decided.**
+4. **Why `be83b439` made feeds unleavable, now with the measurement.** A feed reports **no `leave`
+   permission at all**, in either view; a group member's list contains it. Gating
+   `removeConversation` on `leave` therefore denied it for exactly feeds — which is what happened.
+   The fix was right for the right reason, and there is now evidence rather than inference.
+
+Also observed: the add-member dialog takes a typed **Jami-ID**, not a contact picker, and the feed
+invitation arrives as an ordinary request, listed by the conversation's title.
+
+#### A drift worth more than the experiment
+
+Before starting, both phones had drifted onto the owner's **real** accounts — the 7a on
+`unitedhumans`, the Pixel 2 on `peace4us`. No scenario had run against them (every one carries the
+`{account}` precondition from A18, which is what made the drift visible), but the cause is mine:
+`current_account()` opens the account switcher and closes it with a tap, and when that close tap
+misses, the sheet stays open and a **later** tap lands on an account row. A reader that can change
+what it reads is a bad reader. It needs to dismiss without tapping a list, or verify the sheet
+closed. **Open.**
+
+---
+
 ### A18 — PASSES: account switching, and the precondition that keeps runs off the real accounts (2027-01-01)
 
 Phase 4, passed first run and on repeat. `scripts/uiprobe/scenarios/account-switch.json`, plus a new
