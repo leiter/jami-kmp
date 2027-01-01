@@ -608,6 +608,29 @@ fun ConversationDetailsScreen(
                 )
             }
 
+            // What kind of conversation this is, in the header where it is read at a glance.
+            // The precise mode is still a row further down ("Group (invite only)" and the rest);
+            // this is the coarse answer to "what am I looking at", which the three kinds make
+            // genuinely ambiguous: a feed and a group both show a title and a member list, and a
+            // feed's row was BLANK because its mode had no branch in the mapping at all.
+            //
+            // Deliberately not a badge or a chip: it sits in the same muted secondary line as the
+            // registered username, so it adds a fact without competing with the name above it.
+            val kindLabel = when {
+                state.isFeed -> stringResource(Res.string.conversation_type_feed)
+                state.isGroup -> stringResource(Res.string.conversation_type_group)
+                state.isSwarm -> stringResource(Res.string.conversation_type_private)
+                else -> null
+            }
+            if (kindLabel != null) {
+                Spacer(Modifier.height(JamiTheme.spacing.xs))
+                Text(
+                    text = kindLabel,
+                    style = JamiTheme.typography.labelMedium,
+                    color = JamiTheme.colors.onSurfaceVariant,
+                )
+            }
+
             Spacer(Modifier.height(JamiTheme.spacing.xl))
 
             // Action buttons: Audio call + Video call.

@@ -840,6 +840,48 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A21 — FIXED: the details screen now says which kind of conversation it is (2027-01-01)
+
+Asked for by the owner. Device-verified on all three kinds.
+
+A conversation's details screen showed its kind only in a `DetailRow` far down the page — and for a
+**feed it showed nothing at all**: `Conversation.Mode.Feed` had no branch in the type mapping
+(`ContactDetailsViewModel.kt:283`) and fell through to `else -> ""`. The one kind whose nature most
+needs stating, since it decides whether you can post at all, was the blank one.
+
+Two changes. The mapping gains its missing `Mode.Feed` branch, with a new
+`conversation_type_feed` (en + de; the word is the same in German, and "Feeds" is already on the
+untranslatable list). And the header carries a coarse kind label in the same muted secondary line as
+the registered username — feed before group, because a feed *is* a group and `isGroup` cannot tell
+them apart. The precise mode stays in its row below ("Group (invite only)" and the rest); the header
+answers "what am I looking at".
+
+Not a badge or a chip on purpose: it adds a fact without competing with the name above it.
+
+Verified on the Pixel 7a, each id checked so the right screen was being read:
+
+| conversation | header reads |
+|---|---|
+| `permfeed`, `9a51fa4a…` | **Feed** |
+| group, `a8065efd…` | **Gruppe** |
+| 1:1, `a5abce69…` | **Privat** |
+
+All three carry the display name "scenario-stranger", which is the ambiguity this removes: name,
+avatar and member list looked identical across a feed, a group and a 1:1 with the same peer.
+`:shared:desktopTest` green.
+
+#### A harness fragility found while verifying, NOT a product defect
+
+Those same three conversations made `backgrounded-message`'s `tap {peer_name}` ambiguous: the group
+sorts above the 1:1 and carries the same label, so the last run sent its message into the **group**
+while claiming to test the 1:1. It passed — the token round-trip works in either — which is the
+problem: **a passing scenario was exercising the wrong conversation.** The run is only as specific
+as its labels, and a test fixture named after a peer destroys that specificity. Either the scenario
+must pin the conversation (by id, or by a row that names its kind) or the group must be renamed.
+**Open**, and worth settling before trusting that scenario's next green.
+
+---
+
 ### A20 — FIXED: the add-member gate, the switcher reader, and how a feed member gets back in (2027-01-01)
 
 Three things, all device-verified on the test accounts. Follows A19, which found them.
