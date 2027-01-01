@@ -880,6 +880,39 @@ else's phones is not a judgement call to make quietly. The options, with the rec
 3. Remove the entries. Not recommended: the deny-list is the only thing standing between a
    mistargeted tap and a conversation that needs the other side to re-invite.
 
+#### RESOLVED as a decision: the scoped opt-in, and the standing precondition
+
+The owner chose the scoped opt-in, and then improved on it: **scenarios work only under named test
+accounts, two per phone, so everything they create is test data whose loss does not matter.** That
+precondition is what makes relaxing the guard reasonable; the opt-in is the mechanism.
+
+`uiprobe.tap` now takes `--owned <proof>` / `owned_proof=`: a string that must be visible on the
+same screen as the denied label. A scenario passes its run `{token}`, minted per run, so a
+conversation that already existed cannot carry it. Four conditions, all required: at least 6
+characters, not a substring of the label itself, present in the dump the tap point is taken from,
+and the refusal still names the deny-list entry so a blocked tap is never silent.
+
+**Account-level destruction stays denied everywhere** — deleting an account, revoking a device,
+exporting or re-passwording one. An account key is not "created test data", and this machine cannot
+restore them all.
+
+Verified on device: the default still refuses, and a proof that is *not* on screen refuses with
+`'zzzz-not-on-this-screen' is not on this screen, so this is not a target the run created`.
+**The positive path is NOT yet verified** — the navigation to the feed's details screen kept
+failing for an unrelated reason (the last row's computed tap point falls inside the gesture-nav
+area, where the system swallows it), so the allow branch has never actually fired on hardware. Do
+not treat it as working until it has.
+
+#### The account inventory the precondition needs (measured 2027-01-01)
+
+| phone | accounts |
+|---|---|
+| Pixel 7a `37281JEHN03065` | `unitedhumans` (`66d57f55…`) — **one only** |
+| Pixel 2 `FA7AJ1A06417` | `peace4us` (`d9f8c7f0…`), `scenario-stranger`, `J2` — **three** |
+
+So the rule is not yet satisfiable as written: **the Pixel 7a needs a second named test account**
+before "two per phone" holds, and the Pixel 2 has one spare to designate or retire.
+
 #### A loose end the agent created, and cannot clean up
 
 Discovering the flow meant creating a feed. **`probe-leave-01` now exists on the Pixel 7a

@@ -472,7 +472,8 @@ def fill(label, role, bind, step_no):
     return label
 
 
-def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False):
+def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False,
+               owned_proof=None):
     """Tap a label that should already be on screen, retrying until it is.
 
     `uiprobe.tap` scrolls when it cannot find a label, which is right for a list
@@ -495,7 +496,8 @@ def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False
     last = None
     while time.time() < deadline:
         try:
-            return uiprobe.tap(serial, label, scope, index=index, scroll=scroll)["point"]
+            return uiprobe.tap(serial, label, scope, index=index, scroll=scroll,
+                               owned_proof=owned_proof)["point"]
         except SystemExit as e:
             last = e
             time.sleep(0.6)
@@ -861,6 +863,11 @@ def run(name, bind, dry=False):
                 # cannot live in the scenario; it is bound per role at run time.
                 lbl = step.get("label")
                 lbl = fill(lbl, role, bind, i)
+                # `owned` is a step's proof that a DENY-listed target belongs to
+                # this run -- normally `{token}`, which is minted per run, so a
+                # conversation that already existed cannot carry it. Filled like
+                # a label, and passed only to `tap`. See uiprobe.tap().
+                owned = fill(step.get("owned"), role, bind, i)
                 step = dict(step, label=lbl)
                 if action == "wait":
                     time.sleep(float(step.get("seconds", 3)))
@@ -888,7 +895,7 @@ def run(name, bind, dry=False):
                 elif action == "tap":
                     tap_steady(serial, step.get("label"), step.get("scope"),
                                step.get("index"), float(step.get("timeout", 12)),
-                               bool(step.get("scroll", False)))
+                               bool(step.get("scroll", False)), owned_proof=owned)
                 else:
                     uiprobe._act(serial, action, step.get("label"),
                                  step.get("scope"), step.get("index"))
