@@ -55,6 +55,17 @@ private fun Call.getBestName(): String {
 
 private fun Conference.getBestName(): String = firstCall?.getBestName() ?: id
 
+/**
+ * Whether a name is really a raw identifier: a Jami fingerprint, a truncated one, or a
+ * conference id. These reach the UI through the `rawRingId` fallbacks above, and showing one to
+ * a person is worse than showing nothing.
+ */
+internal fun String.looksLikeARawId(): Boolean {
+    val t = trim()
+    if (t.length < 8) return false
+    return t.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
+}
+
 private fun Call.getDaemonIdString(): String =
     daemonId ?: ""
 
@@ -121,6 +132,30 @@ class AndroidNotificationService(
         } catch (e: Exception) {
             Log.w(TAG, "Notification $notifId refused by the platform: ${e.message}")
         }
+    }
+
+    /**
+     * The name to put on a call notification.
+     *
+     * [Conference.getBestName] walks `firstCall` -> the peer's `rawRingId.take(12)` -> the
+     * conference id, and for a group call every one of those is a **hex string**: a hosted
+     * conference's peer uri is the swarm id, which resolves to no contact. A notification
+     * reading `a505c42cb947` tells the user nothing about who is calling. Reported after
+     * answering a group call, 2027-01-01.
+     *
+     * A conference that belongs to a conversation has a better name available -- the
+     * conversation's own, which covers a named group, an unnamed one (its members' names) and
+     * a 1:1 alike. That is preferred, and a hex-looking answer is refused at the end rather
+     * than shown: "Ongoing call" says less but lies less.
+     */
+    private suspend fun Conference.notificationName(): String {
+        val fromConversation = conversationId?.let { convId ->
+            runCatching { accountService.getAccount(accountId)?.getSwarm(convId) }
+                .getOrNull()?.getBestName()
+        }
+        val candidate = fromConversation?.takeIf { it.isNotBlank() } ?: getBestName()
+        return if (candidate.looksLikeARawId()) getString(Res.string.notif_current_call)
+        else candidate
     }
 
     /** The last fully-built call notification, reused by the call foreground service. */
@@ -503,7 +538,7 @@ class AndroidNotificationService(
         val callId = conference.firstCall?.daemonId ?: conference.id
         val accountId = conference.accountId
         val isIncoming = conference.firstCall?.isIncoming ?: false
-        val peerName = conference.getBestName()
+        val peerName = conference.notificationName()
 
         // Title carries the peer name; content text is the call type label.
         // Mirrors NotificationServiceImpl: notif_*_call_title (%s) + notif_*_call.
