@@ -840,6 +840,69 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A15 — BLOCKED on a safety decision: Phase 3 cannot leave anything (2027-01-01)
+
+Phase 3 of the background scenario plan is leaving a conversation and leaving a feed --- the
+`be83b439` regression guard, since gating `removeConversation` on a `leave` permission once made
+feeds permanently unleavable. **The flow is fully discovered and the scenario cannot be run**, for a
+good reason.
+
+#### The flow, measured on the Pixel 7a
+
+    create:  Suchen oder hinzufügen → Neuer Feed → Feed-Name → Feed erstellen
+    leave:   the feed → Weitere Optionen → Unterhaltungsdetails → Feed verlassen
+
+Worth writing down: **leave is not in the conversation's options menu.** That menu holds only
+Unterhaltungsdetails, Unterhaltung durchsuchen, Geteilte Medien and Verlauf leeren. Leaving is one
+level deeper, in the details screen.
+
+#### Why it stops there
+
+`uiprobe.tap` refuses the tap:
+
+    refused: 'Feed verlassen' matches the deny-list entry 'verlassen'
+
+`uiprobe.py`'s `DENY` list blocks exactly what Phase 3 needs --- `verlassen`, `kontakt löschen`,
+`unterhaltung löschen` --- and its reasoning is sound: *"Leaving a swarm is one-way: rejoining needs
+a fresh invitation from the other side."* Today's A13 work is a reminder of how true that is. The
+scenario runner calls `uiprobe.tap`, so it is bound by the same list; the guard is consistent, which
+is how it should be.
+
+**This is the owner's decision, not the agent's.** Weakening a destructive-action guard on somebody
+else's phones is not a judgement call to make quietly. The options, with the recommendation first:
+
+1. **A scoped opt-in**: a scenario may tap a denied label only when it names the exact target AND
+   that target is one the scenario itself created in the same run (e.g. a feed whose name carries
+   the run's `{token}`). The guard keeps protecting every pre-existing conversation, including the
+   owner's real ones, while a self-made fixture can be cleaned up. Most work, least risk.
+2. **Leave the guard alone and drop the destructive half of Phase 3.** The feed-leave regression
+   (`be83b439`) then stays covered only by unit tests.
+3. Remove the entries. Not recommended: the deny-list is the only thing standing between a
+   mistargeted tap and a conversation that needs the other side to re-invite.
+
+#### A loose end the agent created, and cannot clean up
+
+Discovering the flow meant creating a feed. **`probe-leave-01` now exists on the Pixel 7a
+(`0d2ae791860cd305211ee6d3a8c79fe1f1734b71`) and the agent cannot remove it**, because removing it
+is exactly what the deny-list forbids. It is empty and harmless, but it is litter, and it is named
+here so it is not mistaken later for a real conversation. Removing it by hand takes the flow above.
+
+#### An unverified observation, recorded as unverified
+
+`probe-leave-01` appears in the **Alle** list but under **neither Feeds nor Gruppen**, while its own
+details screen calls it a feed and offers "Feed verlassen". The filters read
+`ConversationsViewModel.kt:487-488` --- `GROUPS -> isGroup && !isFeed`, `FEEDS -> isFeed` --- and
+`Conversation.isFeed` is `mode == Mode.Feed`, so a conversation in neither bucket has a mode that is
+neither Feed nor group-shaped. `supportsFeedCreation` is `true` on Android and
+`startFeedConversation` is wired, so it is not a missing daemon capability.
+
+**This is not yet a defect claim.** The conversation's actual mode was not read, and a freshly
+created feed with one member may simply not be group-shaped yet. Establish the mode before calling
+it a bug --- three root causes were guessed wrong on 2027-01-01 by reasoning one step past the
+evidence.
+
+---
+
 ### A14 — PASSES: a message reaches a backgrounded phone, and its notification opens the chat (2027-01-01)
 
 **Phase 2 of the background scenario plan. It passed first time, three runs of three.** That is a
