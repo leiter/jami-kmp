@@ -840,6 +840,94 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A12 — FIXED (two client bugs) + one daemon bug: leaving a group call, and rejoining it (2027-01-01)
+
+Found by the owner's own test plan: **join, leave, then rejoin after a while.** It turned up three
+separate things, two of them ours.
+
+#### 1. FIXED — leaving a group call did not leave it
+
+The owner watched it directly: *"It doesn't hang up on pixel 2 call is still on."* The logs agreed.
+The joiner's screen closed and reported `state=OVER`, while the daemon kept its call `CURRENT` and
+the host went on counting two people (`onConferenceInfoUpdated raw=2 kept=2`, "2 Teilnehmer"),
+minutes later.
+
+`endCall` chose the daemon API from `Conference.isSimpleCall`:
+
+```kotlin
+conf != null && !conf.isSimpleCall -> callService.hangUpConference(accountId, conf.id)
+callId != null                    -> callService.hangUp(accountId, callId)
+```
+
+A joiner holds exactly one call and the `Conference` wrapper is **keyed by that call's id**, so
+`conf.id` is a *call* id. `hangUpConference` was handed it, the daemon held no conference under that
+id and did nothing — while `CallService.hangUpConference` had already run `markEndedHere`, marking
+the call ended locally. Hence a closed screen over a live call.
+
+**This was a regression, with a date.** `isSimpleCall`'s `participantInfo.size <= 1` clause was
+added on **2026-12-31** so a joiner's screen would render the daemon's roster — a *rendering* fix.
+Before it, a joiner was a "simple call" and took the `hangUp(callId)` branch, which is correct. The
+rendering change silently moved the hangup, which is how one flag came to answer two different
+questions. `endCall` now asks `Conference.isConference` — does the daemon hold a conference under
+this id? A host's does, because its `conversationId` is set, so the hosting path is untouched.
+
+**Verified on two phones.** Before: peer `CURRENT` forever, host `raw=2 kept=2`, "2 Teilnehmer".
+After: peer `CURRENT → HUNGUP → OVER`, host `raw=2` → **`raw=1 kept=1`**, "1 Teilnehmer".
+`GroupCallLeaveTest` pins the three shapes involved.
+
+#### 2. FIXED — a join the daemon never connects sat on "Calling…" forever
+
+With leaving fixed, the rejoin was tried and **stuck**: 90 seconds on "Anruf wird aufgebaut…". The
+15-second watchdog that exists precisely for this **never fired**.
+
+`watchHostedConferenceStart` gives up only while `currentConference` is null — and a conference
+wrapper *does* appear for the dead call, because `CallService` synthesises one keyed by the call
+itself. `handleConferenceUpdate` ran once, `currentConference` became non-null, and the watchdog
+returned satisfied that we were in. **A conference object existing proves nothing about a
+connection.**
+
+It could not simply be deleted, either: `handleConferenceUpdate` sets `callMode = Outgoing` whenever
+`conf.isOnGoing` is false, which is a host's state while hosting alone, so dropping the guard would
+have failed good hosted calls after 15 seconds. The discriminator is **our own call** — a host has
+none (`placeCall` on a swarm returns `''`), a joiner has one that must reach `CURRENT`. New
+`watchJoinedCallConnects(callId)` asks exactly that.
+
+**Verified on two phones**: the rejoin now ends the screen and returns to the conversation, where
+the banner still offers to join, instead of hanging. Two tests in `CallViewModelTest`; with the fix
+reverted **1 of 31 fails**, and the companion test proves a host waiting alone is still not failed.
+
+#### 3. NOT FIXABLE HERE — the rejoin itself never connects
+
+The rejoin still does not connect, and that part is the daemon's:
+
+```
+DaemonBridge: placeCall ← JNI: callId='6466302350676911'
+W jamiaccount.cpp: [call 6466302350676911] No channeled socket with this peer. Send request
+```
+
+…then nothing, for 90 seconds: no state change, no conference, no error, no timeout, and on the host
+no INVITE at all (`raw=1 kept=1` throughout). Reproduced twice. The first join of a session connects
+in about a second, so it is specific to rejoining after the channel has been torn down. This is the
+failure `CallViewModel` has carried a comment about since 2026-12-31; it now has hard logs.
+
+**No workaround exists in the official client**, which was checked rather than assumed: its
+`placeCall` is the same `placeCallWithMedia` call with the same empty-id handling, there is no retry
+or reconnect anywhere in its `CallService`/`ConversationFacade`, and `CallPresenter` has **no
+timeout** — so upstream presents this as an indefinite "Calling…" too. Our watchdog is better than
+upstream's behaviour here, not a patch over our own mistake.
+
+Report drafted at [`doc/daemon-bug-rejoin-no-channeled-socket.md`](daemon-bug-rejoin-no-channeled-socket.md).
+**Not filed** — that is outward-facing and needs the owner's go-ahead.
+
+#### What this cost, and what found it
+
+Five reproduction attempts over the day found nothing, because each one had the peer **join**, which
+is the one thing that makes a group call behave. The owner's test plan — join, *leave*, rejoin —
+found two real bugs on its first run. Worth remembering: the defects lived in the transitions, not
+in the happy path.
+
+---
+
 ### A11 — EXPLAINED: the group-call "hang up and re-establish" failures were nobody joining (2027-01-01)
 
 **Reported by the owner:** "in a group call still has issues with hang up and reestablish call",

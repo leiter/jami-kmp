@@ -433,6 +433,81 @@ open class CallViewModelTest {
         assertTrue(stats.isAudioOnly)
     }
 
+    /**
+     * A join the daemon accepts and never connects must be failed, not left on "Calling…".
+     *
+     * Watched on two phones on 2027-01-01 (queue entry A12): joining a group call, leaving it and
+     * rejoining about two minutes later produced
+     * `No channeled socket with this peer. Send request`, the host never saw an INVITE, and the
+     * screen sat on "Anruf wird aufgebaut…" for ninety seconds.
+     *
+     * The older [CallViewModel] hosted-conference watchdog could not catch it: it gives up only
+     * while `currentConference` is null, and a conference wrapper *does* appear for the dead call,
+     * because `CallService` synthesises one keyed by the call itself. The question has to be
+     * whether our **own call** reached CURRENT.
+     */
+    @Test
+    fun aJoinTheDaemonNeverConnectsIsFailedRatherThanLeftCalling() = runTest {
+        val stub = StubDaemonBridge()
+        // A join gets a real call id -- unlike hosting, which returns an empty string.
+        stub.placeCallResult = "join_001"
+        val (vm, _, accountService) = makeVm(stub, viewModelScope())
+        val account = prepareAccountInService(stub, accountService)
+        val conv = account.newSwarm(SYNC_CONV_ID, net.jami.model.Conversation.Mode.AdminInvitesOnly)
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(PEER_ID)))
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(OTHER_PEER_ID)))
+        vm.initOutgoing(
+            contactUri = SYNC_CONV_ID,
+            hasVideo = false,
+            conversationUri = SYNC_CONV_ID,
+        )
+        settle()
+
+        // The daemon says nothing more: no state change, no conference, no error.
+        advanceTimeBy(20_000)
+        runCurrent()
+
+        assertTrue(
+            vm.state.value.callMode is CallMode.Ended,
+            "a join that never connected must end the screen instead of waiting forever",
+        )
+        vm.onCleared()
+    }
+
+    /**
+     * And the same grace period must **not** touch a host waiting alone. A hosted group call has
+     * no call of its own and legitimately waits for somebody to join -- confirmed on the phones by
+     * leaving one unanswered for 25 seconds.
+     */
+    @Test
+    fun aHostWaitingForSomebodyToJoinIsNotFailed() = runTest {
+        val stub = StubDaemonBridge()
+        stub.placeCallResult = ""  // hosting
+        val (vm, callService, accountService) = makeVm(stub, viewModelScope())
+        val account = prepareAccountInService(stub, accountService)
+        val conv = account.newSwarm(SYNC_CONV_ID, net.jami.model.Conversation.Mode.AdminInvitesOnly)
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(PEER_ID)))
+        conv.addContact(net.jami.model.Contact(net.jami.model.Uri.fromString(OTHER_PEER_ID)))
+        vm.initOutgoing(
+            contactUri = SYNC_CONV_ID,
+            hasVideo = false,
+            conversationUri = SYNC_CONV_ID,
+        )
+        settle()
+        // The daemon hosts the conference; nobody has joined yet.
+        callService.onConferenceCreated(account.accountId, SYNC_CONV_ID, "conf_hosted")
+        settle()
+
+        advanceTimeBy(20_000)
+        runCurrent()
+
+        assertFalse(
+            vm.state.value.callMode is CallMode.Ended,
+            "hosting a call nobody has joined yet is not a failure",
+        )
+        vm.onCleared()
+    }
+
     private companion object {
         const val SYNC_CONV_ID = "52c33a0bdf3038c4026ad0903dd6488022593b53"
         const val PEER_ID = "d9f8c7f0bf768178542d402c6ae233072bfff6df"
