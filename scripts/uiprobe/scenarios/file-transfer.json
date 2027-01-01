@@ -1,0 +1,106 @@
+{
+  "task": "A file sent into a 1:1 swarm arrives on the other device: the daemon reports the transfer, the bubble names it, and the bytes are on the receiver's disk.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "restart": true,
+  "preconditions": [
+    "--host and --peer are both signed in and are each other's contact, with an existing 1:1 conversation",
+    "--host-peer-name and --peer-peer-name are the names each device lists the other under",
+    "RECORD_AUDIO is granted on --host",
+    "this RECORDS ABOUT THREE SECONDS OF AUDIO in the room around --host and sends it to --peer. Jami's own recorder is used deliberately: the gallery and 'Datei senden' would open the owner's photos and documents, which a test has no business touching",
+    "it leaves a voice message in a real conversation. That chatter is not cleaned up -- the only tool for it is 'Verlauf leeren', which would wipe genuine history"
+  ],
+  "steps": [
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{peer_name}",
+      "index": 0,
+      "scroll": true,
+      "timeout": 20,
+      "why": "open the 1:1"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Nachrichtenoptionen",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Audioaufzeichnung starten",
+      "timeout": 15,
+      "why": "Jami's own recorder. Not the gallery, not the file picker"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Aufnahme",
+      "within": 15,
+      "why": "it is actually recording. Without this the next step sends nothing and the failure reads as a transfer bug"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 3,
+      "why": "a short clip; long enough to be a real file"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Senden",
+      "timeout": 15
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onDataTransferEvent: \\S+\\.m4a event=\\d+",
+      "timeout": 45,
+      "why": "the daemon told the receiver about the transfer"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "{peer_name}",
+      "index": 0,
+      "scroll": true,
+      "timeout": 20,
+      "why": "open the same 1:1 on the receiving side"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "recording_",
+      "within": 30,
+      "why": "the bubble names the file. Matched as a substring because the name carries a per-recording epoch"
+    },
+    {
+      "role": "peer",
+      "assert": "file",
+      "find": "files -name recording_*.m4a -mmin -1 -size +4k",
+      "expect": "conversations/\\w+/\\w+/recording_\\d+\\.m4a",
+      "timeout": 45,
+      "why": "and the bytes are on disk under files/conversations/<account>/<conversation>/, which is the only honest proof the transfer completed. The chat bubble shows a size before the file is necessarily there, and the interaction table is empty for a swarm because swarm history lives in the daemon's git repository. One minute, not four: the first run of this scenario passed on a window wide enough to match the *previous* run's recording, which means it would also have passed with this run's file missing. An assertion that can be satisfied by stale evidence is worse than none"
+    },
+    {
+      "role": "peer",
+      "assert": "absent",
+      "label": "Fehler beim Senden",
+      "within": 5,
+      "why": "and nothing failed on the way"
+    }
+  ]
+}
