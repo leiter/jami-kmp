@@ -547,6 +547,54 @@ class Result:
 SHOTS = Path("/tmp/claude-1000/s/776382754260/scratchpad/shots")
 
 
+def _switcher_open(serial):
+    """True while the account-switcher sheet is up.
+
+    Keyed on the sheet's own furniture -- its close affordance and drag handle --
+    which exist nowhere else. NOT on "Konto auswaehlen": that is also the
+    collapsed avatar's description on the conversation list, so it is there
+    whether the sheet is open or shut, and keying on it would read every screen
+    as "sheet open".
+    """
+    xml = Path(uiprobe.snap(serial, "_switcher", shot=False)).read_text(
+        encoding="utf-8", errors="replace")
+    return "Tabelle schlie" in xml or "Ziehpunkt" in xml
+
+
+def _close_switcher(serial):
+    """Shut the account switcher, and prove it shut.
+
+    Written after this reader moved BOTH phones onto the owner's real accounts
+    on 2027-01-01. The old version tapped the close affordance and assumed it
+    landed. When the tap missed, the sheet stayed up, and a LATER tap -- the
+    next step's, or the next call's -- landed on an account row and switched
+    the account. A reader that can change what it reads is a bad reader.
+
+    So: verify, retry, and abort the run rather than return with the sheet open.
+    """
+    for _ in range(3):
+        if not _switcher_open(serial):
+            return
+        try:
+            uiprobe.tap(serial, "Tabelle schlie\u00dfen", None, index=0)
+        except SystemExit:
+            pass
+        time.sleep(1.5)
+    if _switcher_open(serial):
+        # BACK is forbidden everywhere else in this harness: from the app's top
+        # screen it quits Jami and exposes whatever is behind it, which on the
+        # owner's personal phone has included their wallet. It is safe HERE and
+        # only here because the dump just proved a modal sheet is up, and BACK
+        # dismisses that sheet instead of leaving the app.
+        uiprobe.adb(serial, "shell", "input", "keyevent", "BACK")
+        time.sleep(1.5)
+    if _switcher_open(serial):
+        raise SystemExit(
+            f"refused to continue: the account switcher is still open on {serial}. "
+            "A later tap would land on an account row and switch accounts, so this "
+            "stops here rather than risk touching the wrong one.")
+
+
 def current_account(serial):
     """Which account is active, read from the account switcher.
 
@@ -555,8 +603,9 @@ def current_account(serial):
     measured here on 2027-01-01 by switching and re-reading, across a restart,
     in both directions.
 
-    Opens the sheet, reads it, and closes it again, so a scenario can assert
-    the active account between steps without being left on a modal.
+    Opens the sheet, reads it, and closes it again via [_close_switcher], which
+    PROVES the sheet shut -- see there for why that matters -- so a scenario can
+    assert the active account between steps without being left on a modal.
 
     Returns the name, or None when the sheet could not be read. Account names
     are the text entries between the "Konto auswählen" header and the
@@ -580,11 +629,7 @@ def current_account(serial):
         if t.startswith("Konto auswählen") or t.startswith("Erstellen Sie"):
             continue
         names.append(t)
-    try:
-        uiprobe.tap(serial, "Tabelle schließen", None, index=0)
-    except SystemExit:
-        pass
-    time.sleep(1.5)
+    _close_switcher(serial)
     return names[0] if names else None
 
 
@@ -764,10 +809,20 @@ def run(name, bind, dry=False):
                     # account WAS active -- the exact thing the precondition
                     # exists to prevent. Measured 2027-01-01.
                     stop_run = True
+                    if got is None:
+                        # Not the same failure, and saying "wanted X, got None"
+                        # reads as the wrong account when it is really an
+                        # unreadable one: the switcher lives on the conversation
+                        # list, and the app restores its last screen. Put a
+                        # `launch` ahead of this assertion.
+                        why_not = ("could not read the account switcher (is this phone "
+                                   "on the conversation list? put a `launch` step before "
+                                   f"this one) — wanted {want!r}")
+                    else:
+                        why_not = (f"active account is {got!r}, wanted {want!r}")
                     res.add(i, role, "FAIL", what,
-                            f"active account is {got!r}, wanted {want!r} — "
-                            f"stopping the run rather than touching the wrong "
-                            f"account"
+                            f"{why_not} — stopping the run rather than touching "
+                            f"the wrong account"
                             f"\n              shot: {shoot(serial, role, i, run_id)}")
             elif kind == "notification":
                 # Reads the shade rather than the app window -- see

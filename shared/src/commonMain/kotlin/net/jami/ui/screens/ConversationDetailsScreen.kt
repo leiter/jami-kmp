@@ -1057,7 +1057,18 @@ private fun GroupMemberSection(
                     style = JamiTheme.typography.titleSmall,
                     color = JamiTheme.colors.onSurface,
                 )
-                if (isAdmin && canAddMember) {
+                // Permission, not role -- and group-ness, which keeps it off a 1:1
+                // swarm. This used to read `isAdmin && canAddMember`, which made the
+                // daemon's separate `addMember` grant unreachable by anyone but an
+                // admin, i.e. pointless. Measured on two phones 2027-01-01: a group
+                // MEMBER is granted addMember (and a feed member is not), yet the
+                // member's own details screen offered no way to use it. The
+                // reference gates on the permission alone
+                // (ConversationDetailsActivity.kt:279) and combines with role only
+                // where the role is the point (`isUserGroupAdmin() &&
+                // canUpdateProfile()`). Re-adding a BANNED member stays admin-only:
+                // that is a separate path, routed to the unban vote.
+                if (isGroup && canAddMember) {
                     TextButton(onClick = { showAddDialog = true }) {
                         Text(stringResource(Res.string.group_add_member))
                     }

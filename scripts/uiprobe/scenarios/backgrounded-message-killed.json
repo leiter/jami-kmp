@@ -15,21 +15,9 @@
   ],
   "steps": [
     {
-      "role": "host",
-      "assert": "account",
-      "label": "{account}",
-      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --host-account."
-    },
-    {
-      "role": "peer",
-      "assert": "account",
-      "label": "{account}",
-      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --peer-account."
-    },
-    {
       "role": "peer",
       "do": "launch",
-      "why": "a cold, known start on both phones. Never BACK out of the top screen -- that quits Jami and exposes whatever is behind it",
+      "why": "restart FIRST, before the account is read: `do: launch` force-stops and restarts, and the account switcher only exists on the conversation list. The app restores its last screen, so on a resumed run the read found no switcher, returned None, and the precondition aborted looking like a WRONG ACCOUNT when it was really an unreadable one. Measured 2027-01-01. a cold, known start on both phones. Never BACK out of the top screen -- that quits Jami and exposes whatever is behind it",
       "label": "jami"
     },
     {
@@ -47,6 +35,18 @@
       "role": "host",
       "do": "wait",
       "seconds": 14
+    },
+    {
+      "role": "host",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --host-account."
+    },
+    {
+      "role": "peer",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --peer-account."
     },
     {
       "role": "peer",

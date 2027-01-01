@@ -840,6 +840,87 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A20 — FIXED: the add-member gate, the switcher reader, and how a feed member gets back in (2027-01-01)
+
+Three things, all device-verified on the test accounts. Follows A19, which found them.
+
+#### 1. The add-member gate (FIXED, watched on both sides)
+
+`ConversationDetailsScreen.kt` read `if (isAdmin && canAddMember)`, which made the daemon's
+separate `addMember` grant unreachable by anyone but an admin. Now `if (isGroup && canAddMember)`:
+permission plus group-ness, matching the reference (`ConversationDetailsActivity.kt:279`, which
+adds `vm.isGroup()` and no role). `isGroup` is true for feeds and false for 1:1, which is exactly
+upstream's `isGroup()`.
+
+Built, installed on both phones, and all three cases watched:
+
+| | before | after |
+|---|---|---|
+| group **member** (holds `addMember`) | hidden | **shown** |
+| group **admin** | shown | shown |
+| **1:1** swarm | hidden | hidden |
+
+The before/after is a fair comparison: "Gruppe verlassen", the same card's last row, was visible in
+both dumps, so the button's absence beforehand was not a scroll artefact. A feed member still sees
+nothing, correctly — the daemon withholds the permission there.
+
+Re-adding a **banned** member is untouched and stays admin-only: separate path, routed to the unban
+vote.
+
+No unit test. The gate is a condition inside a private composable, and a ViewModel test cannot reach
+it; the device check is the real evidence and is recorded here instead of a green test that proves
+less.
+
+#### 2. How a former feed member regains membership (MEASURED, full cycle)
+
+The owner's question, answered end to end rather than from the call surface. `scenario-stranger`
+left `permfeed`, the feed's admin re-added them by Jami-ID, and they accepted:
+
+- left: feed gone from the list, still gone after a restart
+- admin's `Mitglied hinzufügen` → `ConversationRequestReceived: 9a51fa4a…` on the former member
+- it appears as an ordinary request, `Anfragen (1)`, titled with the feed's name
+- accepted: feed back in the list, **survives a restart**, permissions identical to before
+  (`textReply, fileReply, reaction, edit, delete, deleteFile`)
+
+So **re-adding someone whose role is `LEFT` works like a first invitation.** It was not obvious: the
+reference routes `addMember` on a *banned* member to an unban vote, so `LEFT` could have behaved the
+same way and silently done nothing.
+
+**The admin is the only route.** A feed member has no `addMember`, there is no join-by-id in the
+daemon, and the feed's Jami-ID and QR code — both offered on its details screen — cannot be used to
+get back in. A leaver must ask the admin out of band. Where no reachable admin exists (a sole-member
+feed, e.g. `probe-leave-01`, or what `leave-feed.json` creates) there is **no way back at all**, and
+the leave dialog still calls this "removes the feed from your conversation list". That wording
+remains **open**.
+
+#### 3. The switcher reader can no longer move accounts (FIXED)
+
+The A19 drift. `current_account()` tapped the sheet's close affordance and assumed it landed; a
+missed tap left the sheet up and a later tap selected an account. Now `_close_switcher()` verifies
+with `_switcher_open()`, retries three times, then — only because a dump has just proved a modal
+sheet is up, which is the one place BACK is safe — presses BACK, and raises `SystemExit` rather than
+return with the sheet open. `_switcher_open()` keys on the sheet's own furniture ("Tabelle
+schließen", "Ziehpunkt"), **not** on "Konto auswählen", which is also the collapsed avatar's
+description and would read every screen as open.
+
+Watched: three consecutive reads on the host, same account each time, sheet proven shut, no drift.
+
+#### 4. Restart before reading (owner's rule, applied)
+
+The first test of the fixed reader returned `None` on both phones — they were still deep in a
+details screen, where no switcher exists. The owner's rule: **restart the app before a scenario
+unless the step relies on the state the previous one produced.**
+
+Four scenarios asserted `{account}` *before* launching, so the precondition read a restored screen;
+`backgrounded-incoming-call` had **no launch at all**. All four now launch first. The failure also
+read misleadingly — "active account is None, wanted X" looks like the wrong account — so the abort
+now distinguishes an unreadable switcher from a wrong one and names the missing `launch`.
+
+Re-run after the reordering: `leave-feed` passes, `backgrounded-message` passes, all four dry-run
+clean.
+
+---
+
 ### A19 — MEASURED: what a feed grants a member, and a live add-member bug in groups (2027-01-01)
 
 Not a scenario. An experiment run on two phones to answer a design question with evidence instead
