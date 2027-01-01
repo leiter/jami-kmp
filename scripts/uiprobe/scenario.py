@@ -473,8 +473,43 @@ def shoot(serial, role, n, run_id):
     return " + ".join(out)
 
 
+def expand_repeats(steps, depth=0):
+    """Flatten `{"do": "repeat", "times": n, "steps": [...]}` into n copies.
+
+    A defect whose failure mode is *flakiness* cannot be guarded by a scenario
+    that does the thing once. The presence dot failed about one cold entry in
+    four, so a single pass would have reported green on three runs out of four
+    while the bug was fully present. Repeating is the assertion.
+
+    Flattened rather than executed recursively, so step numbering, screenshots
+    and the final report stay exactly as they are for every other scenario, and
+    a failure names the iteration it happened in.
+    """
+    if depth > 4:
+        raise SystemExit("repeat nested more than 4 deep; that is almost certainly a mistake")
+    out = []
+    for step in steps:
+        if step.get("do") != "repeat":
+            out.append(step)
+            continue
+        times = int(step.get("times", 1))
+        if times < 1:
+            raise SystemExit(f"repeat needs times >= 1, got {times}")
+        inner = expand_repeats(step.get("steps", []), depth + 1)
+        if not inner:
+            raise SystemExit("repeat has no steps")
+        for n in range(1, times + 1):
+            for st in inner:
+                copy = dict(st)
+                tag = f"[{n}/{times}]"
+                copy["note"] = f"{tag} {st.get('note') or st.get('label') or st.get('pattern') or st.get('query') or st.get('find') or ''}".strip()
+                out.append(copy)
+    return out
+
+
 def run(name, bind, dry=False):
     sc = load(name)
+    sc = dict(sc, steps=expand_repeats(sc["steps"]))
     res = Result()
     run_id = f"scenario-{name}-{time.strftime('%H%M%S')}"
 
