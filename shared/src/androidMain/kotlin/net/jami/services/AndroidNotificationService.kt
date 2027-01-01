@@ -149,10 +149,16 @@ class AndroidNotificationService(
      * than shown: "Ongoing call" says less but lies less.
      */
     private suspend fun Conference.notificationName(): String {
-        val fromConversation = conversationId?.let { convId ->
-            runCatching { accountService.getAccount(accountId)?.getSwarm(convId) }
-                .getOrNull()?.getBestName()
-        }
+        val account = runCatching { accountService.getAccount(accountId) }.getOrNull()
+        val fromConversation = account?.let { acc ->
+            // A conference the daemon *hosts* names its conversation...
+            conversationId?.let { runCatching { acc.getSwarm(it) }.getOrNull() }
+            // ...and one that was *joined* does not. The daemon hands a joiner an ordinary call
+            // id and no conversation at all, which is why the joiner was the direction showing a
+            // raw id (two phones, 2027-01-01). Its peer uri is the swarm uri, and that resolves
+            // to the same conversation.
+                ?: firstCall?.peerUri?.let { uri -> runCatching { acc.getByUri(uri) }.getOrNull() }
+        }?.getBestName()
         val candidate = fromConversation?.takeIf { it.isNotBlank() } ?: getBestName()
         return if (candidate.looksLikeARawId()) getString(Res.string.notif_current_call)
         else candidate

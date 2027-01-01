@@ -840,6 +840,64 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A10 — FIXED: a call notification announced the group as a hex string, on the joiner only (2027-01-01)
+
+**Reported from the device**, and the report's precision is what made it findable. The owner's
+words: a notification appears when one wants to join a group call; it is **not** device- or
+API-dependent but **direction**-dependent, the **joiner** shows it; and, oddly, it appears *after*
+the tap to join. It showed a hex string.
+
+**Verified fixed on two phones.** The joiner's notification title now reads `thanksGroup`.
+
+#### What it was
+
+`AndroidNotificationService.kt` named the notification from `Conference.getBestName()`, which walks
+`firstCall` -> the peer's `rawRingId.take(12)` -> the conference id. For a group call every one of
+those is hex, because the call's peer uri *is* the swarm uri and so resolves to no contact.
+
+The notification now prefers the conversation's own name. That needed **two** lookups, and the
+second is the whole reason the defect was direction-dependent:
+
+- A conference the daemon **hosts** carries `conversationId`, so `Account.getSwarm()` finds it.
+  This is the host, and the host was never affected.
+- A conference that was **joined** carries no conversation at all. The daemon hands a joiner an
+  ordinary call id (`placeCall <- JNI: callId='3922729944257869'`, against the host's `callId=''`)
+  and emits no `onConferenceCreated ... conv='...'`. Its peer uri is the swarm uri, which
+  `Account.getByUri()` resolves to the same conversation.
+
+A hex-looking answer is refused at the end rather than shown: "Ongoing call" says less but lies
+less. `looksLikeARawId()` is deliberately crude and has a stated false positive --- see
+`RawIdNameTest`.
+
+#### Two things this cost, both worth not repeating
+
+**I reported it fixed after unit tests, without installing the build.** The owner tested, correctly
+said it was not fixed, and the reason was that the APK carrying the fix was built at 14:24 while the
+phones were running builds from 11:02 and 12:52. The first fix was also only half of it --- it
+covered the host's path, which was never the broken one. A notification fix is not verified until a
+notification has been read off a device.
+
+**`dumpsys notification` without a filter prints every app's notifications.** It exposed the
+owner's unrelated personal notifications. Scope it to the package:
+`awk '/pkg=net.jami.android/{f=1} f&&/android.title=String/{print; f=0}'`.
+
+#### Still open, from the same report: the notification arrives too late
+
+The owner noticed it appears only *after* tapping join. That is a second, separate defect, not yet
+fixed. `showGroupCallNotification(conversation, remove)` exists, builds exactly the right thing
+(title = the conversation, text = "group call in progress", `CATEGORY_CALL`, `setAutoCancel`) ---
+and **nothing in production calls it.** A search across `commonMain`, `androidMain` and
+`android-app/src` finds zero callers; the only references are in `NotificationServiceTest`. So a
+peer whose app is backgrounded is never told a group call started, and the only notification they
+ever see is the ongoing-call one that appears once they have already joined by some other route.
+
+This belongs with Phases 1 and 2 of `doc/plan_scenarios-background-2027-01-01.md`, which target
+backgrounded call and message notifications and have never been run. Fixing it means deciding
+*when* to call it --- `ConversationFacade.onActiveCallsChanged` is where the peer learns a call
+exists, and it is already proven to fire on the joiner.
+
+---
+
 ### A9 — FIXED: creating an account whose default name was taken looped forever (2027-01-01)
 
 Found while making a stranger account for the invitation scenarios. **Reproducible, measured, not
