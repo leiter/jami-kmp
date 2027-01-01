@@ -840,6 +840,49 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A16 — TWO DEFECTS in account creation and settings, found while preparing test accounts (2027-01-01)
+
+Both found while creating the two named test accounts the owner asked for on the Pixel 7a, and both
+verified by a test that tells the two possible causes apart rather than by reasoning.
+
+#### 1. A username chosen during account creation is never registered
+
+The create screen offers "Benutzernamen wählen", checks the name against the name server and shows
+**"Verfügbar"** — and then creates an account with **no registered name**. Account settings reads
+"Kein registrierter Benutzername" afterwards.
+
+**How it was established, rather than assumed:** the same name was typed again in the settings
+dialog. A name that the creation flow *had* registered would come back "already taken" (state 3 —
+see `reference_name_registration_codes`); it came back **"verfügbar"**, so it was never registered
+at all. Registering it from account settings then worked first time.
+
+So the capability is fine and only the creation path drops it. The user-visible damage is that
+somebody who types a username while creating an account believes they own it, and they do not —
+anyone can take it afterwards.
+
+#### 2. Account settings shows the PREVIOUS account's state after a switch
+
+Immediately after creating an account, the settings screen rendered `unitedhumans`'s details while
+the new account was active. The visible symptom: the register-name dialog showed a **password
+field** and kept its confirm button disabled, because `state.hasPassword` was the old account's.
+The new account has no password, so the dialog demanded one that does not exist and **name
+registration was impossible**.
+
+`hasPassword` comes from the daemon detail `ACCOUNT_ARCHIVE_HAS_PASSWORD`
+(`AccountSettingsViewModel.kt:452`), and the dialog's own logic is correct —
+`enabled = canConfirm && (!state.hasPassword || password.isNotEmpty())`,
+`AccountSettingsScreen.kt:1406`. The fault is that the screen is not reloaded for the new account.
+
+**Ruled out by comparison:** `scenario-stranger`, a known passwordless account on the Pixel 2, shows
+no password field in the same dialog, so the flag is read correctly in general. **Ruled out as a
+display lag:** after a force-stop and relaunch the field was gone and registration worked.
+
+It is plausibly the same family as the open note in `project_auth_on_account_switch` — the lock is
+not re-checked on account change either — but that is a resemblance, not a shared root cause, and
+is not claimed as one.
+
+---
+
 ### A15 — BLOCKED on a safety decision: Phase 3 cannot leave anything (2027-01-01)
 
 Phase 3 of the background scenario plan is leaving a conversation and leaving a feed --- the
