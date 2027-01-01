@@ -116,6 +116,56 @@ def logcat_clear(serial):
                    capture_output=True, timeout=30)
 
 
+# The package whose notifications a scenario may read. **Hard-coded on purpose,
+# and deliberately not settable from a scenario file.** `dumpsys notification`
+# without a filter prints every app's notifications: running one unscoped on
+# 2027-01-01 put the owner's unrelated personal notifications on screen. A
+# scenario tests Jami, so it reads Jami's notifications and nothing else.
+NOTIF_PKG = "net.jami.android"
+
+
+def jami_notifications(serial):
+    """Every live notification of NOTIF_PKG, as "title | text" lines.
+
+    Needed because a UI dump does NOT include the notification shade unless it
+    is expanded, so `see` cannot reach notification content. Phase 1 learned
+    this the hard way: an assertion on the answer button failed on a run where
+    the notification had in fact been posted (A13).
+
+    Records are split on the NotificationRecord header and only those whose own
+    header names NOTIF_PKG are kept, so a neighbouring app's record can never
+    be read even though dumpsys prints them all.
+    """
+    r = subprocess.run(["adb", "-s", serial, "shell", "dumpsys", "notification", "--noredact"],
+                       capture_output=True, text=True, errors="replace", timeout=60)
+    out = []
+    for chunk in r.stdout.split("NotificationRecord(")[1:]:
+        head = chunk.split("\n", 1)[0]
+        if f"pkg={NOTIF_PKG} " not in head and f"pkg={NOTIF_PKG}\n" not in head:
+            continue
+        def grab(key):
+            m = re.search(re.escape(key) + r"=String \((.*?)\)\n", chunk, re.S)
+            return (m.group(1).strip() if m else "")
+        title, text = grab("android.title"), grab("android.text")
+        if title or text:
+            out.append(f"{title} | {text}")
+    return out
+
+
+def await_notification(serial, pattern, timeout):
+    """Poll NOTIF_PKG's notifications until one matches. Returns (ok, what was there)."""
+    deadline = time.time() + float(timeout)
+    seen = []
+    while True:
+        seen = jami_notifications(serial)
+        for line in seen:
+            if re.search(pattern, line):
+                return True, line
+        if time.time() >= deadline:
+            return False, ("; ".join(seen) if seen else "no Jami notification at all")
+        time.sleep(2)
+
+
 def logcat_dump(serial):
     r = subprocess.run(["adb", "-s", serial, "logcat", "-d"],
                        capture_output=True, text=True, errors="replace", timeout=60)
@@ -495,6 +545,21 @@ class Result:
 SHOTS = Path("/tmp/claude-1000/s/776382754260/scratchpad/shots")
 
 
+def shade(serial, how="open"):
+    """Open or close the notification shade.
+
+    Narrow on purpose, in the style of `airplane` and `background`: a general
+    `shell` action would let any scenario file run anything on somebody's
+    phone. Only needed because an unexpanded shade is invisible to a UI dump,
+    so a notification cannot be TAPPED without opening it first -- reading one
+    goes through jami_notifications() instead, which needs no interaction.
+    """
+    cmd = "expand-notifications" if how == "open" else "collapse"
+    subprocess.run(["adb", "-s", serial, "shell", "cmd", "statusbar", cmd],
+                   capture_output=True, text=True, timeout=30)
+    time.sleep(1.5)
+
+
 def shoot(serial, role, n, run_id):
     """Capture the device an assertion failed on, TWICE, by two routes.
 
@@ -595,6 +660,13 @@ def run(name, bind, dry=False):
             # `{peer_name}` back at the operator does the opposite.
             if "label" in step:
                 what = fill(step["label"], role, bind, i)
+            elif "pattern" in step:
+                # Patterns too: `{peer_name}` inside one would otherwise print
+                # back unresolved and read as a binding that is missing when it
+                # is not, or hide one that really is. `fill` only touches
+                # `{lower_case}` placeholders, so a regex quantifier such as
+                # `\d{3}` passes through untouched.
+                what = fill(step["pattern"], role, bind, i)
             res.add(i, role, "DRY", what)
             continue
 
@@ -630,6 +702,21 @@ def run(name, bind, dry=False):
                 else:
                     res.add(i, role, "FAIL", what,
                             f"saw {seen}, wanted {step.get('count',1)}; {detail}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "notification":
+                # Reads the shade rather than the app window -- see
+                # jami_notifications(). Jami's notifications only.
+                ok, detail = await_notification(
+                    serial, fill(step["pattern"], role, bind, i), step.get("within", 30))
+                if ok:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what, detail)
+                elif step.get("known_fail"):
+                    res.add(i, role, "KNOWN", what,
+                            f"{step['known_fail']} — shade held: {detail}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+                else:
+                    res.add(i, role, "FAIL", what,
+                            f"no Jami notification matched; shade held: {detail}"
                             f"\n              shot: {shoot(serial, role, i, run_id)}")
             elif kind == "see":
                 if step.get("near"):
@@ -781,6 +868,8 @@ def run(name, bind, dry=False):
                     airplane(serial, step.get("state", "off"))
                 elif action == "background":
                     background(serial, step.get("how", "home"))
+                elif action == "shade":
+                    shade(serial, step.get("how", "open"))
                 elif action == "clear_log":
                     # Open a fresh log window mid-run, so a later `log` assertion
                     # can only match something that happens AFTER this point.

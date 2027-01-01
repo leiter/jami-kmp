@@ -840,6 +840,61 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A14 — PASSES: a message reaches a backgrounded phone, and its notification opens the chat (2027-01-01)
+
+**Phase 2 of the background scenario plan. It passed first time, three runs of three.** That is a
+result, not a wasted session: the path had never been watched run. Every message scenario before it
+had both apps in the **foreground**, where the notification code is never reached at all.
+
+`scripts/uiprobe/scenarios/backgrounded-message.json`, with
+`backgrounded-message-killed.json` as the swipe variant.
+
+What is now proven on hardware, peer on the home screen:
+
+```
+Showing individual text notification for conversation: 6705bac9…:swarm:4078a673…
+shade held:  unitedhumans | bg-215f7d
+tap → that conversation opens, with the message in it, under the right peer's name
+```
+
+The run's `{token}` is carried all the way into the shade, so a pass cannot come from a leftover
+notification of an earlier run. `Message notifications disabled in settings` is pinned absent,
+because that branch suppresses everything silently and would otherwise be chased as a delivery or
+push problem.
+
+**Deliberately not tested: push.** This exercises the **daemon-alive** path — `JamiSyncService`
+keeps the daemon up as a foreground service, and that is what delivers here. Push is a known,
+understood gap (the DHT proxy sends it; a custom `google-services.json` never receives one), so a
+push assertion would fail for a reason already understood and teach nothing. The scenario notes say
+so, because otherwise someone will later "fix" a deliberate omission.
+
+**The swipe variant does not yet test a dead process, and says so.** `am kill` is refused while the
+foreground service runs, and the runner prints `still running as pid … — a foreground service keeps
+it alive, so this is the HOME case, not a swipe`. That is the honest outcome rather than a second
+pass the file did not earn — and it reflects reality, since a user's swipe also leaves a foreground
+service running. A genuinely dead process is only reachable with `force-stop`, which lands squarely
+in the push gap above and is therefore out of scope.
+
+#### Runner work this needed
+
+- **A `notification` assertion that reads the shade.** `see` cannot: a UI dump does not include the
+  notification shade unless it is expanded, which is the trap that cost Phase 1 a run (A13). Its
+  package filter is **hard-coded in the runner and deliberately not settable from a scenario file**
+  — an unscoped `dumpsys notification` prints every app's notifications, and one run of it put the
+  owner's unrelated personal notifications on screen.
+- **A narrow `shade` action** (open | close), in the style of `airplane` and `background`, because a
+  notification cannot be *tapped* while the shade is closed. Reading one needs no interaction.
+- **The dry run now resolves `pattern` as well as `label`.** It printed `bg-{token}` back
+  unresolved, which reads as a missing binding when there is none — and would hide one that is.
+
+#### Three scenario-authoring traps, each costing a run
+
+`launch` needs `"label": "jami"`; `type` takes `label`, not `text`; and a tap on a conversation row
+wants `index`, `scroll` and `timeout` like the proven `message-roundtrip.json`. Copy the nearest
+working scenario rather than writing steps from the docstring.
+
+---
+
 ### A13 — OPEN: an incoming call can reach a backgrounded phone and notify nobody (2027-01-01)
 
 **Bisected to before this session: not a regression.** See the experiment below.

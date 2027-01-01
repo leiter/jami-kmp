@@ -1,0 +1,139 @@
+{
+  "task": "A message reaches a peer whose app was SWIPED OUT OF RECENTS: the notification is posted, its text carries the message, and tapping it opens that conversation.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "notes": [
+    "PHASE 2 of the background scenario plan. The gap: every message scenario so far had both apps in the FOREGROUND, where the notification path is never taken at all.",
+    "THIS TESTS THE DAEMON-ALIVE PATH, NOT PUSH. JamiSyncService keeps the daemon running as a foreground service, and that is what delivers here. Push is a known, understood gap -- the DHT proxy sends it, and a custom google-services.json never receives one -- so a push assertion would fail for a reason already understood and teach nothing. DO NOT 'fix' this scenario by adding one: the omission is deliberate.",
+    "The notification is read with the `notification` assertion, which reads the shade. `see` CANNOT reach notification content: a UI dump does not include the shade unless it is expanded. Phase 1 (A13) wasted a run learning that.",
+    "The `notification` assertion reads Jami's notifications ONLY. The package is hard-coded in the runner, because an unscoped `dumpsys notification` prints every app's -- it exposed the owner's personal notifications once.",
+    "THE SWIPED-FROM-RECENTS VARIANT of backgrounded-message.json. Kept separate because it is a different failure mode -- the process may be gone -- and must not hide inside that file's pass.",
+    "If the runner reports the process survived `am kill`, this run proves the same thing the HOME file does and no more. That is not a defect in either Android or the app: a foreground service is meant to resist being killed. Read the note before claiming this covers a cold process."
+  ],
+  "steps": [
+    {
+      "role": "peer",
+      "do": "launch",
+      "why": "a cold, known start on both phones. Never BACK out of the top screen -- that quits Jami and exposes whatever is behind it",
+      "label": "jami"
+    },
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 14,
+      "why": "let the daemon come up and accounts load before anything is sent"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 14
+    },
+    {
+      "role": "peer",
+      "do": "clear_log",
+      "why": "so the assertions below can only match THIS message"
+    },
+    {
+      "role": "peer",
+      "do": "background",
+      "how": "recents",
+      "why": "the harder case: ask the system to kill the process, not just hide it. JamiSyncService runs as a foreground service, so Android may well refuse -- the runner SAYS SO when the process survives, rather than quietly testing HOME twice and reporting a pass this file did not earn."
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{peer_name}",
+      "index": 0,
+      "scroll": true,
+      "timeout": 25
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 3
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Nachricht schreiben",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "bg-{token}"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Senden",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "bg-{token}",
+      "within": 20,
+      "why": "the message left this phone at all -- without it a silent peer proves nothing"
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "Showing individual text notification for conversation: \\w+",
+      "within": 60,
+      "why": "the app decided to notify. A log line proves it was built, not that it arrived, which is why the shade is checked separately below"
+    },
+    {
+      "role": "peer",
+      "assert": "no_log",
+      "pattern": "Message notifications disabled in settings",
+      "within": 5,
+      "why": "pinned because that branch suppresses everything silently, and would otherwise be chased as a delivery or push problem"
+    },
+    {
+      "role": "peer",
+      "assert": "notification",
+      "pattern": "bg-{token}",
+      "within": 45,
+      "why": "THE REAL CLAIM: the message text reached the shade, where a person would see it. Carries the run's token so it cannot match a leftover notification from an earlier run"
+    },
+    {
+      "role": "peer",
+      "do": "shade",
+      "how": "open",
+      "why": "a notification cannot be tapped while the shade is closed -- it is not in the UI dump"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "bg-{token}",
+      "why": "answer the notification the way a person would"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 4
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "bg-{token}",
+      "within": 25,
+      "why": "tapping opened THAT conversation, with the message in it -- not the conversation list, and not a different chat"
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "{peer_name}",
+      "within": 10,
+      "why": "and it is the right peer's conversation. Without this the previous assertion would pass on any screen showing the text"
+    }
+  ]
+}
