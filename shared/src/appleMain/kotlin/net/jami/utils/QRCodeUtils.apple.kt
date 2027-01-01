@@ -48,36 +48,7 @@ actual object QRCodeUtils {
         }
 
         return try {
-            // Create QR code filter
-            val filter = CIFilter.filterWithName(FILTER_NAME) ?: run {
-                Log.e(TAG, "Failed to create CIQRCodeGenerator filter")
-                return null
-            }
-            filter.setDefaults()
-
-            // Set input message
-            val data = input.encodeToByteArray()
-            val nsData = data.usePinned { pinned ->
-                NSData.dataWithBytes(pinned.addressOf(0), data.size.toULong())
-            }
-            filter.setValue(nsData, forKey = INPUT_MESSAGE_KEY)
-
-            // Set error correction level (M = medium, about 15% recovery)
-            filter.setValue("M", forKey = INPUT_CORRECTION_LEVEL_KEY)
-
-            // Get output image
-            val outputImage = filter.outputImage ?: run {
-                Log.e(TAG, "Failed to generate QR code output image")
-                return null
-            }
-
-            // Scale to desired size
-            val extent = outputImage.extent.useContents { this }
-            val scaleX = size.toDouble() / extent.size.width
-            val scaleY = size.toDouble() / extent.size.height
-            val scaledImage = outputImage.imageByApplyingTransform(
-                CGAffineTransformMakeScale(scaleX, scaleY)
-            )
+            val scaledImage = scaledCode(input, size) ?: return null
 
             // Render to bitmap
             renderCIImageToPixels(scaledImage, size, size, foregroundColor, backgroundColor)
@@ -85,6 +56,47 @@ actual object QRCodeUtils {
             Log.e(TAG, "Error generating QR code", e)
             null
         }
+    }
+
+    /**
+     * The code as a [size] x [size] Core Image recipe, not yet rendered. Apart from the rendering
+     * so that a test can check it without a GPU, which Gradle's standalone simulator lacks.
+     */
+    internal fun scaledCode(input: String, size: Int): CIImage? {
+        // Create QR code filter
+        val filter = CIFilter.filterWithName(FILTER_NAME) ?: run {
+            Log.e(TAG, "Failed to create CIQRCodeGenerator filter")
+            return null
+        }
+        filter.setDefaults()
+
+        // Set input message
+        val data = input.encodeToByteArray()
+        val nsData = data.usePinned { pinned ->
+            NSData.dataWithBytes(pinned.addressOf(0), data.size.toULong())
+        }
+        filter.setValue(nsData, forKey = INPUT_MESSAGE_KEY)
+
+        // Set error correction level (M = medium, about 15% recovery)
+        filter.setValue("M", forKey = INPUT_CORRECTION_LEVEL_KEY)
+
+        // Get output image
+        val outputImage = filter.outputImage ?: run {
+            Log.e(TAG, "Failed to generate QR code output image")
+            return null
+        }
+
+        // Scale to desired size
+        // Read the struct's fields inside the block: useContents frees the struct when it
+        // returns, so `useContents { this }` handed back a dangling pointer, the scale was
+        // computed from garbage and createCGImage returned null -- no QR code at all.
+        val scale = outputImage.extent.useContents {
+            CGAffineTransformMakeScale(
+                size.toDouble() / this.size.width,
+                size.toDouble() / this.size.height,
+            )
+        }
+        return outputImage.imageByApplyingTransform(scale)
     }
 
     private fun renderCIImageToPixels(

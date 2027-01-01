@@ -19,7 +19,18 @@ package net.jami.utils
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+/**
+ * Whether this test process can draw a QR code. False only on Apple without a GPU: Core Image draws
+ * nothing there, and `:shared:iosSimulatorArm64Test` runs in a standalone simulator that has none.
+ * To run the drawing tests on iOS, spawn the same binary in a booted simulator:
+ * `xcrun simctl spawn booted shared/build/bin/iosSimulatorArm64/debugTest/test.kexe --ktest_filter='*QRCode*'`
+ */
+expect fun canRenderQrCodes(): Boolean
 
 class QRCodeUtilsTest {
 
@@ -55,24 +66,58 @@ class QRCodeUtilsTest {
     }
 
     @Test
-    fun testEncodeStringReturnsNullForStub() {
-        // Current implementations are stubs that return null
-        // This test verifies the API works correctly
-        val result = QRCodeUtils.encodeStringAsQRCodeData("test")
-        // Result may be null on platforms without native QR implementation
-        // This is expected behavior for stub implementations
-        assertTrue(result == null || result.width > 0)
+    fun emptyInputHasNoCode() {
+        assertNull(QRCodeUtils.encodeStringAsQRCodeData(""))
+    }
+
+    /**
+     * Every platform has a real generator, so null is a failure wherever one can draw. This used to accept null, which
+     * let iOS ship without ever drawing a QR code: the screens show a spinner until one arrives.
+     */
+    @Test
+    fun encodesAJamiIdAndADeviceLinkToken() {
+        if (!canRenderQrCodes()) return
+        for (input in listOf(JAMI_ID, "jami-auth://$JAMI_ID/123456")) {
+            val code = assertNotNull(QRCodeUtils.encodeStringAsQRCodeData(input), "no code for $input")
+            assertEquals(256, code.width)
+            assertEquals(256, code.height)
+            assertEquals(256 * 256, code.data.size)
+            assertTrue(
+                code.data.all { it == QRCodeColors.BLACK || it == QRCodeColors.WHITE },
+                "only the two requested colours may appear",
+            )
+            // A code is roughly half dark; a blank or solid image is not one.
+            val dark = code.data.count { it == QRCodeColors.BLACK }.toDouble() / code.data.size
+            assertTrue(dark in 0.3..0.7, "dark share was $dark for $input")
+        }
     }
 
     @Test
-    fun testEncodeWithCustomColors() {
-        val result = QRCodeUtils.encodeStringAsQRCodeData(
-            input = "jami:abc123",
-            foregroundColor = QRCodeColors.BLACK,
-            backgroundColor = QRCodeColors.WHITE,
-            size = 128
+    fun differentInputsGiveDifferentCodes() {
+        if (!canRenderQrCodes()) return
+        assertNotEquals(
+            QRCodeUtils.encodeStringAsQRCodeData(JAMI_ID),
+            QRCodeUtils.encodeStringAsQRCodeData(JAMI_ID.reversed()),
         )
-        // Stub implementations return null, which is acceptable
-        assertTrue(result == null || result.width == 128)
+    }
+
+    @Test
+    fun honoursColoursAndSize() {
+        if (!canRenderQrCodes()) return
+        val red = 0xFFFF0000.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val code = assertNotNull(
+            QRCodeUtils.encodeStringAsQRCodeData(
+                "jami:abc123", foregroundColor = red, backgroundColor = blue, size = 128,
+            )
+        )
+        assertEquals(128, code.width)
+        assertEquals(128, code.height)
+        assertEquals(setOf(red, blue), code.data.toSet())
+        assertEquals(blue, code.data[0], "the corner is the quiet zone, so background")
+    }
+
+    private companion object {
+        const val JAMI_ID = "a1b2c3d4e5f60718293a4b5c6d7e8f9001122334"
     }
 }
