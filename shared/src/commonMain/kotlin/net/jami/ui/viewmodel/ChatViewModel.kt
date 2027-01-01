@@ -606,10 +606,10 @@ class ChatViewModel(
                         if (event.conversationId == convId) {
                             val conversation = accountService.getAccount(event.accountId)
                                 ?.getSwarm(convId)
-                            _state.value = _state.value.copy(
+                            _state.update { it.copy(
                                 hasActiveCall = event.activeCalls.isNotEmpty(),
                                 isInActiveCall = conversation.isThisDeviceInACall(),
-                            )
+                            ) }
                         }
                     }
                     is ConversationEvent.MessageUpdated -> {
@@ -620,11 +620,12 @@ class ChatViewModel(
                     is ConversationEvent.SwarmLoaded -> {
                         if (event.conversationId == convId) {
                             loadMessagesFromHistory()
+                            ensurePresenceSubscription()
                         }
                     }
                     is ConversationEvent.ComposingStatusChanged -> {
                         if (event.conversationId == convId) {
-                            _state.value = _state.value.copy(isContactTyping = event.status != 0)
+                            _state.update { it.copy(isContactTyping = event.status != 0) }
                         }
                     }
                     is ConversationEvent.MessagesFound -> {
@@ -642,7 +643,7 @@ class ChatViewModel(
                     }
                     is ConversationEvent.ConversationError -> {
                         if (event.conversationId == convId) {
-                            _state.value = _state.value.copy(conversationError = event.message)
+                            _state.update { it.copy(conversationError = event.message) }
                         }
                     }
                     is ConversationEvent.DataTransferProgress -> {
@@ -670,12 +671,18 @@ class ChatViewModel(
                         if (event.conversationId == convId) {
                             refreshMessageHold()
                             refreshMemberNames()
+                            // The members may only now be known, which is the one thing the
+                            // presence subscription needs and may not have had at load time.
+                            ensurePresenceSubscription()
                         }
                     }
                     is ConversationEvent.MemberEvent -> {
                         if (event.conversationId == convId) {
                             refreshMessageHold()
                             refreshMemberNames()
+                            // The members may only now be known, which is the one thing the
+                            // presence subscription needs and may not have had at load time.
+                            ensurePresenceSubscription()
                         }
                     }
                     is ConversationEvent.ConversationRemoved -> {
@@ -728,7 +735,7 @@ class ChatViewModel(
         // and coming back would repair.
         Log.d(TAG, "loadConversation $requestedConversationId vm=${this.hashCode()}")
         scope.launch {
-            _state.value = _state.value.copy(isLoading = true)
+            _state.update { it.copy(isLoading = true) }
             try {
                 // Callers disagree about the scheme: the conversation list passes a bare id,
                 // the accept-an-invitation path passes `swarm:<id>`. Unnormalised, the latter
@@ -768,7 +775,7 @@ class ChatViewModel(
                 val peerUri = conversation?.contactOrNull?.uri?.uri ?: ""
                 val isLegacy = conversation?.isLegacy ?: false
                 Log.d(TAG, "loadConversation: id=$conversationId contact=${conversation?.contactOrNull?.uri} peerUri=$peerUri isGroup=${conversation?.isGroup} isLegacy=$isLegacy")
-                _state.value = _state.value.copy(
+                _state.update { it.copy(
                     conversationTitle = title,
                     isTitleSyncing = isTitleSyncing,
                     memberNames = groupMemberNames(conversation),
@@ -791,7 +798,7 @@ class ChatViewModel(
                     // would hide an in-progress call from whoever just walked in.
                     hasActiveCall = conversation?.activeCallsFlow?.value?.isNotEmpty() == true,
                     isInActiveCall = conversation.isThisDeviceInACall(),
-                )
+                ) }
                 conversation?.let(::subscribeToPermissions)
                 observeConnectivity(account.accountId)
                 // Before the history load below, which suspends until the daemon answers:
@@ -815,27 +822,27 @@ class ChatViewModel(
                 // Load saved draft for this conversation
                 val draft = draftRepository.getDraft(conversationId)
                 if (draft != null && draft.text.isNotEmpty()) {
-                    _state.value = _state.value.copy(inputText = draft.text)
+                    _state.update { it.copy(inputText = draft.text) }
                 }
 
                 loadMessagesFromHistory()
 
                 // Subscribe to presence updates for the contact
+                ensurePresenceSubscription()
                 conversation?.contactOrNull?.let { contact ->
-                    subscribeToPresenceUpdates(contact)
                     subscribeToProfileUpdates(account.accountId, contact)
                 }
 
                 // Subscribe to location updates for this conversation
                 subscribeToLocationUpdates(account.accountId, conversationId)
             } catch (e: Exception) {
-                _state.value = _state.value.copy(isLoading = false)
+                _state.update { it.copy(isLoading = false) }
             } finally {
                 // Cleared here rather than on each path: the `?: return@launch` above exits
                 // the coroutine without unwinding to the catch block, which left isLoading
                 // stuck true whenever there was no current account — a spinner that never
                 // stopped. Covers the success path too.
-                _state.value = _state.value.copy(isLoading = false)
+                _state.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -852,9 +859,9 @@ class ChatViewModel(
                 val (contactUri, location) = existingLocations.entries.first()
                 val account = accountService.getAccount(accountId) ?: return@launch
                 val contact = account.getContactFromCache(Uri.fromId(contactUri))
-                _state.value = _state.value.copy(
+                _state.update { it.copy(
                     contactSharingLocation = ContactSharingInfo(contact.displayUsername, location)
-                )
+                ) }
             }
 
             // Subscribe to location updates
@@ -865,15 +872,15 @@ class ChatViewModel(
                         is LocationUpdate.Position -> {
                             val account = accountService.getAccount(accountId) ?: return@collect
                             val contact = account.getContactFromCache(Uri.fromId(update.contactUri))
-                            _state.value = _state.value.copy(
+                            _state.update { it.copy(
                                 contactSharingLocation = ContactSharingInfo(
                                     displayName = contact.displayUsername,
                                     location = update.location,
                                 )
-                            )
+                            ) }
                         }
                         is LocationUpdate.Stop -> {
-                            _state.value = _state.value.copy(contactSharingLocation = null)
+                            _state.update { it.copy(contactSharingLocation = null) }
                         }
                     }
                 }
@@ -883,6 +890,35 @@ class ChatViewModel(
     /**
      * Subscribe to presence updates for the conversation contact.
      */
+    /** The contact the presence subscription is currently attached to, if any. */
+    private var presenceContactUri: String? = null
+
+    /**
+     * Attach the presence subscription, now or as soon as the contact exists.
+     *
+     * The subscription used to be made once, inside `conversation?.contactOrNull?.let { ... }` at
+     * the end of the conversation load. When the members had not resolved by that instant the
+     * `?.let` did nothing, silently, and nothing ever retried: the screen then held the default
+     * OFFLINE for as long as it stayed open, whatever the peer was really doing. Measured on a
+     * Pixel 7a on 2027-01-01 — a failing entry logged no `presence subscribe` line at all, and the
+     * composable read `flowValue=OFFLINE` straight from its own ViewModel. Leaving the screen and
+     * returning repaired it because that ran the load again, which is what made it look random.
+     *
+     * So this is called from the load *and* from the events that mean "members are known now"
+     * (ConversationReady, MemberEvent, SwarmLoaded). It is idempotent: re-attaching to the same
+     * contact is skipped, and attaching to a different one cancels the old job first.
+     */
+    private fun ensurePresenceSubscription() {
+        val accountId = currentAccountId ?: return
+        val conversationId = currentConversationId ?: return
+        val conversation =
+            conversationFacade.getConversation(accountId, Uri(Uri.SWARM_SCHEME, conversationId))
+        val contact = conversation?.contactOrNull ?: return
+        if (presenceContactUri == contact.uri.uri && presenceJob?.isActive == true) return
+        presenceContactUri = contact.uri.uri
+        subscribeToPresenceUpdates(contact)
+    }
+
     private fun subscribeToPresenceUpdates(contact: Contact) {
         presenceJob?.cancel()
         // The top bar's dot has been wrong on entry and right after leaving and returning.
@@ -895,18 +931,17 @@ class ChatViewModel(
         presenceJob = scope.launch {
             contact.presenceStatus.collect { status ->
                 Log.d(TAG, "presence update ${contact.uri.rawRingId} -> $status vm=${this@ChatViewModel.hashCode()}")
-                _state.value = _state.value.copy(contactPresence = status)
+                _state.update { it.copy(contactPresence = status) }
                 // Read back. If this prints the new value and the screen still shows the old
                 // one, the state is right and the view is reading something else; if a later
                 // line shows it reverted, some other coroutine captured _state.value before
                 // this write and put its own copy back afterwards (a lost update).
-                Log.d(TAG, "presence state now=${_state.value.contactPresence} vm=${this@ChatViewModel.hashCode()}")
             }
         }
         statusNoteJob?.cancel()
         statusNoteJob = scope.launch {
             contact.statusNote.collect { note ->
-                _state.value = _state.value.copy(contactStatusNote = note)
+                _state.update { it.copy(contactStatusNote = note) }
             }
         }
     }
@@ -1282,10 +1317,10 @@ class ChatViewModel(
      * @param text New input text.
      */
     fun updateInput(text: String) {
-        _state.value = _state.value.copy(
+        _state.update { it.copy(
             inputText = text,
             mentionSuggestions = mentionSuggestionsFor(text),
-        )
+        ) }
         val accountId = currentAccountId ?: return
         val conversationId = currentConversationId ?: return
         conversationFacade.setIsComposing(accountId, Uri(Uri.SWARM_SCHEME, conversationId), text.isNotEmpty())
@@ -1546,7 +1581,7 @@ class ChatViewModel(
     /** Acknowledge the daemon conversation error after it has been shown to the user. */
     fun clearConversationError() {
         if (_state.value.conversationError != null) {
-            _state.value = _state.value.copy(conversationError = null)
+            _state.update { it.copy(conversationError = null) }
         }
     }
 
@@ -1565,7 +1600,7 @@ class ChatViewModel(
             // commits remain in the git repository either way — this frees the memory, it does
             // not make the clear permanent.
             conversationFacade.clearDaemonCache(accountId, conversationId)
-            _state.value = _state.value.copy(messages = emptyList())
+            _state.update { it.copy(messages = emptyList()) }
         }
     }
 
@@ -1588,7 +1623,7 @@ class ChatViewModel(
             val accountId = currentAccountId
             val conversationId = currentConversationId
             if (accountId == null || conversationId == null) {
-                _state.value = _state.value.copy(isLoadingMore = false)
+                _state.update { it.copy(isLoadingMore = false) }
                 return@launch
             }
             val conversationUri = Uri(Uri.SWARM_SCHEME, conversationId)
@@ -1601,16 +1636,16 @@ class ChatViewModel(
                     val newCount = _state.value.messages.size
                     val hasMore = newCount > previousCount
                     Log.d(TAG, "loadMore: previous=$previousCount new=$newCount hasMore=$hasMore")
-                    _state.value = _state.value.copy(
+                    _state.update { it.copy(
                         isLoadingMore = false,
                         hasMoreHistory = hasMore
-                    )
+                    ) }
                 } catch (e: Exception) {
-                    _state.value = _state.value.copy(isLoadingMore = false)
+                    _state.update { it.copy(isLoadingMore = false) }
                     Log.w(TAG, "Failed to load more history: ${e.message}")
                 }
             } else {
-                _state.value = _state.value.copy(isLoadingMore = false, hasMoreHistory = false)
+                _state.update { it.copy(isLoadingMore = false, hasMoreHistory = false) }
             }
         }
     }
@@ -1639,13 +1674,13 @@ class ChatViewModel(
             // after the injection, so a send made just after midnight — the first message of a new
             // day — had no day separator above it until the daemon echoed it back.
             val withSeparators = injectDateSeparators(items + inFlight + held)
-            _state.value = _state.value.copy(
+            _state.update { it.copy(
                 messages = applySequencingTo(applyReadMarkers(withSeparators)),
                 isLoading = false,
-            )
+            ) }
             refreshMessageHold()
         } else {
-            _state.value = _state.value.copy(isLoading = false)
+            _state.update { it.copy(isLoading = false) }
         }
     }
 
@@ -1961,11 +1996,11 @@ class ChatViewModel(
         }
         if (item == null) {
             if (withoutOptimistic !== current) {
-                _state.value = _state.value.copy(messages = applySequencingTo(withoutOptimistic))
+                _state.update { it.copy(messages = applySequencingTo(withoutOptimistic)) }
             }
             return
         }
-        _state.value = _state.value.copy(messages = applySequencingTo(withoutOptimistic + item))
+        _state.update { it.copy(messages = applySequencingTo(withoutOptimistic + item)) }
     }
 
     /** True when the open conversation is a swarm group rather than a 1:1. */
@@ -1989,7 +2024,7 @@ class ChatViewModel(
                 item
             }
         }
-        _state.value = _state.value.copy(messages = applySequencingTo(updated))
+        _state.update { it.copy(messages = applySequencingTo(updated)) }
     }
 
     /**
@@ -1997,11 +2032,11 @@ class ChatViewModel(
      * Called when the user taps the Search menu item.
      */
     fun openSearch() {
-        _state.value = _state.value.copy(
+        _state.update { it.copy(
             isSearchActive = true,
             searchQuery = "",
             searchResults = emptyList(),
-        )
+        ) }
     }
 
     /**
@@ -2009,13 +2044,13 @@ class ChatViewModel(
      * Debounces input to avoid excessive daemon calls.
      */
     fun searchConversation(query: String) {
-        _state.value = _state.value.copy(searchQuery = query, isSearchActive = true)
+        _state.update { it.copy(searchQuery = query, isSearchActive = true) }
 
         // Cancel previous search
         searchJob?.cancel()
 
         if (query.isBlank()) {
-            _state.value = _state.value.copy(searchResults = emptyList())
+            _state.update { it.copy(searchResults = emptyList()) }
             return
         }
 
@@ -2036,10 +2071,10 @@ class ChatViewModel(
      */
     fun scrollToMessage(messageId: String) {
         closeSearch()
-        _state.value = _state.value.copy(highlightedMessageId = messageId)
+        _state.update { it.copy(highlightedMessageId = messageId) }
         scope.launch {
             kotlinx.coroutines.delay(1500)
-            _state.value = _state.value.copy(highlightedMessageId = null)
+            _state.update { it.copy(highlightedMessageId = null) }
         }
     }
 
@@ -2047,11 +2082,11 @@ class ChatViewModel(
      * Close the search UI and clear results.
      */
     fun closeSearch() {
-        _state.value = _state.value.copy(
+        _state.update { it.copy(
             searchQuery = "",
             searchResults = emptyList(),
             isSearchActive = false,
-        )
+        ) }
     }
 
     /**
@@ -2073,7 +2108,7 @@ class ChatViewModel(
                 type = MessageType.Text
             )
         }
-        _state.value = _state.value.copy(searchResults = items)
+        _state.update { it.copy(searchResults = items) }
     }
 
     /**
@@ -2160,7 +2195,7 @@ class ChatViewModel(
         val idx = msgs.indexOfFirst { it.id == messageId }
         if (idx >= 0) {
             msgs[idx] = msgs[idx].copy(reactions = newReactions)
-            _state.value = _state.value.copy(messages = msgs)
+            _state.update { it.copy(messages = msgs) }
         }
     }
 

@@ -925,10 +925,41 @@ Known limits, so they are not mistaken for broader coverage:
 - Neither covers three-party, which is where the count defect was originally seen. Two devices
   prove the arithmetic changed; they do not prove it keeps counting past two.
 
-### A7 — PARKED: the chat top bar's presence dot is intermittently absent (2026-12-31)
+### A7 — FIXED: the chat top bar's presence dot was intermittently absent (2026-12-31, fixed 2027-01-01)
 
-Reported from the device, reproduced, measured, **not fixed** — parked by decision on 2026-12-31
-with the diagnostics left in the tree. Resume from here rather than from the symptom.
+Reported from the device, reproduced, measured, and fixed on 2027-01-01. **Two causes, not one**,
+and the measurements below that "ruled out" the data path were right — neither cause was on it.
+
+**Cause 1, the one that actually produced the reported symptom: the subscription was never made.**
+`conversation?.contactOrNull?.let { subscribeToPresenceUpdates(it) }` ran once, at the end of the
+conversation load. When the members had not resolved by that instant the `?.let` did nothing,
+silently, and nothing retried — so the screen held the default OFFLINE for as long as it stayed open.
+A failing entry logs **no `presence subscribe` line at all**, and the composable reads
+`flowValue=OFFLINE` directly from its own ViewModel. Leaving and returning repaired it because that
+ran the load again, which is exactly what made it look random. Fixed by `ensurePresenceSubscription()`,
+which is idempotent and is called from the load and from ConversationReady, MemberEvent and
+SwarmLoaded — the events that mean "the members are known now".
+
+**Cause 2, real but not the reported symptom: a lost update.** `_state.value = _state.value.copy(...)`
+is a non-atomic read-modify-write, and `subscribeToPresenceUpdates` launches its collector at the end
+of the same `try`, so the collector's write and the load's `finally` are adjacent by construction
+rather than by chance. Measured directly: `load finally: presence read=OFFLINE wrote=OFFLINE` after the
+collector had already set CONNECTED. In the runs where this was caught the dot was nonetheless
+**correct**, because the collector wrote last — so this was not what the user saw, but it is a live
+defect that would surface as staleness elsewhere. All 32 such writes in ChatViewModel are now
+`_state.update { it.copy(...) }`; the file already used the atomic form in 20 places.
+
+**Evidence, stated at its real strength.** Before: 4 failures in 17 cold entries (~24%). After cause 2
+alone: 1 in 10 — improved but not gone, which is what showed cause 1 was separate. After both: **14 of
+14, then 8 of 8 on the trimmed build**. At a 24% failure rate, 14 consecutive passes has about a 2%
+chance of being luck, so this is strong evidence rather than proof.
+
+**Not done:** the remaining 155 non-atomic writes in the other 13 ViewModels. The pattern is a defect
+class and the conversation list already carries a hand-written repair for the same drift
+(`ConversationsViewModel.kt:410`), but converting them all on the strength of one bug would be a large
+diff with no measurement behind it. Worth doing per file, as each is touched.
+
+The original parking note follows, kept because its eliminations are what narrowed this.
 
 **The symptom is real and visual**, not an accessibility-label artefact. Cropping the dot region of
 the top-bar avatar out of two captures of the same conversation, a failing and a passing entry:
