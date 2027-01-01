@@ -2,7 +2,7 @@
 
 A cross-platform [Jami](https://jami.net) client built with **Kotlin Multiplatform** and
 **Compose Multiplatform** — domain logic, UI, and the `libjami` daemon bridge shared across
-Android, iOS, desktop, and web from a single `shared` module.
+Android, iOS and desktop from a single `shared` module.
 
 This is not a reimplementation of the Jami protocol. It drives the real **`libjami` daemon**
 through a per-platform `DaemonBridge`, and it is built as a deliberate port of the official
@@ -108,7 +108,7 @@ Mobile is the priority; the honest answer varies sharply by platform.
 |---|---|---|---|
 | **Android** | ✅ | JNI via SWIG bindings + `libjami-core-jni.so` | 🟢 Primary — production-ready for implemented features |
 | **iOS** | ✅ | Kotlin/Native C interop (`JamiBridge.def` / `JamiBridgeWrapper.mm`) | 🟡 Builds, links and runs on the simulator; no remote video rendering yet |
-| **macOS** | ⚠️ | Kotlin/Native C interop (same as iOS) | 🟠 Mirrors iOS in source, but the target does not compile (~95 errors) |
+| **macOS** | ✅ | Kotlin/Native C interop (shared with iOS via `appleMain`) | 🟡 Builds and runs (`macos-app/`); TestFlight 1.0 (1) on 2026-12-11; calls and video unverified |
 | **Desktop (JVM)** | ✅ | — | 🟠 Shell only — all bridge methods are no-ops |
 
 Non-mobile platforms are best-effort. Where one hits a structural wall, the blocker is
@@ -191,6 +191,16 @@ your SDK. The Kotlin and Gradle toolchains are managed by the build.
 ./gradlew :android-app:assembleDebug
 ```
 
+**minSdk is 26, and the floor is the daemon's, not ours.** `libjami-core-jni.so` links
+`libaaudio.so`, which arrived in API 26, so on API 24–25 the app installs, starts and never gets a
+daemon. Our own Kotlin would still run on 24. That failure used to be a silent, endless spinner;
+it now reaches the screen as a failure screen with a retry, carrying the daemon's own reason.
+
+The `.so` itself is **gitignored**, so a fresh clone builds an APK that cannot run. The library and
+the committed SWIG bindings are one unit: `JamiServiceJNI.java` declares 712 natives and the
+installed library must export exactly 712 matching symbols, or it aborts in `JNI_OnLoad`. Only
+`arm64-v8a` has a library.
+
 Firebase Cloud Messaging is **opt-in at build time**: the `google-services` plugin is applied
 only if `android-app/google-services.json` exists. Without it the app still builds and runs —
 `PushServiceManager` falls back to the persistent daemon — so the repo stays buildable with no
@@ -245,9 +255,20 @@ Unit tests run against a stub daemon bridge, no real daemon required:
 ./gradlew :shared:testDebugUnitTest # the same common tests, against the Android actuals
 ```
 
-As of 2026-11-27: `:shared:desktopTest` **1162 tests**, `:shared:testDebugUnitTest` **1116
-tests**, both 0 failures. (`:shared:iosSimulatorArm64Test` was 1133 tests, 0 failures on
-2026-11-25, run on the Mac.)
+As of 2027-01-01: `:shared:desktopTest` **1390 tests**, `:shared:testDebugUnitTest` **1332
+tests**, `:android-app:testStandardDebugUnitTest` **22 tests**, all 0 failures.
+(`:shared:iosSimulatorArm64Test` was 1133 tests, 0 failures on 2026-11-25, run on the Mac; Apple
+targets are host-disabled on Linux, so CI's silence about them is not a pass.)
+
+Those four tasks plus `:android-app:assembleStandardDebug` and `:desktop-app:assemble` are the
+whole gate, in that order, and `.github/workflows/ci.yml` runs exactly them.
+
+**Unit tests are not the whole story.** Features that compile and pass but have never been watched
+run on hardware are tracked in [`doc/verification-queue.md`](doc/verification-queue.md) — read it
+before concluding something is broken. Behaviour that *has* been pinned on two real phones lives in
+`scripts/uiprobe/scenarios/`, a label-driven scenario runner: group-call participant counts, the
+durable outbox, file transfer, presence, a 1:1 call, a message round trip, and invitation through to
+the first message.
 
 The Android unit-test task runs the common tests against the Android `actual` implementations, so
 a divergence between the two shows up there rather than on a device. Classes that need a real
@@ -276,20 +297,16 @@ tests assert logic in isolation, the harness asserts real behaviour against the 
   public proxy only holds Savoir-faire Linux's FCM credentials. Delivery needs a self-hosted
   `dhtnode --proxyserver` with this app's own keys, so calls and messages currently still rely
   on the daemon running. See [`doc/push-notifications.md`](doc/push-notifications.md).
-- **iOS connectivity never reaches the daemon** — `NWPathMonitor` correctly updates
-  `HardwareService`, but `JamiBridgeWrapper.h` exposes no `connectivityChanged` entry point, so
-  the daemon is never told to re-resolve connections after a network change. Android is fully
-  wired. Fix is one wrapper passthrough plus a `build-jamibridge.sh` rebuild.
 - **iOS remote video rendering** — no Metal/CALayer `SinkTarget` yet; audio-only calls work fine.
   `VideoSurface.ios.kt` creates an `AVSampleBufferDisplayLayer` that nothing enqueues into, and
   outgoing frames are captured, copied and discarded. See
   [`ios_implementation_gap.md`](ios_implementation_gap.md) §5.
 - **iOS call recording** — `toggleRecording` / `getIsRecording` return `false`; the wrapper
   exposes no entry point yet. Android recording works.
-- **macOS target does not compile** — ~95 errors, mostly in `MacOSHardwareService.kt`. Since the
-  iOS and macOS Darwin implementations are now substantively identical, the right fix is a shared
-  `appleMain` source set; a start exists on `origin/macos-build-and-apple-source-set` and needs
-  rebasing onto `main`.
+- **macOS calls and video are unverified** — the target builds and runs, and the shared
+  `appleMain` source set it needed now exists, so the "~95 errors" blocker recorded here through
+  2026-12 is gone. What has never been watched is a call on macOS. See
+  [`doc/plan_macos.md`](doc/plan_macos.md).
 - **Desktop daemon bridge** — all 100+ methods are no-ops. Architectural blocker: the
   SWIG-generated JNI classes conflict with KMP's Android plugin and need a separate JVM module.
   Deprioritised.
@@ -309,7 +326,7 @@ Current issue list: [`doc/KNOWN-ISSUES.md`](doc/KNOWN-ISSUES.md) ·
 
 ## Documentation
 
-**[`doc/README.md`](doc/README.md) is the index**: it says which of the 59 Markdown files in
+**[`doc/README.md`](doc/README.md) is the index**: it says which of the 53 Markdown files in
 this repository are current and which are history. A dated filename does not tell you — some of
 the oldest names are still the live list, and some of the newest are records of a single
 session. Start there if what you want is not in the table below.
