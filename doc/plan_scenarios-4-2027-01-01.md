@@ -1,6 +1,6 @@
 # Plan — four more hardware scenarios
 
-**Status: in progress, 2027-01-01.** Branch `test/uiprobe-scenarios`. Supersedes nothing; extends
+**Status: phase 1 done; phases 2-4 blocked, 2027-01-01.** Branch `test/uiprobe-scenarios`. Supersedes nothing; extends
 `doc/plan_scenarios-2026-12-31.md`, whose five phases are closed.
 
 `participant-count` is deprioritised by the owner's decision on 2027-01-01. It stays in the
@@ -22,7 +22,7 @@ Ranked by *has broken before* x *fails silently* x *not already covered*. Explic
   tolerance means it legitimately lags a drop. A scenario would encode a timing window we accepted
   deliberately, and would then fail for being right.
 
-## Phase 1 -- a 1:1 call, answered and ended
+## Phase 1 -- a 1:1 call, answered and ended -- DONE
 
 The headline feature, the most daemon-coupled code in the project, and broken twice: once by the
 `.so` pairing, once by a joiner regression introduced while fixing something else. Now at zero
@@ -68,18 +68,39 @@ Same blocker as phase 2 and the same parameterisation; it reuses whatever that d
 Asserts the request is visible **after a cold start**, since the missing startup merge was half the
 original defect.
 
-## Phase 4 -- a denied Call permission hides the call buttons
+## Phase 4 -- a denied Call permission hides the call buttons -- NOT POSSIBLE AS A SCENARIO
 
 Conversation permissions went live on Android on 2026-11-26. Our `null` = *unreported* means
 **allow**, deliberately unlike the reference client, and a denied `Call` hides the call buttons with
 no message. Recent, intentionally divergent, and invisible when wrong.
 
-Host creates a group, denies `Call`, and the scenario asserts the call buttons are absent for a
-member while ordinary messaging still works -- so it pins both halves, the hiding and the fact that
-nothing else was hidden with it. Then restores the permission and asserts the buttons return, so a
-run leaves the group usable.
+**The scenario cannot be written, because this client cannot produce the state it would test.**
+Conversation permissions are read-only here: `DaemonBridgeApi.getConversationPermissions` is the pull
+half and `SwarmLoaded`'s vector is the push half, and there is no setter anywhere -- not in the
+bridge, not in the UI. `Conversation.setPermissions` is called only by `ConversationFacade` when the
+daemon reports. So denying `Call` needs another client to do it (the official Android client is not
+installed on either phone, checked 2026-11-26), and no amount of tapping reaches it.
 
-The group persists on both devices. That is additive, and removable through the app.
+The planned premise was also wrong: `canPlaceCall()` ORs `Call` with `HostConference`, so denying
+`Call` alone does **not** hide the buttons. `ConversationPermissionTest` already pins that, along
+with unreported-grants-everything, empty-grants-nothing, and the non-swarm case. The model layer is
+well covered.
+
+**What the phase found instead, looking for what was uncovered.** The call buttons are gated on
+`ChatUiState.canCall`, which `loadConversation` computed **once**. `subscribeToPermissions` refreshed
+`state.permissions` on every `permissionsFlow` emission -- and its own doc comment says a role change
+must take effect "without the conversation being reopened" -- but it never touched `canCall`. Being
+banned from calling mid-conversation therefore left the buttons on screen, and tapping one reached a
+daemon that would refuse it. The same shape as the presence dot fixed earlier the same day: the field
+the UI reads is not the field that gets refreshed.
+
+Fixed by splitting the gate. `callPeerEligible` holds the half that cannot change (self-conversation,
+or a peer that is this account), computed at load; the permission half is recomputed on every
+emission via `canPlaceCall()` -- not the `Call` grant alone, which would have hidden the buttons from
+someone entitled to host. Three tests in `ChatViewModelTest`, each verified red without the fix.
+
+This is a unit-level answer to a phase that wanted a hardware one. The hardware half stays
+unreachable until another client can set a grant.
 
 ## Runner work these need
 

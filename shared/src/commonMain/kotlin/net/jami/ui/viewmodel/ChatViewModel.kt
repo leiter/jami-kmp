@@ -774,6 +774,9 @@ class ChatViewModel(
                     }
                 val peerUri = conversation?.contactOrNull?.uri?.uri ?: ""
                 val isLegacy = conversation?.isLegacy ?: false
+                // The half of the call gate that cannot change while the chat is open.
+                callPeerEligible =
+                    conversation?.isSelfConversation != true && !account.isOwn(peerUri)
                 Log.d(TAG, "loadConversation: id=$conversationId contact=${conversation?.contactOrNull?.uri} peerUri=$peerUri isGroup=${conversation?.isGroup} isLegacy=$isLegacy")
                 _state.update { it.copy(
                     conversationTitle = title,
@@ -788,9 +791,7 @@ class ChatViewModel(
                     isLoadingMore = false,
                     replyingTo = null,
                     peerUri = peerUri,
-                    canCall = conversation?.isSelfConversation != true &&
-                        !account.isOwn(peerUri) &&
-                        conversation?.canPlaceCall() != false,
+                    canCall = callPeerEligible && conversation?.canPlaceCall() != false,
                     isLegacy = isLegacy,
                     permissions = conversation?.chatPermissions() ?: ChatPermissions(),
                     // Seeded here, not only from the event: a call that started before this
@@ -890,6 +891,16 @@ class ChatViewModel(
     /**
      * Subscribe to presence updates for the conversation contact.
      */
+    /**
+     * Whether this conversation has anybody callable in it at all, leaving permissions aside:
+     * false for the self-conversation and for one whose only peer is this account.
+     *
+     * Kept because it cannot change while the chat is open, whereas the permission half of the
+     * call gate can — see [subscribeToPermissions], which has to recompute `canCall` and would
+     * otherwise have no way to know the unchanging half.
+     */
+    private var callPeerEligible: Boolean = true
+
     /** The contact the presence subscription is currently attached to, if any. */
     private var presenceContactUri: String? = null
 
@@ -974,7 +985,16 @@ class ChatViewModel(
         permissionsJob?.cancel()
         permissionsJob = scope.launch {
             conversation.permissionsFlow.collect {
-                _state.update { state -> state.copy(permissions = conversation.chatPermissions()) }
+                _state.update { state ->
+                    state.copy(
+                        permissions = conversation.chatPermissions(),
+                        // The call buttons are gated on `canCall`, not on `permissions.call`, so
+                        // refreshing only the latter left them on screen after a ban — tapping one
+                        // then reached a daemon that would refuse it. `canPlaceCall()` rather than
+                        // the Call grant alone, because hosting a conference is its own route.
+                        canCall = callPeerEligible && conversation.canPlaceCall(),
+                    )
+                }
             }
         }
     }
