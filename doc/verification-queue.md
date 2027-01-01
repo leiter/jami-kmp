@@ -840,6 +840,60 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A11 — EXPLAINED: the group-call "hang up and re-establish" failures were nobody joining (2027-01-01)
+
+**Reported by the owner:** "in a group call still has issues with hang up and reestablish call",
+with a call history in `thanksGroup` **alternating** between successful calls and
+`Ausgehender Anruf fehlgeschlagen` (00:16 / failed / 00:29 / failed / 00:34 / failed / incoming
+00:55 / missed / 00:51 / failed / failed / 00:54).
+
+**There is no establishment defect.** Hosting, hang-up and immediate re-establish were each driven
+on two phones and worked every time. What the history records as a failure is a group call that
+**nobody joined**.
+
+#### The mechanism, proven rather than argued
+
+`Call.setCallState` clears `isMissed` **only** when a call reaches `CURRENT` (`Call.kt:136-139`),
+and the history renders `isMissed && isOutgoing` as `notif_missed_outgoing_call`
+(`ChatScreen.kt:2002`). A hosted group call that no one ever joins never reaches `CURRENT`, so it
+is written as a failed outgoing call although the conference itself was created normally.
+
+Verified by **deliberately not joining**: host starts the call, peer left on HOME for 25 seconds,
+host hangs up. The host sat on "1 Teilnehmer" with a working hangup button, the 15-second watchdog
+correctly did **not** fire (`currentConference` was set, so `watchHostedConferenceStart` returns
+early), and the history then showed `Ausgehender Anruf fehlgeschlagen`. That is the entry the owner
+had been seeing.
+
+#### Why it happened so often, and what actually fixed it
+
+A group call does not ring. Until A10 was fixed earlier the same day, **no notification was ever
+raised for a group call**, so the only way to join inside any reasonable window was to be looking at
+the app already. Hence the alternation: the calls with a duration are the ones somebody happened to
+see.
+
+The end-to-end flow was then run with the fix in place --- peer **backgrounded**, host calls, peer
+taps the notification, then the running-call banner. Both sides reached `state=CURRENT`, the host
+showed **2 Teilnehmer**, and on hang-up `thanksGroup` recorded
+**"Ausgehender Anruf von 01 mins 12 secs"**. A duration, not a failure.
+
+#### Deliberately not changed
+
+"Outgoing call failed" is a poor description of a call nobody joined, and the temptation is to give
+a group its own wording. **The official client does exactly what we do** ---
+`ConversationAdapter.kt:2154-2159` renders `callHistory.isMissed` on an outgoing call as
+`notif_missed_outgoing_call`, with no group/1:1 distinction, and even flips the icon. So the
+labelling is upstream's behaviour, not our defect, and changing it would be a divergence to decide
+rather than a bug to fix.
+
+#### Cost of getting here
+
+Three reproduction attempts failed before this, **because each time the peer was driven to join** ---
+so every call reached `CURRENT` and behaved perfectly. The defect only appears when nobody joins,
+which is exactly the case an attentive operator never produces. The history, not the reproduction,
+was the evidence that led anywhere.
+
+---
+
 ### A10 — FIXED: a call notification announced the group as a hex string, on the joiner only (2027-01-01)
 
 **Reported from the device**, and the report's precision is what made it findable. The owner's
