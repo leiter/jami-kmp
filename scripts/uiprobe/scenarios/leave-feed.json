@@ -1,0 +1,135 @@
+{
+  "task": "A feed can be left: it goes from the conversation list and stays gone across a restart.",
+  "roles": [
+    "host"
+  ],
+  "notes": [
+    "PHASE 3 of the background scenario plan, and the regression guard for be83b439 -- gating removeConversation on a `leave` permission the reference client has no concept of once made feeds PERMANENTLY unleavable. Leaving is local and never permission-gated.",
+    "PRECONDITION: the host phone must be on a NAMED TEST ACCOUNT (jamikmptest7a1 / jamikmptest7a2 on the Pixel 7a). unitedhumans and peace4us are the owner's real accounts and must never be used. This scenario creates and destroys a conversation, which is only acceptable because everything under a test account is test data.",
+    "Self-contained and repeatable: it creates the feed it leaves, named with the run's {token}, so it consumes no fixture and leaves nothing behind.",
+    "The two `Feed verlassen` taps carry `owned`, the only way past uiprobe's destructive deny-list. The proof is the run's {token}, minted per run, so a conversation that already existed cannot carry it -- a mistargeted tap fails the check instead of leaving one of the owner's real conversations.",
+    "The SECOND tap is the confirm dialog, and that dialog does NOT name its target -- it says only 'Diesen Feed verlassen?'. uiprobe allows it as a follow-up to the tap that opened it: same device, same proof, within 30 seconds. Measured on 2027-01-01; without that, an on-screen proof is unsatisfiable on any confirmation.",
+    "Leave is NOT in the conversation's options menu (which holds only details, search, shared media, clear history). It is one level deeper, in Unterhaltungsdetails.",
+    "Runs under NAMED TEST ACCOUNTS only, asserted in the first step(s). Invoke with --host-account <name>. The run stops rather than touch the owner's real accounts."
+  ],
+  "steps": [
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami",
+      "why": "restart FIRST, before the account is read: `do: launch` force-stops and restarts, and the account switcher only exists on the conversation list. The app restores its last screen, so on a resumed run the read found no switcher, returned None, and the precondition aborted looking like a WRONG ACCOUNT when it was really an unreadable one. Measured 2027-01-01. a known start. Never BACK out of the top screen -- that quits Jami and exposes whatever is behind it"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 14,
+      "why": "let the daemon come up before creating anything"
+    },
+    {
+      "role": "host",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --host-account."
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Suchen oder hinzufügen",
+      "timeout": 15,
+      "why": "feed creation lives in the search screen, not in the menu (SearchScreen.kt:183)"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Neuer Feed",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Feed-Name",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "type",
+      "label": "feed-{token}",
+      "why": "the run's token IS the ownership proof below, so the name must carry it"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Feed erstellen",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Weitere Optionen",
+      "timeout": 20
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Unterhaltungsdetails",
+      "timeout": 15
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "feed-{token}",
+      "within": 20,
+      "why": "the feed exists and this is ITS details screen. Also what makes the next step legal: the proof must be on screen"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Feed verlassen",
+      "index": 0,
+      "timeout": 15,
+      "owned": "feed-{token}",
+      "why": "leave it. `owned` is the scoped opt-in past the deny-list; without it uiprobe refuses, which is correct for every conversation this run did not create"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 2
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Feed verlassen",
+      "index": 1,
+      "timeout": 15,
+      "owned": "feed-{token}",
+      "why": "the confirm dialog, which does not name its target and is allowed as a follow-up to the tap above"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami",
+      "why": "restart rather than trust the list to have refreshed"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 14
+    },
+    {
+      "role": "host",
+      "assert": "absent",
+      "label": "feed-{token}",
+      "why": "THE CLAIM: it is gone, and stays gone. A feed that reappears after a restart was never left -- which is exactly what be83b439 did"
+    }
+  ]
+}

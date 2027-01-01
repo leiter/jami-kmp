@@ -282,6 +282,10 @@ class ContactDetailsViewModel(
 
                 val convType = when (conversation?.mode) {
                     Conversation.Mode.OneToOne -> getString(Res.string.conversation_type_private)
+                    // A feed has its own mode and fell through to "" here, so the type row on a
+                    // feed's details screen was simply blank -- the one conversation kind whose
+                    // nature you most need told, since it decides whether you can post at all.
+                    Conversation.Mode.Feed -> getString(Res.string.conversation_type_feed)
                     Conversation.Mode.AdminInvitesOnly -> getString(Res.string.conversation_type_group_admin_invites)
                     Conversation.Mode.InvitesOnly -> getString(Res.string.conversation_type_group_invite_only)
                     Conversation.Mode.Public -> getString(Res.string.conversation_type_group_public)

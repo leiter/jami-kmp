@@ -116,6 +116,56 @@ def logcat_clear(serial):
                    capture_output=True, timeout=30)
 
 
+# The package whose notifications a scenario may read. **Hard-coded on purpose,
+# and deliberately not settable from a scenario file.** `dumpsys notification`
+# without a filter prints every app's notifications: running one unscoped on
+# 2027-01-01 put the owner's unrelated personal notifications on screen. A
+# scenario tests Jami, so it reads Jami's notifications and nothing else.
+NOTIF_PKG = "net.jami.android"
+
+
+def jami_notifications(serial):
+    """Every live notification of NOTIF_PKG, as "title | text" lines.
+
+    Needed because a UI dump does NOT include the notification shade unless it
+    is expanded, so `see` cannot reach notification content. Phase 1 learned
+    this the hard way: an assertion on the answer button failed on a run where
+    the notification had in fact been posted (A13).
+
+    Records are split on the NotificationRecord header and only those whose own
+    header names NOTIF_PKG are kept, so a neighbouring app's record can never
+    be read even though dumpsys prints them all.
+    """
+    r = subprocess.run(["adb", "-s", serial, "shell", "dumpsys", "notification", "--noredact"],
+                       capture_output=True, text=True, errors="replace", timeout=60)
+    out = []
+    for chunk in r.stdout.split("NotificationRecord(")[1:]:
+        head = chunk.split("\n", 1)[0]
+        if f"pkg={NOTIF_PKG} " not in head and f"pkg={NOTIF_PKG}\n" not in head:
+            continue
+        def grab(key):
+            m = re.search(re.escape(key) + r"=String \((.*?)\)\n", chunk, re.S)
+            return (m.group(1).strip() if m else "")
+        title, text = grab("android.title"), grab("android.text")
+        if title or text:
+            out.append(f"{title} | {text}")
+    return out
+
+
+def await_notification(serial, pattern, timeout):
+    """Poll NOTIF_PKG's notifications until one matches. Returns (ok, what was there)."""
+    deadline = time.time() + float(timeout)
+    seen = []
+    while True:
+        seen = jami_notifications(serial)
+        for line in seen:
+            if re.search(pattern, line):
+                return True, line
+        if time.time() >= deadline:
+            return False, ("; ".join(seen) if seen else "no Jami notification at all")
+        time.sleep(2)
+
+
 def logcat_dump(serial):
     r = subprocess.run(["adb", "-s", serial, "logcat", "-d"],
                        capture_output=True, text=True, errors="replace", timeout=60)
@@ -311,6 +361,51 @@ def file_rows(serial, find_args, pkg="net.jami.android"):
     return r.stdout
 
 
+def background(serial, how="home", package="net.jami.android"):
+    """Put the app into the background, the way a person would.
+
+    Narrow on purpose, like `airplane`: two fixed ways, no arbitrary shell. Every
+    call scenario before this one had both apps in the foreground, which is the
+    least realistic configuration there is -- when a backgrounded phone fails to
+    ring it fails silently, so nothing in the suite could see it.
+
+    how="home"    HOME, the ordinary case: the process lives, the Activity stops.
+    how="recents" swiped out of recents, which is the case most likely to fail:
+                  the Activity is gone and anything the screen was driving with it.
+                  `am kill` is the closest faithful equivalent that does not need a
+                  gesture calibrated per device -- it stops the process while
+                  leaving the app installed, enabled and its services restartable,
+                  which is what a swipe does. It is NOT `force-stop`: that also
+                  puts the app in the stopped state, where it receives no
+                  broadcasts at all until the user launches it again, and would
+                  prove something harsher than a swipe.
+
+    Deliberately not Doze. That is a different question (deferred wakeups) from
+    this one (does a backgrounded app notify at all), and a scenario that conflated
+    them could not say which had failed.
+    """
+    if how not in ("home", "recents"):
+        raise SystemExit(f"background takes home|recents, not {how!r}")
+    subprocess.run(["adb", "-s", serial, "shell", "input", "keyevent", "3"],
+                   capture_output=True, text=True, timeout=30)
+    time.sleep(1)
+    if how == "recents":
+        subprocess.run(["adb", "-s", serial, "shell", "am", "kill", package],
+                       capture_output=True, text=True, timeout=30)
+        # `am kill` is refused for a foreground-importance process, silently. The
+        # app runs a foreground service, so check rather than assume: a scenario
+        # that believed the process was gone would be testing the `home` case
+        # twice and reporting it as the harder one.
+        time.sleep(2)
+        pid = subprocess.run(["adb", "-s", serial, "shell", "pidof", package],
+                             capture_output=True, text=True, timeout=30).stdout.strip()
+        if pid:
+            print(f"    note: {package} still running as pid {pid} after `am kill` — "
+                  f"a foreground service keeps it alive, so this is the HOME case, "
+                  f"not a swipe. Asserted behaviour is unchanged; the label is.")
+    time.sleep(2)
+
+
 def airplane(serial, state):
     """Turn a device's radios off or on.
 
@@ -377,7 +472,8 @@ def fill(label, role, bind, step_no):
     return label
 
 
-def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False):
+def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False,
+               owned_proof=None):
     """Tap a label that should already be on screen, retrying until it is.
 
     `uiprobe.tap` scrolls when it cannot find a label, which is right for a list
@@ -400,7 +496,8 @@ def tap_steady(serial, label, scope=None, index=None, timeout=12.0, scroll=False
     last = None
     while time.time() < deadline:
         try:
-            return uiprobe.tap(serial, label, scope, index=index, scroll=scroll)["point"]
+            return uiprobe.tap(serial, label, scope, index=index, scroll=scroll,
+                               owned_proof=owned_proof)["point"]
         except SystemExit as e:
             last = e
             time.sleep(0.6)
@@ -448,6 +545,107 @@ class Result:
 
 
 SHOTS = Path("/tmp/claude-1000/s/776382754260/scratchpad/shots")
+
+
+def _switcher_open(serial):
+    """True while the account-switcher sheet is up.
+
+    Keyed on the sheet's own furniture -- its close affordance and drag handle --
+    which exist nowhere else. NOT on "Konto auswaehlen": that is also the
+    collapsed avatar's description on the conversation list, so it is there
+    whether the sheet is open or shut, and keying on it would read every screen
+    as "sheet open".
+    """
+    xml = Path(uiprobe.snap(serial, "_switcher", shot=False)).read_text(
+        encoding="utf-8", errors="replace")
+    return "Tabelle schlie" in xml or "Ziehpunkt" in xml
+
+
+def _close_switcher(serial):
+    """Shut the account switcher, and prove it shut.
+
+    Written after this reader moved BOTH phones onto the owner's real accounts
+    on 2027-01-01. The old version tapped the close affordance and assumed it
+    landed. When the tap missed, the sheet stayed up, and a LATER tap -- the
+    next step's, or the next call's -- landed on an account row and switched
+    the account. A reader that can change what it reads is a bad reader.
+
+    So: verify, retry, and abort the run rather than return with the sheet open.
+    """
+    for _ in range(3):
+        if not _switcher_open(serial):
+            return
+        try:
+            uiprobe.tap(serial, "Tabelle schlie\u00dfen", None, index=0)
+        except SystemExit:
+            pass
+        time.sleep(1.5)
+    if _switcher_open(serial):
+        # BACK is forbidden everywhere else in this harness: from the app's top
+        # screen it quits Jami and exposes whatever is behind it, which on the
+        # owner's personal phone has included their wallet. It is safe HERE and
+        # only here because the dump just proved a modal sheet is up, and BACK
+        # dismisses that sheet instead of leaving the app.
+        uiprobe.adb(serial, "shell", "input", "keyevent", "BACK")
+        time.sleep(1.5)
+    if _switcher_open(serial):
+        raise SystemExit(
+            f"refused to continue: the account switcher is still open on {serial}. "
+            "A later tap would land on an account row and switch accounts, so this "
+            "stops here rather than risk touching the wrong one.")
+
+
+def current_account(serial):
+    """Which account is active, read from the account switcher.
+
+    The switcher lists the CURRENT account first. That is not a guess: the
+    reference client's `currentAccount` setter reorders the list, and it was
+    measured here on 2027-01-01 by switching and re-reading, across a restart,
+    in both directions.
+
+    Opens the sheet, reads it, and closes it again via [_close_switcher], which
+    PROVES the sheet shut -- see there for why that matters -- so a scenario can
+    assert the active account between steps without being left on a modal.
+
+    Returns the name, or None when the sheet could not be read. Account names
+    are the text entries between the "Konto auswählen" header and the
+    "create account" row, with fingerprints, presence words and avatar
+    initials filtered out -- those are decoration, not identity.
+    """
+    try:
+        uiprobe.tap(serial, "Konto auswählen", None, index=0)
+    except SystemExit:
+        return None
+    time.sleep(2.5)
+    xml = Path(uiprobe.snap(serial, "_account", shot=False)).read_text(
+        encoding="utf-8", errors="replace")
+    names = []
+    for m in re.finditer(r'text="([^"]*)"', xml):
+        t = m.group(1).strip()
+        if not t or re.fullmatch(r"[0-9a-f]{40}", t):
+            continue
+        if t in ("Online", "Offline", "Abwesend") or len(t) <= 2:
+            continue
+        if t.startswith("Konto auswählen") or t.startswith("Erstellen Sie"):
+            continue
+        names.append(t)
+    _close_switcher(serial)
+    return names[0] if names else None
+
+
+def shade(serial, how="open"):
+    """Open or close the notification shade.
+
+    Narrow on purpose, in the style of `airplane` and `background`: a general
+    `shell` action would let any scenario file run anything on somebody's
+    phone. Only needed because an unexpanded shade is invisible to a UI dump,
+    so a notification cannot be TAPPED without opening it first -- reading one
+    goes through jami_notifications() instead, which needs no interaction.
+    """
+    cmd = "expand-notifications" if how == "open" else "collapse"
+    subprocess.run(["adb", "-s", serial, "shell", "cmd", "statusbar", cmd],
+                   capture_output=True, text=True, timeout=30)
+    time.sleep(1.5)
 
 
 def shoot(serial, role, n, run_id):
@@ -539,6 +737,7 @@ def run(name, bind, dry=False):
         for role in sc.get("roles", []):
             logcat_clear(bind[role])
 
+    stop_run = False  # set by a failed precondition; see the `account` assertion
     for i, step in enumerate(sc["steps"], 1):
         role = step.get("role", "")
         serial = bind.get(role)
@@ -550,6 +749,13 @@ def run(name, bind, dry=False):
             # `{peer_name}` back at the operator does the opposite.
             if "label" in step:
                 what = fill(step["label"], role, bind, i)
+            elif "pattern" in step:
+                # Patterns too: `{peer_name}` inside one would otherwise print
+                # back unresolved and read as a binding that is missing when it
+                # is not, or hide one that really is. `fill` only touches
+                # `{lower_case}` placeholders, so a regex quantifier such as
+                # `\d{3}` passes through untouched.
+                what = fill(step["pattern"], role, bind, i)
             res.add(i, role, "DRY", what)
             continue
 
@@ -585,6 +791,53 @@ def run(name, bind, dry=False):
                 else:
                     res.add(i, role, "FAIL", what,
                             f"saw {seen}, wanted {step.get('count',1)}; {detail}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "account":
+                # The precondition that keeps a run off the owner's real
+                # accounts. Nothing else checks it: before this, a run started
+                # with the wrong account active would silently exercise
+                # `unitedhumans` / `peace4us` and look like a pass.
+                want = fill(step["label"], role, bind, i)
+                got = current_account(serial)
+                if got == want:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok",
+                            what, f"active account is {got!r}")
+                else:
+                    # ABORT, not just a red line. This was a real trap: the
+                    # first version only recorded the failure, and the run
+                    # carried on and created a conversation under whatever
+                    # account WAS active -- the exact thing the precondition
+                    # exists to prevent. Measured 2027-01-01.
+                    stop_run = True
+                    if got is None:
+                        # Not the same failure, and saying "wanted X, got None"
+                        # reads as the wrong account when it is really an
+                        # unreadable one: the switcher lives on the conversation
+                        # list, and the app restores its last screen. Put a
+                        # `launch` ahead of this assertion.
+                        why_not = ("could not read the account switcher (is this phone "
+                                   "on the conversation list? put a `launch` step before "
+                                   f"this one) — wanted {want!r}")
+                    else:
+                        why_not = (f"active account is {got!r}, wanted {want!r}")
+                    res.add(i, role, "FAIL", what,
+                            f"{why_not} — stopping the run rather than touching "
+                            f"the wrong account"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+            elif kind == "notification":
+                # Reads the shade rather than the app window -- see
+                # jami_notifications(). Jami's notifications only.
+                ok, detail = await_notification(
+                    serial, fill(step["pattern"], role, bind, i), step.get("within", 30))
+                if ok:
+                    res.add(i, role, "FIXED" if step.get("known_fail") else "ok", what, detail)
+                elif step.get("known_fail"):
+                    res.add(i, role, "KNOWN", what,
+                            f"{step['known_fail']} — shade held: {detail}"
+                            f"\n              shot: {shoot(serial, role, i, run_id)}")
+                else:
+                    res.add(i, role, "FAIL", what,
+                            f"no Jami notification matched; shade held: {detail}"
                             f"\n              shot: {shoot(serial, role, i, run_id)}")
             elif kind == "see":
                 if step.get("near"):
@@ -729,11 +982,20 @@ def run(name, bind, dry=False):
                 # cannot live in the scenario; it is bound per role at run time.
                 lbl = step.get("label")
                 lbl = fill(lbl, role, bind, i)
+                # `owned` is a step's proof that a DENY-listed target belongs to
+                # this run -- normally `{token}`, which is minted per run, so a
+                # conversation that already existed cannot carry it. Filled like
+                # a label, and passed only to `tap`. See uiprobe.tap().
+                owned = fill(step.get("owned"), role, bind, i)
                 step = dict(step, label=lbl)
                 if action == "wait":
                     time.sleep(float(step.get("seconds", 3)))
                 elif action == "airplane":
                     airplane(serial, step.get("state", "off"))
+                elif action == "background":
+                    background(serial, step.get("how", "home"))
+                elif action == "shade":
+                    shade(serial, step.get("how", "open"))
                 elif action == "clear_log":
                     # Open a fresh log window mid-run, so a later `log` assertion
                     # can only match something that happens AFTER this point.
@@ -752,7 +1014,7 @@ def run(name, bind, dry=False):
                 elif action == "tap":
                     tap_steady(serial, step.get("label"), step.get("scope"),
                                step.get("index"), float(step.get("timeout", 12)),
-                               bool(step.get("scroll", False)))
+                               bool(step.get("scroll", False)), owned_proof=owned)
                 else:
                     uiprobe._act(serial, action, step.get("label"),
                                  step.get("scope"), step.get("index"))
@@ -762,6 +1024,8 @@ def run(name, bind, dry=False):
             break
         except Exception as e:  # a device going away should not look like a defect
             res.add(i, role, "FAIL", what, f"{type(e).__name__}: {e}")
+            break
+        if stop_run:
             break
 
     return res.report(sc["task"])

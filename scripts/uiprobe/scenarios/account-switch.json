@@ -1,0 +1,48 @@
+{
+  "task": "Switching accounts shows that account's conversations, and none of the previous account's.",
+  "roles": ["host"],
+  "notes": [
+    "PHASE 4 of the background scenario plan. Three accounts live on this phone and there was ZERO coverage of switching between them. The teardown failure on the invitation scenario's first run was exactly this: the switcher does not exist on the chat screen, so a run ended with the wrong account active.",
+    "USES ONLY TEST ACCOUNTS. jamikmptest7a1 has one conversation (scenario-stranger); jamikmptest7a2 has none, which is what makes the leakage assertion sharp. unitedhumans is on this phone and is the owner's REAL account -- it is never switched to and never asserted on.",
+    "The `account` assertion reads the switcher, which lists the CURRENT account first. Measured on 2027-01-01 by switching and re-reading in both directions, across a restart; the reference client's currentAccount setter reorders the list the same way.",
+    "THE POINT OF THE `account` ASSERTION is bigger than this file: before it, nothing checked which account a run was using, so a scenario started against the wrong one would silently exercise the owner's real pair and look like a pass.",
+    "Always relaunch before reaching for the switcher -- it is absent on the chat screen, which is the lesson the teardown bug taught. Never BACK out of the top screen: that quits Jami and exposes whatever is behind it.",
+    "Ends by switching back to jamikmptest7a1, the account the other scenarios expect, so a run does not leave the phone in a state that makes the NEXT run fail."
+  ],
+  "steps": [
+    {"role": "host", "do": "launch", "label": "jami"},
+    {"role": "host", "do": "wait", "seconds": 14},
+
+    {"role": "host", "do": "tap", "label": "Konto auswählen", "timeout": 15},
+    {"role": "host", "do": "tap", "label": "jamikmptest7a1", "timeout": 15},
+    {"role": "host", "do": "wait", "seconds": 10},
+    {"role": "host", "assert": "account", "label": "jamikmptest7a1",
+     "why": "the switch actually took. Asserted on identity, not on what happens to be listed"},
+    {"role": "host", "assert": "see", "label": "scenario-stranger", "within": 25,
+     "why": "and this account's own conversation is there"},
+
+    {"role": "host", "do": "launch", "label": "jami", "why": "relaunch rather than trust the screen; the switcher is absent on the chat screen"},
+    {"role": "host", "do": "wait", "seconds": 14},
+    {"role": "host", "assert": "account", "label": "jamikmptest7a1",
+     "why": "the choice survives a restart -- an account that silently reverts would make every later run test the wrong identity"},
+
+    {"role": "host", "do": "tap", "label": "Konto auswählen", "timeout": 15},
+    {"role": "host", "do": "tap", "label": "jamikmptest7a2", "timeout": 15},
+    {"role": "host", "do": "wait", "seconds": 10},
+    {"role": "host", "assert": "account", "label": "jamikmptest7a2"},
+    {"role": "host", "assert": "absent", "label": "scenario-stranger",
+     "why": "THE REAL CLAIM: no leakage. The previous account's conversation must be GONE, not merely pushed down the list -- a stale row here is the failure mode worth catching"},
+
+    {"role": "host", "do": "launch", "label": "jami"},
+    {"role": "host", "do": "wait", "seconds": 14},
+    {"role": "host", "assert": "account", "label": "jamikmptest7a2"},
+    {"role": "host", "assert": "absent", "label": "scenario-stranger",
+     "why": "and no leakage after a restart either, where a cached list would show up"},
+
+    {"role": "host", "do": "tap", "label": "Konto auswählen", "timeout": 15},
+    {"role": "host", "do": "tap", "label": "jamikmptest7a1", "timeout": 15},
+    {"role": "host", "do": "wait", "seconds": 8},
+    {"role": "host", "assert": "account", "label": "jamikmptest7a1",
+     "why": "teardown: leave the phone on the account the other scenarios expect, and prove it rather than hope"}
+  ]
+}

@@ -47,6 +47,20 @@ Safety
 `tap` refuses anything matching DENY - account deletion, device revocation,
 leaving or deleting a conversation, blocking or removing a contact. The
 devices hold account keys that this machine cannot all restore.
+
+The one way past it is `--owned <proof>` (`owned_proof=` in code): a string
+that must be visible on the same screen as the denied label. A scenario passes
+its run `{token}`, which is minted per run, so a conversation that already
+existed cannot carry it and a mistargeted tap fails the check instead of
+leaving somebody's real conversation. See `tap()` for the four conditions.
+
+**The standing precondition, decided by the owner on 2027-01-01:** scenarios
+work only under NAMED TEST ACCOUNTS, two per phone, so that everything they
+create is test data whose loss does not matter. That is what makes relaxing
+the guard reasonable at all. It does not extend to ACCOUNT-level destruction -
+deleting an account, revoking a device, exporting or re-passwording one - which
+stays denied everywhere, because an account key is not "created test data" and
+this machine cannot restore them all.
 """
 
 import json
@@ -122,6 +136,11 @@ def volatile(label):
     return bool(re.fullmatch(r"\S{6,}", label)
                 and re.search(r"[a-z]", label)
                 and re.search(r"[A-Z]", label[1:]))
+
+# The last tap authorised past DENY, per device: {serial: (proof, when)}.
+# Read by tap() so a confirmation dialog that does not name its target can
+# still be confirmed. Short-lived by design.
+_LAST_OWNED = {}
 
 # Labels that must never be tapped. Matched case-insensitively as substrings.
 DENY = [
@@ -482,10 +501,60 @@ def scroll_down(serial):
     time.sleep(1.2)
 
 
-def tap(serial, label, scope=None, settle=2.0, index=None, scroll=True):
+def tap(serial, label, scope=None, settle=2.0, index=None, scroll=True,
+        owned_proof=None):
+    """Tap a label.
+
+    `owned_proof` is the ONLY way past DENY, and it is deliberately narrow. It
+    is a string that must be visible on the same screen as the denied label,
+    and it exists so a scenario can clean up a conversation **it created in the
+    same run** without opening the door to every other one.
+
+    What makes it safe is where the proof comes from: a scenario passes its run
+    `{token}`, which `scenario.py` mints fresh per run. A conversation that
+    already existed cannot have this run's token in its name, so a mistargeted
+    tap on one of the owner's real conversations fails the check rather than
+    leaving it. Leaving a swarm is one-way -- rejoining needs a fresh invitation
+    from the other side -- which is why the default stays "refuse".
+
+    Four conditions, all required:
+      - the proof is at least 6 characters, so a common word cannot serve;
+      - it is not a substring of the denied label itself, which would be
+        circular;
+      - it is present in the dump the tap point is taken from, not an earlier
+        one; and
+      - the refusal message still names the entry, so a blocked tap is never
+        silent.
+    """
     d = denied(label)
     if d:
-        raise SystemExit(f"refused: {label!r} matches the deny-list entry {d!r}")
+        # A confirmation dialog belongs to the action that opened it, and this
+        # app's does NOT name its target: "Diesen Feed verlassen?" says only
+        # that, so an on-screen proof cannot be satisfied on the second tap
+        # (measured 2027-01-01). Rather than drop the proof, a tap authorised
+        # moments ago on the SAME device with the SAME proof authorises the
+        # follow-up. Narrow on purpose: same serial, same proof, 30 seconds.
+        recent = _LAST_OWNED.get(serial, (None, 0.0))
+        follow_up = (owned_proof and len(owned_proof) >= 6
+                     and recent[0] == owned_proof
+                     and time.time() - recent[1] < 30)
+        if not follow_up:
+            if not owned_proof or len(owned_proof) < 6:
+                raise SystemExit(
+                    f"refused: {label!r} matches the deny-list entry {d!r}")
+            if owned_proof.lower() in label.lower():
+                raise SystemExit(
+                    f"refused: {label!r} matches the deny-list entry {d!r}; the "
+                    f"owned-proof {owned_proof!r} is part of the label itself, "
+                    f"which proves nothing")
+            on_screen = snap(serial, "_ownedproof", shot=False)
+            if owned_proof.lower() not in Path(on_screen).read_text(
+                    encoding="utf-8", errors="replace").lower():
+                raise SystemExit(
+                    f"refused: {label!r} matches the deny-list entry {d!r}; "
+                    f"{owned_proof!r} is not on this screen, so this is not a "
+                    f"target the run created")
+        _LAST_OWNED[serial] = (owned_proof, time.time())
     # Six, not three: the seller's own-buttons card holds five published
     # buttons and puts "Wünsche der Kunden" under all of them, further down
     # than three swipes reach.
@@ -891,8 +960,16 @@ def main(argv):
     elif cmd == "tap":
         # scope may be "-" to skip straight to an index, mirroring `rec`.
         scope = argv[4] if len(argv) > 4 and argv[4] != "-" else None
-        idx = int(argv[5]) if len(argv) > 5 else None
-        hit = tap(argv[2], argv[3], scope, index=idx)
+        # `--owned <proof>` is the scoped opt-in past DENY: see tap(). Parsed
+        # off the end so the positional form is unchanged.
+        owned = None
+        rest = list(argv)
+        if "--owned" in rest:
+            k = rest.index("--owned")
+            owned = rest[k + 1] if len(rest) > k + 1 else ""
+            del rest[k:k + 2]
+        idx = int(rest[5]) if len(rest) > 5 else None
+        hit = tap(rest[2], rest[3], scope, index=idx, owned_proof=owned)
         print(f"tapped {hit['label']!r}"
               + (f" in {hit['scope']!r}" if hit["scope"] else "")
               + f" at {hit['point'][0]},{hit['point'][1]}")

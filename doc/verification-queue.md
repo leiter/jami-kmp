@@ -840,6 +840,612 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A21 — FIXED: the details screen now says which kind of conversation it is (2027-01-01)
+
+Asked for by the owner. Device-verified on all three kinds.
+
+A conversation's details screen showed its kind only in a `DetailRow` far down the page — and for a
+**feed it showed nothing at all**: `Conversation.Mode.Feed` had no branch in the type mapping
+(`ContactDetailsViewModel.kt:283`) and fell through to `else -> ""`. The one kind whose nature most
+needs stating, since it decides whether you can post at all, was the blank one.
+
+Two changes. The mapping gains its missing `Mode.Feed` branch, with a new
+`conversation_type_feed` (en + de; the word is the same in German, and "Feeds" is already on the
+untranslatable list). And the header carries a coarse kind label in the same muted secondary line as
+the registered username — feed before group, because a feed *is* a group and `isGroup` cannot tell
+them apart. The precise mode stays in its row below ("Group (invite only)" and the rest); the header
+answers "what am I looking at".
+
+Not a badge or a chip on purpose: it adds a fact without competing with the name above it.
+
+Verified on the Pixel 7a, each id checked so the right screen was being read:
+
+| conversation | header reads |
+|---|---|
+| `permfeed`, `9a51fa4a…` | **Feed** |
+| group, `a8065efd…` | **Gruppe** |
+| 1:1, `a5abce69…` | **Privat** |
+
+All three carry the display name "scenario-stranger", which is the ambiguity this removes: name,
+avatar and member list looked identical across a feed, a group and a 1:1 with the same peer.
+`:shared:desktopTest` green.
+
+#### A harness fragility found while verifying, NOT a product defect
+
+Those same three conversations made `backgrounded-message`'s `tap {peer_name}` ambiguous: the group
+sorts above the 1:1 and carries the same label, so the last run sent its message into the **group**
+while claiming to test the 1:1. It passed — the token round-trip works in either — which is the
+problem: **a passing scenario was exercising the wrong conversation.** The run is only as specific
+as its labels, and a test fixture named after a peer destroys that specificity. Either the scenario
+must pin the conversation (by id, or by a row that names its kind) or the group must be renamed.
+**Open**, and worth settling before trusting that scenario's next green.
+
+---
+
+### A20 — FIXED: the add-member gate, the switcher reader, and how a feed member gets back in (2027-01-01)
+
+Three things, all device-verified on the test accounts. Follows A19, which found them.
+
+#### 1. The add-member gate (FIXED, watched on both sides)
+
+`ConversationDetailsScreen.kt` read `if (isAdmin && canAddMember)`, which made the daemon's
+separate `addMember` grant unreachable by anyone but an admin. Now `if (isGroup && canAddMember)`:
+permission plus group-ness, matching the reference (`ConversationDetailsActivity.kt:279`, which
+adds `vm.isGroup()` and no role). `isGroup` is true for feeds and false for 1:1, which is exactly
+upstream's `isGroup()`.
+
+Built, installed on both phones, and all three cases watched:
+
+| | before | after |
+|---|---|---|
+| group **member** (holds `addMember`) | hidden | **shown** |
+| group **admin** | shown | shown |
+| **1:1** swarm | hidden | hidden |
+
+The before/after is a fair comparison: "Gruppe verlassen", the same card's last row, was visible in
+both dumps, so the button's absence beforehand was not a scroll artefact. A feed member still sees
+nothing, correctly — the daemon withholds the permission there.
+
+Re-adding a **banned** member is untouched and stays admin-only: separate path, routed to the unban
+vote.
+
+No unit test. The gate is a condition inside a private composable, and a ViewModel test cannot reach
+it; the device check is the real evidence and is recorded here instead of a green test that proves
+less.
+
+#### 2. How a former feed member regains membership (MEASURED, full cycle)
+
+The owner's question, answered end to end rather than from the call surface. `scenario-stranger`
+left `permfeed`, the feed's admin re-added them by Jami-ID, and they accepted:
+
+- left: feed gone from the list, still gone after a restart
+- admin's `Mitglied hinzufügen` → `ConversationRequestReceived: 9a51fa4a…` on the former member
+- it appears as an ordinary request, `Anfragen (1)`, titled with the feed's name
+- accepted: feed back in the list, **survives a restart**, permissions identical to before
+  (`textReply, fileReply, reaction, edit, delete, deleteFile`)
+
+So **re-adding someone whose role is `LEFT` works like a first invitation.** It was not obvious: the
+reference routes `addMember` on a *banned* member to an unban vote, so `LEFT` could have behaved the
+same way and silently done nothing.
+
+**The admin is the only route.** A feed member has no `addMember`, there is no join-by-id in the
+daemon, and the feed's Jami-ID and QR code — both offered on its details screen — cannot be used to
+get back in. A leaver must ask the admin out of band. Where no reachable admin exists (a sole-member
+feed, e.g. `probe-leave-01`, or what `leave-feed.json` creates) there is **no way back at all**, and
+the leave dialog still calls this "removes the feed from your conversation list". That wording
+remains **open**.
+
+#### 3. The switcher reader can no longer move accounts (FIXED)
+
+The A19 drift. `current_account()` tapped the sheet's close affordance and assumed it landed; a
+missed tap left the sheet up and a later tap selected an account. Now `_close_switcher()` verifies
+with `_switcher_open()`, retries three times, then — only because a dump has just proved a modal
+sheet is up, which is the one place BACK is safe — presses BACK, and raises `SystemExit` rather than
+return with the sheet open. `_switcher_open()` keys on the sheet's own furniture ("Tabelle
+schließen", "Ziehpunkt"), **not** on "Konto auswählen", which is also the collapsed avatar's
+description and would read every screen as open.
+
+Watched: three consecutive reads on the host, same account each time, sheet proven shut, no drift.
+
+#### 4. Restart before reading (owner's rule, applied)
+
+The first test of the fixed reader returned `None` on both phones — they were still deep in a
+details screen, where no switcher exists. The owner's rule: **restart the app before a scenario
+unless the step relies on the state the previous one produced.**
+
+Four scenarios asserted `{account}` *before* launching, so the precondition read a restored screen;
+`backgrounded-incoming-call` had **no launch at all**. All four now launch first. The failure also
+read misleadingly — "active account is None, wanted X" looks like the wrong account — so the abort
+now distinguishes an unreadable switcher from a wrong one and names the missing `launch`.
+
+Re-run after the reordering: `leave-feed` passes, `backgrounded-message` passes, all four dry-run
+clean.
+
+---
+
+### A19 — MEASURED: what a feed grants a member, and a live add-member bug in groups (2027-01-01)
+
+Not a scenario. An experiment run on two phones to answer a design question with evidence instead
+of reasoning: **can an ordinary member invite someone?** Asked because the owner wants a former feed
+participant re-invitable by a member. Test accounts only (`jamikmptest7a1` host, `scenario-stranger`
+peer); `unitedhumans` and `peace4us` were never used.
+
+Method: create the conversation on the host, add the peer by Jami-ID, accept on the peer, and read
+`onSwarmLoaded: <id> messages=N permissions=[...]` **on each side**. The daemon reports the
+permissions that apply to *that* account, so the two logs are the admin's and the member's views of
+the same conversation.
+
+#### The four measurements
+
+| | permissions the daemon reports |
+|---|---|
+| feed, **admin** | text, textReply, file, fileReply, reaction, edit, delete, deleteFile, **addMember**, banUnbanMember, updateProfile |
+| feed, **member** | textReply, fileReply, reaction, edit, delete, deleteFile |
+| group, **member** | text, textReply, file, fileReply, reaction, hostConference, edit, delete, deleteFile, createDocument, deleteDocument, **leave**, **addMember** |
+
+Feed ids `9a51fa4a…` (permfeed), group id `a8065efd…`.
+
+#### What it settles
+
+1. **A feed member cannot invite anyone.** No `addMember`. The owner's goal — a member re-inviting
+   someone who left — is **not reachable from the client**; it needs the daemon to grant the
+   permission. Our UI gate is irrelevant to it.
+2. **A feed member cannot post, only reply.** `text` is absent, `textReply` present. That is the
+   announcement model, enforced by the daemon rather than by us, and worth knowing before anyone
+   "fixes" a feed member's missing composer.
+3. **A group member *does* get `addMember`** — and our client hides the action anyway. Watched on
+   the peer: holding the permission, the member's group details offered only "Gruppe verlassen",
+   no "Mitglied hinzufügen". Cause is `ConversationDetailsScreen.kt:1060`, `if (isAdmin &&
+   canAddMember)`. Upstream gates on the permission alone
+   (`ConversationDetailsActivity.kt:279`), and combines with role only where it belongs
+   (`isUserGroupAdmin() && canUpdateProfile()`). So this is ours, it is live, and it is a one-line
+   divergence. **Not yet fixed — the owner has not decided.**
+4. **Why `be83b439` made feeds unleavable, now with the measurement.** A feed reports **no `leave`
+   permission at all**, in either view; a group member's list contains it. Gating
+   `removeConversation` on `leave` therefore denied it for exactly feeds — which is what happened.
+   The fix was right for the right reason, and there is now evidence rather than inference.
+
+Also observed: the add-member dialog takes a typed **Jami-ID**, not a contact picker, and the feed
+invitation arrives as an ordinary request, listed by the conversation's title.
+
+#### A drift worth more than the experiment
+
+Before starting, both phones had drifted onto the owner's **real** accounts — the 7a on
+`unitedhumans`, the Pixel 2 on `peace4us`. No scenario had run against them (every one carries the
+`{account}` precondition from A18, which is what made the drift visible), but the cause is mine:
+`current_account()` opens the account switcher and closes it with a tap, and when that close tap
+misses, the sheet stays open and a **later** tap lands on an account row. A reader that can change
+what it reads is a bad reader. It needs to dismiss without tapping a list, or verify the sheet
+closed. **Open.**
+
+---
+
+### A18 — PASSES: account switching, and the precondition that keeps runs off the real accounts (2027-01-01)
+
+Phase 4, passed first run and on repeat. `scripts/uiprobe/scenarios/account-switch.json`, plus a new
+`account` assertion that is worth more than the scenario it came from.
+
+#### The scenario
+
+Three accounts live on the Pixel 7a and there was **zero** coverage of switching between them. The
+teardown failure on the invitation scenario's first run was exactly this: the switcher does not
+exist on the chat screen, so a run ended with the wrong account active.
+
+It switches to `jamikmptest7a1`, asserts the identity and that account's own conversation, relaunches
+and asserts the choice survived, switches to `jamikmptest7a2`, and asserts `scenario-stranger` is
+**absent** — the previous account's row must be gone, not merely pushed down the list — including
+after a restart, where a cached list would show up. It ends by switching back to `jamikmptest7a1`,
+the account the other scenarios expect, and proving it rather than hoping.
+
+Only test accounts are used. `unitedhumans` sits on the same phone and is never switched to and
+never asserted on.
+
+#### The `account` assertion, and why it matters beyond Phase 4
+
+Before it, **nothing checked which account a run was using.** A scenario started against the wrong
+active account exercised the owner's real `unitedhumans` / `peace4us` pair and looked like a pass.
+It is now the first step of `backgrounded-message`, `backgrounded-message-killed`,
+`backgrounded-incoming-call` and `leave-feed`, via `--<role>-account`.
+
+It reads the switcher, which lists the **current account first** — measured by switching and
+re-reading in both directions, across a restart, not assumed; the reference client's
+`currentAccount` setter reorders the list the same way.
+
+Refuses in both directions, both watched: with no `--host-account` the run stops before a device is
+touched (`step 1 needs 'account' on host`); with the wrong name it fails at step 1.
+
+#### A trap in the first version of it, found by checking rather than trusting the message
+
+The first version only **recorded** the failure and the run **carried on** — it created a feed under
+whatever account happened to be active, which is the exact thing the precondition exists to prevent.
+The message even read "so this stops here", which was simply untrue. The runner records assertion
+failures and continues by design; only `SystemExit` broke the loop. A failed `account` precondition
+now sets `stop_run` and breaks.
+
+Worth generalising: **a precondition that does not abort is not a precondition.** If another one is
+added, check that it stops the run, and check it by running it against a deliberately wrong value —
+the message is not evidence.
+
+---
+
+### A17 — PASSES: a feed can be left, and the test accounts now carry the scenarios (2027-01-01)
+
+Phase 3's feed half, three runs of three. `scripts/uiprobe/scenarios/leave-feed.json` — the
+regression guard for `be83b439`, which once made feeds permanently unleavable by gating
+`removeConversation` on a `leave` permission the reference client has no concept of.
+
+The scenario creates the feed it leaves, named with the run's `{token}`, so it consumes no fixture
+and leaves nothing behind. It creates, opens Unterhaltungsdetails, leaves through both taps, then
+**restarts the app** and asserts the feed is still gone — a feed that reappears after a restart was
+never left, which is exactly what the regression did.
+
+#### The allow branch is now verified on hardware (it was not, in A15)
+
+Both `Feed verlassen` taps go through `owned`, the scoped opt-in past the deny-list, and the guard
+was watched refusing and allowing in the same session: no proof → refused; a proof not on screen →
+refused; the proof on screen → allowed.
+
+**One real gap in the mechanism, found by hitting it.** The confirm dialog **does not name its
+target** — it says only "Diesen Feed verlassen?" — so an on-screen proof is *unsatisfiable on any
+confirmation*. Rather than weaken the proof, a tap authorised moments ago on the same device with
+the same proof now authorises the follow-up: same serial, same proof, 30 seconds. A confirmation
+belongs to the action that opened it, so this adds no reach that the first tap did not already
+have. Note it is per-process, so two separate `uiprobe.py` CLI calls will not chain — inside a
+scenario run, which is one process, they do.
+
+#### The test accounts now carry the scenarios
+
+`jamikmptest7a1` (Pixel 7a) and `scenario-stranger` (Pixel 2) were made contacts by hand, and
+**Phase 2 was re-run entirely under them and passed** — notification `jamikmptest7a1 | bg-5a6c36`,
+conversation `e3a39c49a321abdd:swarm:…`. Invoke with:
+
+    --host-peer-name scenario-stranger --peer-peer-name jamikmptest7a1
+
+**Precondition, and not yet enforced by the runner:** the right account must already be active on
+each phone. Nothing checks it, so a run against the wrong active account would silently test the
+owner's real pair. Phase 4 is account switching and is the place to fix that.
+
+**Still to repoint:** the other scenarios in `scripts/uiprobe/scenarios/` still default to
+`unitedhumans` ↔ `peace4us` in their invocation.
+
+#### The 1:1 half of Phase 3 is NOT done
+
+Leaving a 1:1 and then `removeContact` — with the documented twist that `removeConversation` leaves
+a 1:1 and the daemon starts a replacement, so the row comes back, and only `removeContact` makes it
+go for good. It is now unblocked (the mechanism works, and the test accounts make it safe), but it
+consumes the `jamikmptest7a1` ↔ `scenario-stranger` contact, which Phase 2 currently depends on.
+Re-pairing is cheap — search the name, send, accept — but it should be a deliberate step, not a
+side effect.
+
+---
+
+### A16 — TWO DEFECTS in account creation and settings, found while preparing test accounts (2027-01-01)
+
+Both found while creating the two named test accounts the owner asked for on the Pixel 7a, and both
+verified by a test that tells the two possible causes apart rather than by reasoning.
+
+#### 1. A username chosen during account creation is never registered
+
+The create screen offers "Benutzernamen wählen", checks the name against the name server and shows
+**"Verfügbar"** — and then creates an account with **no registered name**. Account settings reads
+"Kein registrierter Benutzername" afterwards.
+
+**How it was established, rather than assumed:** the same name was typed again in the settings
+dialog. A name that the creation flow *had* registered would come back "already taken" (state 3 —
+see `reference_name_registration_codes`); it came back **"verfügbar"**, so it was never registered
+at all. Registering it from account settings then worked first time.
+
+So the capability is fine and only the creation path drops it. The user-visible damage is that
+somebody who types a username while creating an account believes they own it, and they do not —
+anyone can take it afterwards.
+
+#### 2. Account settings shows the PREVIOUS account's state after a switch
+
+Immediately after creating an account, the settings screen rendered `unitedhumans`'s details while
+the new account was active. The visible symptom: the register-name dialog showed a **password
+field** and kept its confirm button disabled, because `state.hasPassword` was the old account's.
+The new account has no password, so the dialog demanded one that does not exist and **name
+registration was impossible**.
+
+`hasPassword` comes from the daemon detail `ACCOUNT_ARCHIVE_HAS_PASSWORD`
+(`AccountSettingsViewModel.kt:452`), and the dialog's own logic is correct —
+`enabled = canConfirm && (!state.hasPassword || password.isNotEmpty())`,
+`AccountSettingsScreen.kt:1406`. The fault is that the screen is not reloaded for the new account.
+
+**Ruled out by comparison:** `scenario-stranger`, a known passwordless account on the Pixel 2, shows
+no password field in the same dialog, so the flag is read correctly in general. **Ruled out as a
+display lag:** after a force-stop and relaunch the field was gone and registration worked.
+
+It is plausibly the same family as the open note in `project_auth_on_account_switch` — the lock is
+not re-checked on account change either — but that is a resemblance, not a shared root cause, and
+is not claimed as one.
+
+---
+
+### A15 — RESOLVED (see A17): Phase 3 was blocked on a safety decision (2027-01-01)
+
+Phase 3 of the background scenario plan is leaving a conversation and leaving a feed --- the
+`be83b439` regression guard, since gating `removeConversation` on a `leave` permission once made
+feeds permanently unleavable. **The flow is fully discovered and the scenario cannot be run**, for a
+good reason.
+
+#### The flow, measured on the Pixel 7a
+
+    create:  Suchen oder hinzufügen → Neuer Feed → Feed-Name → Feed erstellen
+    leave:   the feed → Weitere Optionen → Unterhaltungsdetails → Feed verlassen
+
+Worth writing down: **leave is not in the conversation's options menu.** That menu holds only
+Unterhaltungsdetails, Unterhaltung durchsuchen, Geteilte Medien and Verlauf leeren. Leaving is one
+level deeper, in the details screen.
+
+#### Why it stops there
+
+`uiprobe.tap` refuses the tap:
+
+    refused: 'Feed verlassen' matches the deny-list entry 'verlassen'
+
+`uiprobe.py`'s `DENY` list blocks exactly what Phase 3 needs --- `verlassen`, `kontakt löschen`,
+`unterhaltung löschen` --- and its reasoning is sound: *"Leaving a swarm is one-way: rejoining needs
+a fresh invitation from the other side."* Today's A13 work is a reminder of how true that is. The
+scenario runner calls `uiprobe.tap`, so it is bound by the same list; the guard is consistent, which
+is how it should be.
+
+**This is the owner's decision, not the agent's.** Weakening a destructive-action guard on somebody
+else's phones is not a judgement call to make quietly. The options, with the recommendation first:
+
+1. **A scoped opt-in**: a scenario may tap a denied label only when it names the exact target AND
+   that target is one the scenario itself created in the same run (e.g. a feed whose name carries
+   the run's `{token}`). The guard keeps protecting every pre-existing conversation, including the
+   owner's real ones, while a self-made fixture can be cleaned up. Most work, least risk.
+2. **Leave the guard alone and drop the destructive half of Phase 3.** The feed-leave regression
+   (`be83b439`) then stays covered only by unit tests.
+3. Remove the entries. Not recommended: the deny-list is the only thing standing between a
+   mistargeted tap and a conversation that needs the other side to re-invite.
+
+#### RESOLVED as a decision: the scoped opt-in, and the standing precondition
+
+The owner chose the scoped opt-in, and then improved on it: **scenarios work only under named test
+accounts, two per phone, so everything they create is test data whose loss does not matter.** That
+precondition is what makes relaxing the guard reasonable; the opt-in is the mechanism.
+
+`uiprobe.tap` now takes `--owned <proof>` / `owned_proof=`: a string that must be visible on the
+same screen as the denied label. A scenario passes its run `{token}`, minted per run, so a
+conversation that already existed cannot carry it. Four conditions, all required: at least 6
+characters, not a substring of the label itself, present in the dump the tap point is taken from,
+and the refusal still names the deny-list entry so a blocked tap is never silent.
+
+**Account-level destruction stays denied everywhere** — deleting an account, revoking a device,
+exporting or re-passwording one. An account key is not "created test data", and this machine cannot
+restore them all.
+
+Verified on device: the default still refuses, and a proof that is *not* on screen refuses with
+`'zzzz-not-on-this-screen' is not on this screen, so this is not a target the run created`.
+**The positive path is NOT yet verified** — the navigation to the feed's details screen kept
+failing for an unrelated reason (the last row's computed tap point falls inside the gesture-nav
+area, where the system swallows it), so the allow branch has never actually fired on hardware. Do
+not treat it as working until it has.
+
+#### The account inventory the precondition needs (measured 2027-01-01)
+
+| phone | accounts |
+|---|---|
+| Pixel 7a `37281JEHN03065` | `unitedhumans` (`66d57f55…`) — **one only** |
+| Pixel 2 `FA7AJ1A06417` | `peace4us` (`d9f8c7f0…`), `scenario-stranger`, `J2` — **three** |
+
+So the rule is not yet satisfiable as written: **the Pixel 7a needs a second named test account**
+before "two per phone" holds, and the Pixel 2 has one spare to designate or retire.
+
+#### A loose end the agent created, and cannot clean up
+
+Discovering the flow meant creating a feed. **`probe-leave-01` now exists on the Pixel 7a
+(`0d2ae791860cd305211ee6d3a8c79fe1f1734b71`) and the agent cannot remove it**, because removing it
+is exactly what the deny-list forbids. It is empty and harmless, but it is litter, and it is named
+here so it is not mistaken later for a real conversation. Removing it by hand takes the flow above.
+
+#### An unverified observation, recorded as unverified
+
+`probe-leave-01` appears in the **Alle** list but under **neither Feeds nor Gruppen**, while its own
+details screen calls it a feed and offers "Feed verlassen". The filters read
+`ConversationsViewModel.kt:487-488` --- `GROUPS -> isGroup && !isFeed`, `FEEDS -> isFeed` --- and
+`Conversation.isFeed` is `mode == Mode.Feed`, so a conversation in neither bucket has a mode that is
+neither Feed nor group-shaped. `supportsFeedCreation` is `true` on Android and
+`startFeedConversation` is wired, so it is not a missing daemon capability.
+
+**This is not yet a defect claim.** The conversation's actual mode was not read, and a freshly
+created feed with one member may simply not be group-shaped yet. Establish the mode before calling
+it a bug --- three root causes were guessed wrong on 2027-01-01 by reasoning one step past the
+evidence.
+
+---
+
+### A14 — PASSES: a message reaches a backgrounded phone, and its notification opens the chat (2027-01-01)
+
+**Phase 2 of the background scenario plan. It passed first time, three runs of three.** That is a
+result, not a wasted session: the path had never been watched run. Every message scenario before it
+had both apps in the **foreground**, where the notification code is never reached at all.
+
+`scripts/uiprobe/scenarios/backgrounded-message.json`, with
+`backgrounded-message-killed.json` as the swipe variant.
+
+What is now proven on hardware, peer on the home screen:
+
+```
+Showing individual text notification for conversation: 6705bac9…:swarm:4078a673…
+shade held:  unitedhumans | bg-215f7d
+tap → that conversation opens, with the message in it, under the right peer's name
+```
+
+The run's `{token}` is carried all the way into the shade, so a pass cannot come from a leftover
+notification of an earlier run. `Message notifications disabled in settings` is pinned absent,
+because that branch suppresses everything silently and would otherwise be chased as a delivery or
+push problem.
+
+**Deliberately not tested: push.** This exercises the **daemon-alive** path — `JamiSyncService`
+keeps the daemon up as a foreground service, and that is what delivers here. Push is a known,
+understood gap (the DHT proxy sends it; a custom `google-services.json` never receives one), so a
+push assertion would fail for a reason already understood and teach nothing. The scenario notes say
+so, because otherwise someone will later "fix" a deliberate omission.
+
+**The swipe variant does not yet test a dead process, and says so.** `am kill` is refused while the
+foreground service runs, and the runner prints `still running as pid … — a foreground service keeps
+it alive, so this is the HOME case, not a swipe`. That is the honest outcome rather than a second
+pass the file did not earn — and it reflects reality, since a user's swipe also leaves a foreground
+service running. A genuinely dead process is only reachable with `force-stop`, which lands squarely
+in the push gap above and is therefore out of scope.
+
+#### Runner work this needed
+
+- **A `notification` assertion that reads the shade.** `see` cannot: a UI dump does not include the
+  notification shade unless it is expanded, which is the trap that cost Phase 1 a run (A13). Its
+  package filter is **hard-coded in the runner and deliberately not settable from a scenario file**
+  — an unscoped `dumpsys notification` prints every app's notifications, and one run of it put the
+  owner's unrelated personal notifications on screen.
+- **A narrow `shade` action** (open | close), in the style of `airplane` and `background`, because a
+  notification cannot be *tapped* while the shade is closed. Reading one needs no interaction.
+- **The dry run now resolves `pattern` as well as `label`.** It printed `bg-{token}` back
+  unresolved, which reads as a missing binding when there is none — and would hide one that is.
+
+#### Three scenario-authoring traps, each costing a run
+
+`launch` needs `"label": "jami"`; `type` takes `label`, not `text`; and a tap on a conversation row
+wants `index`, `scroll` and `timeout` like the proven `message-roundtrip.json`. Copy the nearest
+working scenario rather than writing steps from the docstring.
+
+---
+
+### A13 — OPEN: an incoming call can reach a backgrounded phone and notify nobody (2027-01-01)
+
+**Bisected to before this session: not a regression.** See the experiment below.
+
+**Found by Phase 1 of the background scenario plan, on its first run** --- which is what a discovery
+scenario is for. `scripts/uiprobe/scenarios/backgrounded-incoming-call.json`. The defect is marked
+`known_fail` there rather than removed: weakened, the suite would silently bless a phone that does
+not ring.
+
+**Why nothing caught this before:** every call scenario until now had both apps in the
+**foreground**, the least realistic configuration there is. `setFullScreenIntent` and
+`CATEGORY_CALL` had never been exercised by any test or scenario, and when a backgrounded phone
+fails to ring it fails *silently* --- no crash, no error, just a call nobody hears.
+
+#### What is established
+
+On a failing run the peer's daemon takes the call and the app never notifies:
+
+```
+16:35:49  CallService:       onCallStateChanged: callId=1143280824741788 state=INCOMING
+16:35:49  CallService:       onCallStateChanged: creating 1143280824741788 as INCOMING
+16:35:49  CallService:       onIncomingCall: callId=… from=66d57f55…@ring.dht
+16:35:49  ConversationFacade: onCallStateChange: … status=CONNECTING isIncoming=true incomingCall=false
+16:35:49  ConversationFacade: onCallStateChange: … status=INACTIVE   isIncoming=true incomingCall=false
+            ← nothing for thirty seconds
+16:36:19  CallService:       onCallStateChanged: … state=BUSY code=0
+16:36:19  CallService:       onCallStateChanged: … state=OVER code=486
+```
+
+`ConversationFacade.onCallStateChange` decides with
+`val incomingCall = newState == CallStatus.RINGING && call.isIncoming`. On a failing run it
+**never observes RINGING** --- CONNECTING, CONNECTING, INACTIVE, INACTIVE, then BUSY and OVER --- so
+`incomingCall` is false every time, no notification is built, and the call dies as BUSY/486 with the
+user never knowing it came.
+
+**It is intermittent.** Three consecutive attempts: notified, nothing at all, notified.
+
+#### What was ruled out, by checking rather than assuming
+
+- **Not introduced by this session's notification work.** The owner asked directly. That commit
+  (`1e0a51cf`) only added `updateGroupCallNotification` inside `onActiveCallsChanged`; it never
+  touched `onCallStateChange`. `git log -S` dates the `RINGING` condition to the **first commit** of
+  the shared library.
+- **Not a divergence from the reference.** Upstream's condition is identical
+  (`libjamiclient/ConversationFacade.kt:607`), and so is the state mapping --- both map
+  `"INCOMING", "RINGING" -> RINGING`, so `state=INCOMING` in our log is the raw daemon string being
+  printed, not the mapped enum.
+- **Not the settings guard.** `Call notifications disabled in settings` never appears; the scenario
+  pins its absence on purpose, because that branch suppresses everything and would otherwise be
+  chased as a platform or DHT problem.
+
+#### The regression experiment (2027-01-01) --- it is NOT ours
+
+The owner asked to settle it by bisection rather than by reading code: check out a commit from the
+day before, build it, and run the same scenario. Done with a **worktree** at `03d622c4`
+(2026-12-31, the last commit before this session's work), so the working tree was never disturbed.
+
+Result, three runs each, same phones, same scenario:
+
+| | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| `03d622c4` (2026-12-31, before today) | notified | **nothing** | notified |
+| `bc48dee1` (today) | notified | **nothing** | notified |
+
+**Identical.** The defect is not a regression from this session's notification work, which confirms
+by measurement what `git log -S` said by inspection.
+
+**A lead worth following: both builds failed on run 2, not at random.** Three-of-three is far too
+small to call it deterministic, but it points at state left behind by the *previous* call in the
+same app session rather than at a thread race, and that is a sharper hypothesis than the one below.
+Test it by varying the order: a cold start before every call, and two calls in a row without one.
+
+Two traps met while running it, both worth knowing:
+
+- **The worktree APK would not install** --- `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. The shared
+  `android-app/debug.keystore` is gitignored, so the worktree fell back to `~/.android/debug.keystore`
+  and signed with a different key. `android-app/build.gradle.kts:108` warns about exactly this.
+  Copy the keystore into the worktree; **never** uninstall to force it, which would destroy the
+  accounts on the phone.
+- **It then started but had no daemon** --- `dlopen failed: library "libc++_shared.so" not found`.
+  Both `jniLibs/arm64-v8a/*.so` are gitignored, not just `libjami-core-jni.so`. Copy the whole
+  directory. The SWIG bindings matched (712/712) in both trees, so that pairing was never at issue.
+
+#### Two assertion bugs of mine, found the same day
+
+Both made the scenario lie, and both are recorded because the next person will make them too:
+
+- **The log pattern could never match.** Written through a Python heredoc, `\\d+` survived into the
+  JSON as two literal backslashes, so the regex looked for a backslash followed by `d`. Every
+  "failing as predicted" verdict on that step was meaningless, including the first yesterday run.
+  Check a pattern with `re.search` against a real log line before trusting a red.
+- **The answer button is labelled `Annehmen`, not `Anruf annehmen`.** Read off a screenshot of the
+  live heads-up. The original `see` assertion could not have passed on any build.
+
+#### The ringtone, explained and NOT a defect
+
+The owner reported the call ringing only once, and said it is long-standing for this case. It is
+correct behaviour here: the Pixel 2 is in **vibrate mode** (`ringerMode=1`), and
+`HardwareService.muteRingtoneIfSilenced` logs `mute=true` and silences the daemon's ringtone, which
+is what it is for. Ruled out on the way: all 11 ringtones including `default.opus` are installed in
+`files/ringtones`, and our `default.opus` is byte-identical to the reference's (171925 bytes,
+37.2 s) --- the reference's ringtones are 27-43 s long, so continuous ringing comes from the file's
+length, not from looping. The owner's ringer setting was **not** changed to test this.
+
+#### What is NOT established
+
+**The mechanism.** The daemon callbacks are handled on several threads (6827, 6831, 6823, 6775 in
+the capture), which fits the intermittency, and `CallService.onCallStateChanged` looks correct on
+reading --- it sets the state and publishes whether the call is new or existing. That is as far as
+the evidence goes. Three root causes were guessed wrong earlier in the same day, so no further guess
+is recorded here.
+
+#### Two more symptoms, owner-observed, not yet diagnosed
+
+Things no log shows, which only a person watching the phone can report:
+
+- **It rings once, not continuously.** The app plays no ringtone at all --- the calls channel is
+  deliberately `setSound(null, null)` and the **daemon** rings, via the account's `ringtonePath`
+  that `AndroidRingtoneInstaller` points at a bundled file. So this is about what the daemon plays,
+  or for how long.
+- **The heads-up disappears quickly.** Which is ordinary Android behaviour for a heads-up, and is
+  *why the scenario's first assertion was wrong*: it asserted `see Anruf annehmen` and failed on a
+  run where the notification **had** been built. A UI dump does not include the notification shade
+  unless it is expanded. The assertion now tests the facade's decision in the log, which is the
+  claim actually being made. **Establish whose failure it is before calling anything a defect.**
+
+Together these mean that even on a run that *does* notify, a backgrounded call rings once and shows
+a banner for a few seconds. Whether that is correct for a call --- as against a sticky `CallStyle`
+notification at high importance with a looping ringtone --- is the open question, and answering it
+starts with comparing the channel importance and notification style against the reference client.
+
+---
+
 ### A12 — FIXED (two client bugs) + one daemon bug: leaving a group call, and rejoining it (2027-01-01)
 
 Found by the owner's own test plan: **join, leave, then rejoin after a while.** It turned up three

@@ -1,0 +1,174 @@
+{
+  "task": "A 1:1 call reaches a peer whose app is in the background: the notification is built, an answer affordance reaches the screen, answering from it connects the call on both sides.",
+  "roles": [
+    "host",
+    "peer"
+  ],
+  "restart": true,
+  "preconditions": [
+    "--host and --peer are each other's contact with a live 1:1 conversation, and both are online",
+    "--host-peer-name and --peer-peer-name are the names each device lists the other under",
+    "the peer grants notifications. On API 33+ that is POST_NOTIFICATIONS; check it before granting, and on API 30 and below it does not exist and notifications are on by default",
+    "BOTH PHONES WILL RING, OUT LOUD. Nothing here touches ringer volume -- that is a device setting, not a test fixture",
+    "it places a real call over the DHT. Short, but real"
+  ],
+  "notes": [
+    "THE GAP THIS CLOSES: every call scenario before it had both apps in the FOREGROUND, which is the least realistic configuration there is. setFullScreenIntent and CATEGORY_CALL have never been exercised by any test or scenario. When a backgrounded phone fails to ring it fails SILENTLY -- no crash, no error, just a call nobody hears -- so nothing in the suite could have seen it.",
+    "Written as an assertion of correct behaviour BEFORE knowing whether it holds. A red first run is the intended outcome of a discovery scenario, not a setback.",
+    "The notification is asserted TWICE over, in the log and on the screen, because they are different claims: the log line says the app built and handed over a notification, the screen says Android actually surfaced it. Those come apart -- notifySafely exists because a CallStyle notification the platform REFUSED once killed the process, which presented as the host hanging up the moment anyone joined (2026-12-31).",
+    "The negative assertion is deliberate. `Call notifications disabled in settings` is a branch that suppresses everything and logs one line; without pinning its absence, a suppressed run looks exactly like a platform or DHT problem and would be chased in the wrong place.",
+    "HOME only. The swiped-from-recents case is a separate scenario, because the two differ in what is still alive to do the work, and one file reporting both could not say which had failed.",
+    "NOT Doze. Deferred wakeups are a different question from whether a backgrounded app notifies at all.",
+    "FIRST RUN FOUND A DEFECT (A13), which is what a discovery scenario is for. Do not 'fix' the known_fail by weakening it: the suite would then silently bless a phone that does not ring.",
+    "The first version asserted `see Anruf annehmen` and failed on a run where the notification had been BUILT -- a UI dump does not include the notification shade. That was the scenario looking in the wrong place, not the app failing, and it is why the assertion is now made in the log. Establish whose failure it is before calling anything a defect.",
+    "The answer action is labelled 'Annehmen' / 'Ablehnen'. Confirmed from a screenshot of the live heads-up, not guessed from the string catalogue.",
+    "Runs under NAMED TEST ACCOUNTS only, asserted in the first step(s). Invoke with --host-account <name> --peer-account <name>. The run stops rather than touch the owner's real accounts."
+  ],
+  "steps": [
+    {
+      "role": "peer",
+      "do": "launch",
+      "label": "jami",
+      "why": "restart FIRST, before the account is read: `do: launch` force-stops and restarts, and the account switcher only exists on the conversation list. The app restores its last screen, so on a resumed run the read found no switcher, returned None, and the precondition aborted looking like a WRONG ACCOUNT when it was really an unreadable one. Measured 2027-01-01."
+    },
+    {
+      "role": "host",
+      "do": "launch",
+      "label": "jami",
+      "why": "and the caller too, so neither phone starts on a screen left by an earlier run"
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 14,
+      "why": "let the daemon come up and accounts load before anything is read or sent"
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 14
+    },
+    {
+      "role": "host",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --host-account."
+    },
+    {
+      "role": "peer",
+      "assert": "account",
+      "label": "{account}",
+      "why": "PRECONDITION, first thing in the run: this phone is on the named test account it is supposed to be on. unitedhumans and peace4us are the owner's REAL accounts; before this check, a run started against the wrong active account exercised them silently and looked like a pass. Pass --peer-account."
+    },
+    {
+      "role": "peer",
+      "do": "wait",
+      "seconds": 12,
+      "why": "after the restart, let the peer's account register before it is called -- an unregistered peer never rings, and that would read as a notification failure"
+    },
+    {
+      "role": "peer",
+      "do": "background",
+      "how": "home",
+      "why": "the whole point: the peer is not looking at the app when the call arrives"
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "{peer_name}",
+      "index": 0,
+      "scroll": true,
+      "timeout": 25
+    },
+    {
+      "role": "host",
+      "do": "wait",
+      "seconds": 6
+    },
+    {
+      "role": "host",
+      "do": "tap",
+      "label": "Audioanruf",
+      "timeout": 20
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "Showing call notification: \\d+",
+      "timeout": 60,
+      "why": "the app built an incoming-call notification while backgrounded. 60s because this crosses the DHT"
+    },
+    {
+      "role": "peer",
+      "assert": "no_log",
+      "pattern": "Call notifications disabled in settings",
+      "why": "and it was not silently suppressed by the settings guard, which would otherwise look like a delivery problem"
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onCallStateChange: callId=\\d+ status=RINGING isIncoming=true incomingCall=true",
+      "timeout": 45,
+      "known_fail": "INTERMITTENT, and the defect this scenario exists for. The facade decides an incoming call is one to notify about with `newState == RINGING && call.isIncoming` -- the same condition the reference client uses. On a failing run it NEVER observes RINGING: it sees CONNECTING, CONNECTING, INACTIVE, INACTIVE, then BUSY and OVER thirty seconds later, while CallService logged `state=INCOMING` and `creating <id> as INCOMING`. So incomingCall is false every time, no notification is built, the phone never rings, and the call dies as BUSY/486 with the user never knowing it came. Watched on 2027-01-01: one run notified, the next produced nothing at all, a third notified again. The daemon callbacks are handled on several threads, which fits the intermittency, but the mechanism is NOT established and is deliberately not guessed at here.",
+      "why": "the facade recognised the call as one to notify about. Asserted in the log rather than on screen because a notification lives in the shade, which a UI dump does not include unless it is expanded -- the first version of this step asserted `see Anruf annehmen` and failed on a run where the notification HAD been built, which proves nothing about the app"
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Annehmen",
+      "timeout": 45,
+      "why": "answer from the notification itself. The button reads 'Annehmen' (with 'Ablehnen' beside it), NOT 'Anruf annehmen' -- the first version of this scenario asserted the latter and could never have matched. Read off a screenshot of the real heads-up on 2027-01-01."
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT",
+      "timeout": 45
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "onCallStateChanged: callId=\\d+ state=CURRENT",
+      "timeout": 45,
+      "why": "asserted separately because the two sides learn it by different paths"
+    },
+    {
+      "role": "peer",
+      "assert": "see",
+      "label": "Sprechend",
+      "within": 30,
+      "why": "the answering screen followed the daemon -- a CURRENT call under a screen that never moved is the failure this project has already had"
+    },
+    {
+      "role": "host",
+      "assert": "see",
+      "label": "Sprechend",
+      "within": 30
+    },
+    {
+      "role": "peer",
+      "do": "tap",
+      "label": "Anruf beenden",
+      "timeout": 20,
+      "why": "the PEER hangs up: whoever goes second has no button left to press"
+    },
+    {
+      "role": "peer",
+      "assert": "log",
+      "pattern": "onCallStateChanged: callId=\\d+ state=OVER",
+      "timeout": 45
+    },
+    {
+      "role": "host",
+      "assert": "log",
+      "pattern": "onCallStateChanged: callId=\\d+ state=OVER",
+      "timeout": 45
+    },
+    {
+      "role": "host",
+      "assert": "absent",
+      "label": "Sprechend",
+      "why": "the caller left the call rather than being stranded in a dead one"
+    }
+  ]
+}
