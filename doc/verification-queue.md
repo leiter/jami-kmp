@@ -840,6 +840,114 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A24 — FIXED: the app crashed on opening a chat while a message arrived (2027-01-02)
+
+Caught by the crash channel of the new per-device logging, not by anything being looked for. The
+Pixel 7a died at **02:30:31** and restarted; nobody noticed at the time, and it is unrelated to the
+group-call work happening the same minute.
+
+```
+java.util.ConcurrentModificationException
+  at kotlin.collections.ReversedList$listIterator$1.next
+  at net.jami.model.Conversation.readMessages(Conversation.kt:625)
+  at net.jami.services.ConversationFacade.readMessagesInternal(ConversationFacade.kt:483)
+  at net.jami.ui.viewmodel.ChatViewModel$onEnter$1(ChatViewModel.kt:2151)
+```
+
+Opening a chat walks the history backwards to mark it read. `asReversed()` returns a live **view**,
+so an append from another coroutine during the walk throws. Ten lines below, the non-swarm branch of
+the same function has always used `reversed()`, which copies — the two paths were one word apart.
+`unreadMessageCount` had the same live-view walk, on the conversation-list path.
+
+Both now iterate `toList().asReversed()`. Trace kept in
+`tmp/logs/groupcall-2027-01-02/crash-7a-cme-0230.log`.
+
+**This does not make the class thread-safe, and the class says it is.** Its header claims
+"Removed synchronized blocks (using coroutine-safe structures)", but `aggregateHistory` is a plain
+`mutableListOf()` with no lock, written from several coroutines; the file's only `Mutex` guards
+`_loadingDeferred`. `lastOrNull`, `firstOrNull` and `sortBy` on that list are reachable from the
+same races and are **not** fixed here. Confining writes to it, or guarding it, is a real piece of
+work and is not done. What is fixed is the crash that was observed.
+
+Not verified on hardware: reproducing it needs a message to land in the same instant a chat opens.
+`:shared:desktopTest` and the Android compile are green.
+
+---
+
+### A23 — FIXED AND VERIFIED ON HARDWARE: a joiner showed 2 participants in a three-party call (2027-01-02)
+
+Found because the owner asked whether the A22 fix also covered the participant count. It did not --
+different path entirely -- but the question was right: **with three in an audio call the host
+displayed 3 and both joiners displayed 2.** Owner-confirmed on the devices, and visible in the same
+log lines as A22: host `participants=2 info=3`, joiner `participants=1 info=3`.
+
+The screen rendered `participantCount + 1`, where `participantCount` was `conf.participants.size`.
+That arithmetic is only right on the host: `participants` holds Call objects we hold, which on the
+host is every remote leg, so +1 for ourselves is the truth. A joiner holds exactly **one** call --
+its call to the host -- so +1 always yields 2, however many people are in the room.
+
+`participantInfo`, the daemon's roster, already counts everyone including us, and was 3 on every
+device. `participantCount` now means "everyone in the call, this device included"
+(`CallViewModel.conferenceHeadcount`), falling back to the old arithmetic only while the roster is
+empty, which it is before the first conference-info arrives. The screen no longer adds one.
+
+**Third time this count has been wrong**, in both directions, which is why the rule now lives at
+the source with the evidence attached rather than at the call site. The existing log line printing
+all three collections — `participants`, `info`, and the daemon's own list — is what made this a
+five-minute answer instead of another argument from guesses.
+
+**Verified 2027-01-02 on the same three devices: the count was right on every phone.** The joiner's
+roster read `info=3` from 02:22:05 onward and the screen showed 3, where before it would have said
+2. Owner-confirmed on all three screens.
+
+---
+
+### A22 — FIXED AND VERIFIED ON HARDWARE: a third participant silences a group call for good (2027-01-02)
+
+Full write-up: `doc/findings-groupcall-telecom-hold-2027-01-02.md`. Found on the owner's own live
+call, not in a scenario.
+
+A third device joins; audio dies on every phone and never comes back. Android Telecom holds both
+legs (each Jami call is an independently holdable connection), `onHold` stops their media, and
+**`onUnhold` never arrives — zero times in the whole capture**. The surviving leg's last daemon state
+is `HOLD` at 01:46:24 and there is no later state change for it.
+
+It is permanent because `CallService.unholdCallOrConference` resumes the **conference**, not its
+member calls: watched live, Resume re-attached the host and rebound host audio while the held leg
+stayed held. The user pressed Hold then Resume on the device and confirmed by ear that it was still
+silent. The UI says `CURRENT` throughout, because it renders conference state over call state.
+
+Not iOS-specific and not really about group calls: it is the second leg on the Android host that
+trips Telecom. **An incoming GSM call during any Jami call should do the same** — reasoned, not yet
+measured, and the first thing to test after the fix.
+
+**Verified 2027-01-02, same three devices, owner confirmed by ear: all three heard each other for
+the whole call.** The signature that killed the first call is gone. Same three-way window, both
+phones:
+
+| | before | after |
+|---|---|---|
+| `client call state change HOLD` | 2 on the host | **0 on both phones** |
+| audio sender starts after the hold | **0** | 3 host / 2 joiner |
+| outcome | silent for its entire life | ran 3 minutes, roster at 3 |
+
+The guard is visibly what did it: `onHold: 1357731462269379 is in a conference — refusing` at
+02:22:05.451, the opus decoder coming up 113 ms later instead of media stopping, and the roster
+reading 3 at 02:22:06. Telecom asked to hold a conference leg **exactly once**. Three media stops
+still occurred during the call, each followed by a sender restart — ordinary renegotiation, not the
+fatal pattern, which was a stop with nothing after it.
+
+`resumeHeldParticipants` never fired, so the recovery path is **unexercised**: the guard prevented
+the hold before recovery was needed. It is still worth keeping — it is what makes a hold nobody
+predicted survivable — but nothing here tested it.
+
+**The Telecom defect itself is untouched.** We refuse its request; we do not stop it asking. The
+cure is presenting a conference as one `android.telecom.Conference` instead of N holdable
+connections, and until that exists the GSM-call case above is still open. Logs for both calls, the
+failing and the passing one, are in `tmp/logs/groupcall-2027-01-02/`.
+
+---
+
 ### A21 — FIXED: the details screen now says which kind of conversation it is (2027-01-01)
 
 Asked for by the owner. Device-verified on all three kinds.

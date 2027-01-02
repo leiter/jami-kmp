@@ -901,16 +901,17 @@ private fun AudioCallBackground(
                 is CallMode.Outgoing -> stringResource(Res.string.call_outgoing)
                 is CallMode.OnHold -> stringResource(Res.string.call_on_hold)
                 is CallMode.OnGoing -> if (state.isConference)
-                    // participantCount is the daemon's list of *remote* participants, which
-                    // does not include us — so the host sitting alone in a conference read
-                    // "0 participants", and host plus one joiner read "1 participants". The
-                    // count the user is looking for includes themselves. The string was also
-                    // hardcoded English with no plural form, and stayed English on a German
-                    // phone while every label around it was translated.
+                    // participantCount now means everyone in the call, this device included --
+                    // see CallViewModel.conferenceHeadcount. It used to be the daemon's list of
+                    // remote participants with a `+ 1` added here for ourselves, which read
+                    // correctly on the host and wrongly on every joiner: a joiner holds one call,
+                    // so it always said 2. Three phones, 2027-01-02: host 3, both joiners 2.
+                    // The string was also once hardcoded English with no plural form, and stayed
+                    // English on a German phone while every label around it was translated.
                     pluralStringResource(
                         Res.plurals.call_participant_count,
-                        state.participantCount + 1,
-                        state.participantCount + 1,
+                        state.participantCount,
+                        state.participantCount,
                     )
                 else stringResource(Res.string.call_human_state_current)
                 is CallMode.Ended -> stringResource(
