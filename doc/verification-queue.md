@@ -840,6 +840,40 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A24 — FIXED: the app crashed on opening a chat while a message arrived (2027-01-02)
+
+Caught by the crash channel of the new per-device logging, not by anything being looked for. The
+Pixel 7a died at **02:30:31** and restarted; nobody noticed at the time, and it is unrelated to the
+group-call work happening the same minute.
+
+```
+java.util.ConcurrentModificationException
+  at kotlin.collections.ReversedList$listIterator$1.next
+  at net.jami.model.Conversation.readMessages(Conversation.kt:625)
+  at net.jami.services.ConversationFacade.readMessagesInternal(ConversationFacade.kt:483)
+  at net.jami.ui.viewmodel.ChatViewModel$onEnter$1(ChatViewModel.kt:2151)
+```
+
+Opening a chat walks the history backwards to mark it read. `asReversed()` returns a live **view**,
+so an append from another coroutine during the walk throws. Ten lines below, the non-swarm branch of
+the same function has always used `reversed()`, which copies — the two paths were one word apart.
+`unreadMessageCount` had the same live-view walk, on the conversation-list path.
+
+Both now iterate `toList().asReversed()`. Trace kept in
+`tmp/logs/groupcall-2027-01-02/crash-7a-cme-0230.log`.
+
+**This does not make the class thread-safe, and the class says it is.** Its header claims
+"Removed synchronized blocks (using coroutine-safe structures)", but `aggregateHistory` is a plain
+`mutableListOf()` with no lock, written from several coroutines; the file's only `Mutex` guards
+`_loadingDeferred`. `lastOrNull`, `firstOrNull` and `sortBy` on that list are reachable from the
+same races and are **not** fixed here. Confining writes to it, or guarding it, is a real piece of
+work and is not done. What is fixed is the crash that was observed.
+
+Not verified on hardware: reproducing it needs a message to land in the same instant a chat opens.
+`:shared:desktopTest` and the Android compile are green.
+
+---
+
 ### A23 — FIXED AND VERIFIED ON HARDWARE: a joiner showed 2 participants in a three-party call (2027-01-02)
 
 Found because the owner asked whether the A22 fix also covered the participant count. It did not --

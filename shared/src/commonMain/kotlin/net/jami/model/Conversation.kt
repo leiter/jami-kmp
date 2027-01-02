@@ -622,7 +622,13 @@ class Conversation(
     suspend fun readMessages(): List<Interaction> {
         val interactions = mutableListOf<Interaction>()
         if (isSwarm) {
-            for (i in aggregateHistory.asReversed()) {
+            // Snapshot first. `asReversed()` returns a live VIEW, so appending to
+            // aggregateHistory from another coroutine while this walks it throws
+            // ConcurrentModificationException and takes the process down -- watched on a Pixel 7a
+            // 2027-01-02 02:30:31, crashing on chat open while a message arrived
+            // (ChatViewModel.onEnter -> readMessages). Note the non-swarm branch below has always
+            // used `reversed()`, which copies: the two paths were one word apart.
+            for (i in aggregateHistory.toList().asReversed()) {
                 if (i.isRead) continue
                 i.read()
                 interactions.add(i)
@@ -661,7 +667,10 @@ class Conversation(
      */
     fun unreadMessageCount(): Int {
         var count = 0
-        for (interaction in aggregateHistory.asReversed()) {
+        // Snapshot: see readMessages. This is the other live-view walk, and it runs on the
+        // conversation-list path, so a message arriving while the list renders could crash here
+        // too.
+        for (interaction in aggregateHistory.toList().asReversed()) {
             // The read position can be any commit: our own message, a call, a reaction. Checked
             // before anything is skipped, or the walk runs past it and re-counts read messages.
             if (lastRead != null && interaction.messageId == lastRead) break
