@@ -365,7 +365,38 @@ class CallService(
         } else {
             scope.launch {
                 daemonBridge.resumeConference(conf.accountId, conf.id)
+                // And every member call that is held. `resumeConference` resumes the CONFERENCE --
+                // it re-attaches the host and rebinds host audio -- and does nothing whatever to
+                // the member calls. That gap made a silenced group call unrecoverable on
+                // 2027-01-02: Android Telecom had held both legs (see JamiConnection), no
+                // `onUnhold` ever came, and pressing Resume on the device resumed the conference
+                // while the held leg stayed held, so the call stayed silent for its whole life.
+                // Measured: `manager.cpp: Resume conference` + `Attaching host` with no state
+                // change on the leg. Full account in
+                // doc/findings-groupcall-telecom-hold-2027-01-02.md.
+                resumeHeldParticipants(conf, "user resumed the conference")
             }
+        }
+    }
+
+    /**
+     * Resume any member call sitting in [Call.CallStatus.HOLD].
+     *
+     * Jami offers no per-participant hold, so a held member of an active conference is never
+     * something the user asked for -- it is the system having held the call behind our back, and
+     * its media is stopped until somebody resumes it. Resuming is therefore always the right
+     * answer, and doing it automatically is what makes an unasked-for hold survivable: the user
+     * has no reason to press Resume on a call whose UI says it is running normally.
+     */
+    private suspend fun resumeHeldParticipants(conf: Conference, why: String) {
+        val held = conf.participants.filter { it.callStatus == Call.CallStatus.HOLD }
+        if (held.isEmpty()) return
+        Log.w(TAG, "resumeHeldParticipants: conference ${conf.id} has ${held.size} held " +
+            "member call(s) while the conference itself is not -- resuming ($why)")
+        for (call in held) {
+            val id = call.daemonId ?: continue
+            Log.w(TAG, "resumeHeldParticipants: resuming held member call $id")
+            daemonBridge.resume(conf.accountId, id)
         }
     }
 
@@ -1072,6 +1103,16 @@ class CallService(
                 Log.d(TAG, "onConferenceChanged: $confId state=$state " +
                     "daemonParticipants=${participants.size} ours=${conf.participants.size} " +
                     "unknown=${participants.count { calls[it] == null }}")
+                // Say it out loud when the conference and its calls disagree. Nothing printed this
+                // before, which is why a conference reporting CURRENT over a member call held since
+                // 01:46 read as a mysterious audio failure for twenty minutes (2027-01-02). Then
+                // repair it: see resumeHeldParticipants for why a held member is never intentional.
+                if (state != "HOLD" && conf.participants.any { it.callStatus == Call.CallStatus.HOLD }) {
+                    Log.w(TAG, "onConferenceChanged: $confId reports state=$state but " +
+                        conf.participants.count { it.callStatus == Call.CallStatus.HOLD } +
+                        " member call(s) are HOLD -- their media is stopped")
+                    resumeHeldParticipants(conf, "conference state=$state")
+                }
                 val toRemove = conf.participants.filter { it.daemonId !in participants }
                 for (call in toRemove) { call.confId = null; conf.removeParticipant(call) }
                 // Emit first, unconditionally, as jami-client-android does

@@ -81,6 +81,24 @@ class JamiConnection(
 
     override fun onHold() {
         Log.d(TAG, "onHold: $callId")
+        // Never hold a call that is part of a conference.
+        //
+        // Telecom allows one active call at a time, so the moment a Jami conference has a second
+        // leg it holds one, then the other -- each leg being an independently holdable Connection.
+        // Holding stops the daemon's media and unbinds the ringbuffers, and on 2027-01-02 that
+        // silenced a three-party call permanently: no `onUnhold` ever followed, because from
+        // Telecom's point of view nobody asked for a call to resume. Jami itself offers no
+        // per-participant hold, so this request never represents something the user wanted.
+        //
+        // This is a guard, not the cure. The cure is to present a conference to Telecom as one
+        // `android.telecom.Conference` rather than N holdable connections; until then, refusing
+        // here keeps the media up. See doc/findings-groupcall-telecom-hold-2027-01-02.md.
+        if (callService.getCall(callId)?.confId != null) {
+            Log.w(TAG, "onHold: $callId is in a conference — refusing, and telling Telecom it is " +
+                "still active, rather than stopping its media")
+            setActive()
+            return
+        }
         scope.launch { callService.hold(accountId, callId) }
         setOnHold()
     }
