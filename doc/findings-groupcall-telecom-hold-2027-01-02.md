@@ -1,6 +1,10 @@
 # A third participant silences a group call, permanently
 
-**Status: cause established on hardware 2027-01-02, not yet fixed.** Reproduced live on the owner's
+**Status: fixed and verified on hardware 2027-01-02** — all three devices heard each other for a
+full call, and the count was right on every screen. Queue entries A22 and A23. The Telecom defect
+underneath is only guarded against, not cured: see "The fix, in the order it matters".
+
+**Cause established on hardware 2027-01-02.** Reproduced live on the owner's
 own call (`unitedhumans`, `thanksGroup`), host Pixel 2 `FA7AJ1A06417`, participant Pixel 7a
 `37281JEHN03065`, third party an iPhone with no debug access. Logs saved in
 `tmp/logs/groupcall-2027-01-02/` — the Pixel 2's ring buffer rolled twice during the investigation,

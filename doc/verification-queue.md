@@ -840,7 +840,7 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
-### A23 — FIXED: a joiner showed 2 participants in a three-party call (2027-01-02)
+### A23 — FIXED AND VERIFIED ON HARDWARE: a joiner showed 2 participants in a three-party call (2027-01-02)
 
 Found because the owner asked whether the A22 fix also covered the participant count. It did not --
 different path entirely -- but the question was right: **with three in an audio call the host
@@ -862,12 +862,13 @@ the source with the evidence attached rather than at the call site. The existing
 all three collections — `participants`, `info`, and the daemon's own list — is what made this a
 five-minute answer instead of another argument from guesses.
 
-Still to verify on hardware: the fix is reasoned from a log the owner confirmed by eye, but the
-corrected screen has not been watched in a three-party call. `:shared:desktopTest` green.
+**Verified 2027-01-02 on the same three devices: the count was right on every phone.** The joiner's
+roster read `info=3` from 02:22:05 onward and the screen showed 3, where before it would have said
+2. Owner-confirmed on all three screens.
 
 ---
 
-### A22 — CAUSE FOUND, NOT FIXED: a third participant silences a group call for good (2027-01-02)
+### A22 — FIXED AND VERIFIED ON HARDWARE: a third participant silences a group call for good (2027-01-02)
 
 Full write-up: `doc/findings-groupcall-telecom-hold-2027-01-02.md`. Found on the owner's own live
 call, not in a scenario.
@@ -885,6 +886,31 @@ silent. The UI says `CURRENT` throughout, because it renders conference state ov
 Not iOS-specific and not really about group calls: it is the second leg on the Android host that
 trips Telecom. **An incoming GSM call during any Jami call should do the same** — reasoned, not yet
 measured, and the first thing to test after the fix.
+
+**Verified 2027-01-02, same three devices, owner confirmed by ear: all three heard each other for
+the whole call.** The signature that killed the first call is gone. Same three-way window, both
+phones:
+
+| | before | after |
+|---|---|---|
+| `client call state change HOLD` | 2 on the host | **0 on both phones** |
+| audio sender starts after the hold | **0** | 3 host / 2 joiner |
+| outcome | silent for its entire life | ran 3 minutes, roster at 3 |
+
+The guard is visibly what did it: `onHold: 1357731462269379 is in a conference — refusing` at
+02:22:05.451, the opus decoder coming up 113 ms later instead of media stopping, and the roster
+reading 3 at 02:22:06. Telecom asked to hold a conference leg **exactly once**. Three media stops
+still occurred during the call, each followed by a sender restart — ordinary renegotiation, not the
+fatal pattern, which was a stop with nothing after it.
+
+`resumeHeldParticipants` never fired, so the recovery path is **unexercised**: the guard prevented
+the hold before recovery was needed. It is still worth keeping — it is what makes a hold nobody
+predicted survivable — but nothing here tested it.
+
+**The Telecom defect itself is untouched.** We refuse its request; we do not stop it asking. The
+cure is presenting a conference as one `android.telecom.Conference` instead of N holdable
+connections, and until that exists the GSM-call case above is still open. Logs for both calls, the
+failing and the passing one, are in `tmp/logs/groupcall-2027-01-02/`.
 
 ---
 
