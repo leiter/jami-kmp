@@ -840,6 +840,27 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A22 — CAUSE FOUND, NOT FIXED: a third participant silences a group call for good (2027-01-02)
+
+Full write-up: `doc/findings-groupcall-telecom-hold-2027-01-02.md`. Found on the owner's own live
+call, not in a scenario.
+
+A third device joins; audio dies on every phone and never comes back. Android Telecom holds both
+legs (each Jami call is an independently holdable connection), `onHold` stops their media, and
+**`onUnhold` never arrives — zero times in the whole capture**. The surviving leg's last daemon state
+is `HOLD` at 01:46:24 and there is no later state change for it.
+
+It is permanent because `CallService.unholdCallOrConference` resumes the **conference**, not its
+member calls: watched live, Resume re-attached the host and rebound host audio while the held leg
+stayed held. The user pressed Hold then Resume on the device and confirmed by ear that it was still
+silent. The UI says `CURRENT` throughout, because it renders conference state over call state.
+
+Not iOS-specific and not really about group calls: it is the second leg on the Android host that
+trips Telecom. **An incoming GSM call during any Jami call should do the same** — reasoned, not yet
+measured, and the first thing to test after the fix.
+
+---
+
 ### A21 — FIXED: the details screen now says which kind of conversation it is (2027-01-01)
 
 Asked for by the owner. Device-verified on all three kinds.
