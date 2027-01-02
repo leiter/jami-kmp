@@ -840,6 +840,33 @@ ships).
     a message should then arrive both ways. Moving between two Wi-Fi networks without going
     offline in between is still not detected.
 
+### A23 — FIXED: a joiner showed 2 participants in a three-party call (2027-01-02)
+
+Found because the owner asked whether the A22 fix also covered the participant count. It did not --
+different path entirely -- but the question was right: **with three in an audio call the host
+displayed 3 and both joiners displayed 2.** Owner-confirmed on the devices, and visible in the same
+log lines as A22: host `participants=2 info=3`, joiner `participants=1 info=3`.
+
+The screen rendered `participantCount + 1`, where `participantCount` was `conf.participants.size`.
+That arithmetic is only right on the host: `participants` holds Call objects we hold, which on the
+host is every remote leg, so +1 for ourselves is the truth. A joiner holds exactly **one** call --
+its call to the host -- so +1 always yields 2, however many people are in the room.
+
+`participantInfo`, the daemon's roster, already counts everyone including us, and was 3 on every
+device. `participantCount` now means "everyone in the call, this device included"
+(`CallViewModel.conferenceHeadcount`), falling back to the old arithmetic only while the roster is
+empty, which it is before the first conference-info arrives. The screen no longer adds one.
+
+**Third time this count has been wrong**, in both directions, which is why the rule now lives at
+the source with the evidence attached rather than at the call site. The existing log line printing
+all three collections — `participants`, `info`, and the daemon's own list — is what made this a
+five-minute answer instead of another argument from guesses.
+
+Still to verify on hardware: the fix is reasoned from a log the owner confirmed by eye, but the
+corrected screen has not been watched in a three-party call. `:shared:desktopTest` green.
+
+---
+
 ### A22 — CAUSE FOUND, NOT FIXED: a third participant silences a group call for good (2027-01-02)
 
 Full write-up: `doc/findings-groupcall-telecom-hold-2027-01-02.md`. Found on the owner's own live

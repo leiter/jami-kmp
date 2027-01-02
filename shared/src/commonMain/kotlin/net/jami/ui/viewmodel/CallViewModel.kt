@@ -1412,6 +1412,29 @@ class CallViewModel(
         }
     }
 
+    /**
+     * How many people are in this conference, **including this device**.
+     *
+     * Not `participants.size + 1`, which is what the screen used and which is only right on the
+     * host. `participants` holds Call objects we happen to hold: on the host that is every remote
+     * leg, so +1 for ourselves gives the truth; on a JOINER it is the single call to the host, so
+     * +1 always yields 2 no matter how many people are really in the room.
+     *
+     * Watched on three phones 2027-01-02: with three in an audio call the host displayed 3 and
+     * both joiners displayed 2, while `participantInfo.size` was 3 on every device. The roster is
+     * the answer, and it already counts us.
+     *
+     * The fallback matters: [Conference.participantInfo] is the daemon's roster and can be empty
+     * before the first conference-info arrives, which is when the old arithmetic is all there is.
+     * This is the third time this count has been wrong, so the rule is written here rather than
+     * at the call site -- see [handleConferenceUpdate], which logs all three collections because
+     * previous arguments about it were conducted on guesses.
+     */
+    private fun conferenceHeadcount(conf: Conference): Int {
+        val roster = conf.participantInfo.size
+        return if (roster > 0) roster else conf.participants.size + 1
+    }
+
     private fun handleConferenceUpdate(conf: Conference) {
         // The participant count has been wrong twice, in both directions, and each time the
         // argument was conducted on guesses about which of these three collections the screen
@@ -1466,7 +1489,7 @@ class CallViewModel(
             isConference = true,
             isModerator = conf.isModerator,
             isConferenceLocked = conf.isLocked,
-            participantCount = conf.participants.size,
+            participantCount = conferenceHeadcount(conf),
             participants = participantUis,
             conferenceLayout = _state.value.conferenceLayout,
             isPeerHolding = conf.participants.any { it.isPeerHolding },
