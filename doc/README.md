@@ -29,6 +29,7 @@ Two things to know before trusting any file here:
 | [`../STATUS.md`](../STATUS.md) | What is implemented, and **Known Gaps**. The pointer target for "is X done?" |
 | [`open-tasks-2026-11-24.md`](open-tasks-2026-11-24.md) | **The open-task list.** Checked against the code when written; items closed since are struck through in place. |
 | [`verification-queue.md`](verification-queue.md) | Written, compiles, **never watched run on hardware**. Deferred by decision on 2026-12-08. Not a coding backlog — check it before "fixing" something that was simply never tried. |
+| [`inbox-screenshots-2027-01-02.md`](inbox-screenshots-2027-01-02.md) | **A sorting desk, not a source.** 18 session screenshots triaged: 5 belong to another project, 4 findings were never written down anywhere, the rest are captured or stale. Sort its items into their real homes and delete it; nothing should cite it. |
 | [`resume-2026-12-31.md`](resume-2026-12-31.md) | **Where the 2026-12-31 session stopped**, what is proven, what is parked, and the next steps with the groundwork already measured. Read it before resuming scenario work or the presence dot. |
 | [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) | Live defects, newest first. |
 | [`../Permissions.md`](../Permissions.md) | Android permissions and the platform behaviour behind them. |
