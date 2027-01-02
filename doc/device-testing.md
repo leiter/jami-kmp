@@ -183,3 +183,33 @@ ambiguous. Output goes to `tmp/uiprobe/<run>/`, which is gitignored.
 
 Flows recorded with `rec` / `play` live in `scripts/uiprobe/flows/` and hold
 **labels, never coordinates**.
+
+## Per-device logging (`scripts/uiprobe/devlog.py`, 2027-01-02)
+
+Every device session until now read the log the same way: `logcat -c`, do the thing,
+`logcat -d | grep`. That keeps only what the grep matched and throws away everything before
+the clear — which is how A13's mechanism stayed unestablished, the evidence for the
+interesting run having been wiped by the run after it.
+
+    devlog.py start [serial ...]     # default: every attached device
+    devlog.py status
+    devlog.py stop [serial ...]      # only what it started, by pid
+    devlog.py tail <serial> [n]
+
+Two files per phone under `tmp/logs/` (gitignored, capped at 200 MB and rotated to `.1`):
+`<serial>.log` follows **Jami's pid only**, and `<serial>.crash.log` carries native crash
+output (`DEBUG`, `libc:F`, `AndroidRuntime:E`) which cannot be pid-filtered because the
+process is already gone.
+
+**The main stream is scoped to Jami on purpose.** The Pixel 7a is the owner's personal phone,
+and an unfiltered capture records every app on it — the same exposure the notification reader
+is scoped to avoid. Verified after the change: only Jami's pids and only Jami/daemon tags
+appear in the file.
+
+**The trap, which cost a first version.** `adb logcat --pid` does **not** exit when that
+process dies: it stays open and silently emits nothing. A loop that waits for the stream to
+end therefore waits forever, and the file sits there looking healthy while recording nothing —
+exactly the failure the script exists to prevent, and invisible unless you check the file
+grows. It now polls `pidof` and re-attaches, writing `===== devlog: attached to pid N =====`
+markers so a restart is legible instead of an unexplained gap. Proven by force-stopping the
+app and watching the file keep growing across the gap.
